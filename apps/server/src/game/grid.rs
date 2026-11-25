@@ -203,6 +203,7 @@ pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot
             } else {
                 0
             },
+            last_commit_player_id: String::new(),
         });
     }
 
@@ -412,8 +413,9 @@ mod tests {
             group_id: 3,
             rev: 1,
             rotation: 2,
+            last_commit_player_id: String::new(),
         };
-        let json = serde_json::to_value(piece).unwrap();
+        let json = serde_json::to_value(&piece).unwrap();
         assert_eq!(json["rotation"], 2);
         let back: PieceState = serde_json::from_value(json).unwrap();
         assert_eq!(back, piece);

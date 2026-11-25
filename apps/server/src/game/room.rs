@@ -14,6 +14,7 @@ use crate::game::constants::{
 use crate::game::grid::initial_board;
 use crate::game::motion::Trajectory;
 use crate::game::rotation::{rotate_members, turn_offset};
+use crate::game::sync_profile::SyncProfile;
 use crate::otel;
 use crate::proto::game::v1::{
     BoardSnapshot, ClaimResult, ClientEnvelope, GameEvent, HeartbeatAck, HeldGroup, MergeResult,
@@ -44,6 +45,9 @@ struct PlayerRuntime {
     last_seq: u64,
     cursor: Trajectory,
     held: Trajectory,
+    /// Last cursor sample in relay profile (no server integration).
+    relay_cursor: Option<MotionSample>,
+    relay_held: Option<MotionSample>,
     out: Option<PlayerOut>,
     wants_resync: bool,
 }
@@ -64,6 +68,7 @@ pub struct RoomState {
     empty_since: Option<Instant>,
     session_started_at: Instant,
     presentation_delay_ms: u32,
+    sync_profile: SyncProfile,
 }
 
 impl RoomState {
@@ -73,6 +78,7 @@ impl RoomState {
         cols: u32,
         rows: u32,
         presentation_delay_ms: u32,
+        sync_profile: SyncProfile,
     ) -> Self {
         let cell_w = setup.image_width as f32 / cols.max(1) as f32;
         let cell_h = setup.image_height as f32 / rows.max(1) as f32;
@@ -92,6 +98,7 @@ impl RoomState {
             empty_since: None,
             session_started_at: Instant::now(),
             presentation_delay_ms,
+            sync_profile,
         }
     }
 
@@ -219,6 +226,7 @@ impl RoomHandle {
         cols: u32,
         rows: u32,
         presentation_delay_ms: u32,
+        sync_profile: SyncProfile,
     ) -> Arc<Self> {
         let state = Arc::new(Mutex::new(RoomState::new(
             game_id.clone(),
@@ -226,6 +234,7 @@ impl RoomHandle {
             cols,
             rows,
             presentation_delay_ms,
+            sync_profile,
         )));
         let (cmd_tx, cmd_rx) = mpsc::channel(512);
         let handle = Arc::new(Self {
@@ -355,6 +364,8 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     last_seq: 0,
                     cursor: Trajectory::default(),
                     held: Trajectory::default(),
+                    relay_cursor: None,
+                    relay_held: None,
                     out: None,
                     wants_resync: true,
                 });
@@ -385,6 +396,8 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     last_seq: 0,
                     cursor: Trajectory::default(),
                     held: Trajectory::default(),
+                    relay_cursor: None,
+                    relay_held: None,
                     out: None,
                     wants_resync: true,
                 });
@@ -405,7 +418,12 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
                 dual_bidi_streams: dual,
                 transport: transport as i32,
-                presentation_delay_ms: st.presentation_delay_ms,
+                presentation_delay_ms: if st.sync_profile == SyncProfile::Relay {
+                    0
+                } else {
+                    st.presentation_delay_ms
+                },
+                sync_profile: st.sync_profile.to_proto() as i32,
             }));
             let welcome = StreamFrame {
                 stream: StreamKind::World as i32,
@@ -493,7 +511,11 @@ fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvel
             if let Some(sample) = cursor.motion {
                 let now = now_ms() as f64;
                 if let Some(p) = st.players.get_mut(player_id) {
-                    p.cursor.push_sample(&sample, now);
+                    if st.sync_profile == SyncProfile::Relay {
+                        p.relay_cursor = Some(sample);
+                    } else {
+                        p.cursor.push_sample(&sample, now);
+                    }
                 }
             }
         }
@@ -602,6 +624,7 @@ fn handle_release(
     let _guard = otel::piece_logic_span("release").entered();
     otel::record_game_id(&st.game_id);
     otel::record_player_id(player_id);
+    let relay = st.sync_profile == SyncProfile::Relay;
     for pose in &release.final_poses {
         if st.holder_of_piece(pose.piece_index) != Some(player_id) {
             continue;
@@ -610,6 +633,9 @@ fn handle_release(
             piece.x_q = pose.x_q;
             piece.y_q = pose.y_q;
             piece.rev = piece.rev.wrapping_add(1);
+            if relay {
+                piece.last_commit_player_id = player_id.to_string();
+            }
         }
     }
     st.bump_board_rev();
@@ -638,6 +664,7 @@ fn handle_release(
 
     if let Some(p) = st.players.get_mut(player_id) {
         p.held = Trajectory::default();
+        p.relay_held = None;
     }
 }
 
@@ -657,7 +684,11 @@ fn handle_move_held(st: &mut RoomState, player_id: &str, mv: crate::proto::game:
     if let Some(sample) = mv.motion {
         let now = now_ms() as f64;
         if let Some(p) = st.players.get_mut(player_id) {
-            p.held.push_sample(&sample, now);
+            if st.sync_profile == SyncProfile::Relay {
+                p.relay_held = Some(sample);
+            } else {
+                p.held.push_sample(&sample, now);
+            }
         }
         // Refresh member list / anchor if provided.
         if let Some(h) = st.holdings.get_mut(&mv.group_id)
@@ -829,10 +860,14 @@ fn handle_merge(st: &mut RoomState, player_id: &str, merge: crate::proto::game::
     all_members.sort_unstable();
     all_members.dedup();
 
+    let relay = st.sync_profile == SyncProfile::Relay;
     for idx in &all_members {
         if let Some(p) = st.piece_mut(*idx) {
             p.group_id = resulting;
             p.rev = p.rev.wrapping_add(1);
+            if relay {
+                p.last_commit_player_id = player_id.to_string();
+            }
         }
     }
     st.bump_board_rev();
@@ -1004,7 +1039,9 @@ fn tick_once(st: &mut RoomState) {
     let server_now = now_ms() as f64;
     let force_resync = st.tick_id.is_multiple_of(RESYNC_EVERY_TICKS);
 
-    advance_room_motion(st, server_now);
+    if st.sync_profile == SyncProfile::Repaired {
+        advance_room_motion(st, server_now);
+    }
     let players_pose = collect_online_player_poses(st, server_now);
 
     // Per-player ticks (resync flag may differ).
@@ -1072,22 +1109,30 @@ fn advance_room_motion(st: &mut RoomState, server_now: f64) {
 }
 
 fn collect_online_player_poses(st: &RoomState, server_now_ms: f64) -> Vec<PlayerPose> {
+    let hide = MotionSample {
+        hide: true,
+        ..Default::default()
+    };
     st.players
         .iter()
         .filter(|(_, p)| p.online && p.out.is_some())
         .map(|(id, p)| {
             let hold = st.holdings.values().find(|h| h.player_id == *id);
-            let (cursor, cursor_motion_stale) = p.cursor.broadcast_sample(server_now_ms);
-            let (held, held_motion_stale) = if hold.is_some() && p.held.has_sample {
-                p.held.broadcast_sample(server_now_ms)
+            let (cursor, cursor_motion_stale) = if st.sync_profile == SyncProfile::Relay {
+                (p.relay_cursor.unwrap_or(hide), false)
             } else {
-                (
-                    MotionSample {
-                        hide: true,
-                        ..Default::default()
-                    },
-                    false,
-                )
+                p.cursor.broadcast_sample(server_now_ms)
+            };
+            let (held, held_motion_stale) = if hold.is_some() {
+                if st.sync_profile == SyncProfile::Relay {
+                    (p.relay_held.unwrap_or(hide), false)
+                } else if p.held.has_sample {
+                    p.held.broadcast_sample(server_now_ms)
+                } else {
+                    (hide, false)
+                }
+            } else {
+                (hide, false)
             };
             PlayerPose {
                 player_id: id.clone(),
@@ -1105,7 +1150,9 @@ fn collect_online_player_poses(st: &RoomState, server_now_ms: f64) -> Vec<Player
 
 fn pose_snapshot_payload(st: &mut RoomState) -> PoseSnapshot {
     let server_now = now_ms() as f64;
-    advance_room_motion(st, server_now);
+    if st.sync_profile == SyncProfile::Repaired {
+        advance_room_motion(st, server_now);
+    }
     let players = collect_online_player_poses(st, server_now);
     PoseSnapshot {
         tick_id: st.tick_id,
@@ -1226,7 +1273,7 @@ mod tests {
             seed: 3,
             rotation_enabled,
         };
-        let mut st = RoomState::new("g".into(), setup, 3, 2, 100);
+        let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired);
         for p in &mut st.board.pieces {
             p.rotation = 0;
         }

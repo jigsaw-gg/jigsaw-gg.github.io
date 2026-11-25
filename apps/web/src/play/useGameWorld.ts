@@ -22,7 +22,15 @@ import {
   placementsToFinalPoses,
   pieceWireRevIsStale,
   syncPieceRevsFromSnapshot,
+  type RelayBoardApplyContext,
 } from './applyTick.ts'
+import {
+  createRelayBoardGuard,
+  noteRelayLocalRelease,
+  reconcileRelayPendingCommits,
+  relayWireBoardRevStale,
+  resetRelayBoardGuard,
+} from './relayBoardGuard.ts'
 import type { BoardSnapshotJson, PlayEndpoints } from '../network/gameClient.ts'
 import { MousePathSmoother } from '../world/mousePathSmoother.ts'
 import { packetToSample, sampleToPacket } from './motionCodec.ts'
@@ -30,8 +38,16 @@ import { GameSyncSession } from '../network/syncSession.ts'
 
 import type { LocalDrag, RemoteCursor, SyncApi } from '../world/models.ts'
 import { createLocalInputApi } from '../world/localInput.ts'
-import { idFromIndex } from '../world/groups.ts'
-import { applyRemoteTickMaps } from '../world/remoteFromTick.ts'
+import { idFromIndex, pieceIndex } from '../world/groups.ts'
+import {
+  activeProfileFromWelcome,
+  createRemoteSyncDriver,
+  type RemoteSyncDriver,
+} from '../world/remoteSync/driver.ts'
+import {
+  profilesMatch,
+  readLocalWorldSyncProfile,
+} from '../world/syncProfile.ts'
 import type { RemotePresentationPhase } from '../world/models.ts'
 import {
   boardsEqual,
@@ -171,6 +187,10 @@ export function useGameWorld(
     authoritativeWireRef.current.clear()
     remoteMotionStaleRef.current.clear()
 
+    const localSyncPreference = readLocalWorldSyncProfile()
+    let remoteSync: RemoteSyncDriver =
+      createRemoteSyncDriver(localSyncPreference)
+
     const initial =
       board && board.pieces.length > 0
         ? boardJsonToPlacements(board, built.cols, built.template)
@@ -188,6 +208,14 @@ export function useGameWorld(
     const RESYNC_COOLDOWN_MS = 500
     const lastParkingOtelAt = new Map<string, number>()
     const pieceRevByIndex = new Map<number, number>()
+    const relayBoardGuard = createRelayBoardGuard()
+    const relayBoardApply = (): RelayBoardApplyContext | undefined =>
+      remoteSync.profile === 'relay'
+        ? {
+            localPlayerId: playerRef.current.id,
+            pendingLocalCommit: relayBoardGuard.pendingLocalCommit,
+          }
+        : undefined
     if (board?.pieces.length) {
       syncPieceRevsFromSnapshot(pieceRevByIndex, board.pieces)
       const br = Number(board.boardRev)
@@ -242,13 +270,22 @@ export function useGameWorld(
       lastAppliedWorldTickId = -1n
       lastAppliedBoardRev = -1n
       pieceRevByIndex.clear()
+      resetRelayBoardGuard(relayBoardGuard)
       wireTraceBuffer.clear()
       authoritativeWireRef.current.clear()
       remoteMotionStaleRef.current.clear()
       lastWorldFreshAtMs = 0
       if (import.meta.env.DEV) setWireTracks([])
-      presentationDelayMsRef.current =
-        welcome.presentationDelayMs > 0 ? welcome.presentationDelayMs : 100
+      const serverProfile = activeProfileFromWelcome(welcome)
+      if (!profilesMatch(localSyncPreference, serverProfile)) {
+        event('networking', 'game.sync.profile_mismatch', {
+          'jigsaw.game.id': sessionId,
+          localProfile: localSyncPreference,
+          serverProfile,
+        })
+      }
+      remoteSync = createRemoteSyncDriver(serverProfile)
+      presentationDelayMsRef.current = remoteSync.presentationDelayMs(welcome)
       remoteCursorSmoothRef.current.clear()
       remotePresentationRef.current.clear()
       applyPresenceRef.current(welcome.players)
@@ -297,6 +334,18 @@ export function useGameWorld(
       lastWorldFreshAtMs = tickNow
 
       const boardRev = tick.boardRev
+      if (relayWireBoardRevStale(relayBoardGuard, boardRev)) {
+        event('networking', 'game.tick.stale', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          lastTickId: Number(lastAppliedWorldTickId),
+          lastBoardRev: Number(lastAppliedBoardRev),
+          reason: 'relay_pending_board_rev',
+          pendingMinBoardRev: Number(relayBoardGuard.minWireBoardRev),
+        })
+        return
+      }
       if (
         lastAppliedBoardRev >= 0n &&
         boardRev < lastAppliedBoardRev &&
@@ -370,6 +419,7 @@ export function useGameWorld(
         geo.template,
         skipHeldIds(),
         pieceRevByIndex,
+        relayBoardApply(),
       )
       if (boardResult.skippedStaleRev > 0) {
         event('networking', 'game.tick.piece_rev_stale', {
@@ -380,9 +430,28 @@ export function useGameWorld(
           pieceDeltaCount: tick.pieceDeltas.length,
         })
       }
+      if (boardResult.skippedRelayLocal > 0) {
+        event('networking', 'game.tick.relay_local_kept', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          keptPieces: boardResult.skippedRelayLocal,
+        })
+      }
       applyBoard(boardResult.placements)
       if (boardRev > lastAppliedBoardRev) {
         lastAppliedBoardRev = boardRev
+      }
+      if (remoteSync.profile === 'relay' && tick.pieceDeltas.length > 0) {
+        reconcileRelayPendingCommits(
+          tick.pieceDeltas,
+          playerRef.current.id,
+          relayBoardGuard,
+          pieceRevByIndex,
+        )
+        if (boardRev >= relayBoardGuard.minWireBoardRev) {
+          relayBoardGuard.minWireBoardRev = 0n
+        }
       }
 
       const {
@@ -390,7 +459,7 @@ export function useGameWorld(
         nextHeld,
         rejectedWireCursors,
         rejectedWireIngress,
-      } = applyRemoteTickMaps({
+      } = remoteSync.applyTickMaps({
         localPlayerId: playerRef.current.id,
         cols: geo.cols,
         rows: geo.rows,
@@ -490,21 +559,64 @@ export function useGameWorld(
       for (const [id, wire] of nextCursors) {
         if (!wire.hide) authoritativeWireRef.current.set(id, wire)
       }
-      remoteMotionStaleRef.current.clear()
-      for (const pose of tick.players) {
-        if (pose.playerId === playerRef.current.id) continue
-        if (pose.cursorMotionStale) {
-          remoteMotionStaleRef.current.set(pose.playerId, true)
+      if (remoteSync.usesRepairedPresentation) {
+        remoteMotionStaleRef.current.clear()
+        for (const pose of tick.players) {
+          if (pose.playerId === playerRef.current.id) continue
+          if (pose.cursorMotionStale) {
+            remoteMotionStaleRef.current.set(pose.playerId, true)
+          }
         }
       }
     }
 
     const onPoseSnapshot = (snap: PoseSnapshot) => {
       const snapNow = performance.now()
-      lastWorldFreshAtMs = snapNow
       const geo = builtRef.current
       const current = restingRef.current
       if (!geo || !current) return
+
+      const tid = snap.tickId
+      const boardRev = snap.boardRev
+      if (lastAppliedWorldTickId >= 0n && tid <= lastAppliedWorldTickId) {
+        if (tid < lastAppliedWorldTickId) {
+          event('networking', 'game.pose_snapshot.stale', {
+            'jigsaw.game.id': sessionId,
+            tickId: Number(tid),
+            boardRev: Number(boardRev),
+            lastTickId: Number(lastAppliedWorldTickId),
+            lastBoardRev: Number(lastAppliedBoardRev),
+            reason: 'tick',
+          })
+        }
+        return
+      }
+      if (lastAppliedBoardRev >= 0n && boardRev < lastAppliedBoardRev) {
+        event('networking', 'game.pose_snapshot.stale', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          lastTickId: Number(lastAppliedWorldTickId),
+          lastBoardRev: Number(lastAppliedBoardRev),
+          reason: 'board_rev',
+        })
+        return
+      }
+      if (relayWireBoardRevStale(relayBoardGuard, boardRev)) {
+        event('networking', 'game.pose_snapshot.stale', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          lastTickId: Number(lastAppliedWorldTickId),
+          lastBoardRev: Number(lastAppliedBoardRev),
+          reason: 'relay_pending_board_rev',
+          pendingMinBoardRev: Number(relayBoardGuard.minWireBoardRev),
+        })
+        return
+      }
+
+      lastAppliedWorldTickId = tid
+      lastWorldFreshAtMs = snapNow
 
       holdingsRef.current = [...snap.holdings]
 
@@ -516,9 +628,8 @@ export function useGameWorld(
         }
       }
 
-      const boardRev = snap.boardRev
       const pseudoTick = create(TickSchema, {
-        tickId: snap.tickId,
+        tickId: tid,
         boardRev,
         pieceDeltas: snap.pieces,
         holdings: snap.holdings,
@@ -532,13 +643,41 @@ export function useGameWorld(
         geo.template,
         skipHeldIds(),
         pieceRevByIndex,
+        relayBoardApply(),
       )
       applyBoard(boardResult.placements)
       if (boardRev > lastAppliedBoardRev) {
         lastAppliedBoardRev = boardRev
       }
+      if (remoteSync.profile === 'relay') {
+        reconcileRelayPendingCommits(
+          snap.pieces,
+          playerRef.current.id,
+          relayBoardGuard,
+          pieceRevByIndex,
+        )
+        if (boardRev >= relayBoardGuard.minWireBoardRev) {
+          relayBoardGuard.minWireBoardRev = 0n
+        }
+      }
+      if (boardResult.skippedStaleRev > 0) {
+        event('networking', 'game.pose_snapshot.piece_rev_stale', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          skippedPieces: boardResult.skippedStaleRev,
+        })
+      }
+      if (boardResult.skippedRelayLocal > 0) {
+        event('networking', 'game.pose_snapshot.relay_local_kept', {
+          'jigsaw.game.id': sessionId,
+          tickId: Number(tid),
+          boardRev: Number(boardRev),
+          keptPieces: boardResult.skippedRelayLocal,
+        })
+      }
 
-      const { nextCursors, nextHeld } = applyRemoteTickMaps({
+      const { nextCursors, nextHeld } = remoteSync.applyTickMaps({
         localPlayerId: playerRef.current.id,
         cols: geo.cols,
         rows: geo.rows,
@@ -742,6 +881,23 @@ export function useGameWorld(
         sendRelease: (placements, memberIds) => {
           const geo = builtRef.current
           if (!geo) return
+          const pieceIndices = memberIds
+            .map((id) => pieceIndex(id, geo.cols, geo.rows))
+            .filter((v): v is number => v !== null)
+          let pendingMinBoardRev: number | undefined
+          if (remoteSync.profile === 'relay' && pieceIndices.length > 0) {
+            pendingMinBoardRev = Number(
+              noteRelayLocalRelease(
+                relayBoardGuard,
+                pieceIndices,
+                lastAppliedBoardRev,
+              ),
+            )
+            for (const idx of pieceIndices) {
+              const prev = pieceRevByIndex.get(idx) ?? 0
+              pieceRevByIndex.set(idx, prev + 1)
+            }
+          }
           event('piece-logic', 'game.release.send', {
             'jigsaw.game.id': sessionId,
             memberCount: memberIds.length,
@@ -753,6 +909,7 @@ export function useGameWorld(
               lastAppliedBoardRev >= 0n
                 ? Number(lastAppliedBoardRev)
                 : undefined,
+            pendingMinBoardRev,
           })
           session.sendRelease(
             placementsToFinalPoses(placements, geo.cols, geo.rows, memberIds),
@@ -788,64 +945,67 @@ export function useGameWorld(
       const dtSec = (now - lastPaintAt) / 1000
       lastPaintAt = now
 
-      const streamStale =
-        lastWorldFreshAtMs > 0 && now - lastWorldFreshAtMs > WORLD_TICK_STALE_MS
-      if (streamStale) {
-        const sess = sessionRef.current
-        if (sess && now - lastResyncRequestAtMs >= RESYNC_COOLDOWN_MS) {
-          lastResyncRequestAtMs = now
-          sess.sendResync(lastAppliedWorldTickId, lastAppliedBoardRev)
+      if (remoteSync.usesRepairedPresentation) {
+        const streamStale =
+          lastWorldFreshAtMs > 0 &&
+          now - lastWorldFreshAtMs > WORLD_TICK_STALE_MS
+        if (streamStale) {
+          const sess = sessionRef.current
+          if (sess && now - lastResyncRequestAtMs >= RESYNC_COOLDOWN_MS) {
+            lastResyncRequestAtMs = now
+            sess.sendResync(lastAppliedWorldTickId, lastAppliedBoardRev)
+          }
         }
-      }
 
-      const shouldPark = (playerId: string) =>
-        streamStale || Boolean(remoteMotionStaleRef.current.get(playerId))
+        const shouldPark = (playerId: string) =>
+          streamStale || Boolean(remoteMotionStaleRef.current.get(playerId))
 
-      for (const [id, phase] of remotePresentationRef.current) {
-        if (phase.kind !== 'tracking' && phase.kind !== 'holding') continue
-        if (!shouldPark(id)) continue
-        const auth =
-          authoritativeWireRef.current.get(id) ??
-          remoteCursorRef.current.get(id)
-        const smooth = remoteCursorSmoothRef.current.get(id)
-        if (!auth || auth.hide || !smooth) continue
-        const painted = smooth.paintedPose()
-        if (!painted) continue
-        remotePresentationRef.current.set(id, {
-          kind: 'parking',
-          parkX: (painted.x + auth.x) / 2,
-          parkY: (painted.y + auth.y) / 2,
-          wireX: auth.x,
-          wireY: auth.y,
-        })
-        const lastPark = lastParkingOtelAt.get(id) ?? 0
-        if (now - lastPark >= WORLD_TICK_STALE_MS) {
-          lastParkingOtelAt.set(id, now)
-          event('presentation', 'game.presentation.parking', {
-            'jigsaw.game.id': sessionId,
-            remotePlayerId: id,
-            staleMs: Math.round(now - lastWorldFreshAtMs),
-            serverMotionStale: Boolean(remoteMotionStaleRef.current.get(id)),
-            streamStale,
-            parkX: Math.round(((painted.x + auth.x) / 2) * 10) / 10,
-            parkY: Math.round(((painted.y + auth.y) / 2) * 10) / 10,
-            wireX: Math.round(auth.x * 10) / 10,
-            wireY: Math.round(auth.y * 10) / 10,
-            paintedX: Math.round(painted.x * 10) / 10,
-            paintedY: Math.round(painted.y * 10) / 10,
+        for (const [id, phase] of remotePresentationRef.current) {
+          if (phase.kind !== 'tracking' && phase.kind !== 'holding') continue
+          if (!shouldPark(id)) continue
+          const auth =
+            authoritativeWireRef.current.get(id) ??
+            remoteCursorRef.current.get(id)
+          const smooth = remoteCursorSmoothRef.current.get(id)
+          if (!auth || auth.hide || !smooth) continue
+          const painted = smooth.paintedPose()
+          if (!painted) continue
+          remotePresentationRef.current.set(id, {
+            kind: 'parking',
+            parkX: (painted.x + auth.x) / 2,
+            parkY: (painted.y + auth.y) / 2,
+            wireX: auth.x,
+            wireY: auth.y,
           })
+          const lastPark = lastParkingOtelAt.get(id) ?? 0
+          if (now - lastPark >= WORLD_TICK_STALE_MS) {
+            lastParkingOtelAt.set(id, now)
+            event('presentation', 'game.presentation.parking', {
+              'jigsaw.game.id': sessionId,
+              remotePlayerId: id,
+              staleMs: Math.round(now - lastWorldFreshAtMs),
+              serverMotionStale: Boolean(remoteMotionStaleRef.current.get(id)),
+              streamStale,
+              parkX: Math.round(((painted.x + auth.x) / 2) * 10) / 10,
+              parkY: Math.round(((painted.y + auth.y) / 2) * 10) / 10,
+              wireX: Math.round(auth.x * 10) / 10,
+              wireY: Math.round(auth.y * 10) / 10,
+              paintedX: Math.round(painted.x * 10) / 10,
+              paintedY: Math.round(painted.y * 10) / 10,
+            })
+          }
         }
-      }
 
-      for (const [id, phase] of remotePresentationRef.current) {
-        if (phase.kind !== 'parking') continue
-        if (shouldPark(id)) continue
-        remotePresentationRef.current.set(
-          id,
-          remoteHeldRef.current.has(id)
-            ? { kind: 'holding' }
-            : { kind: 'tracking' },
-        )
+        for (const [id, phase] of remotePresentationRef.current) {
+          if (phase.kind !== 'parking') continue
+          if (shouldPark(id)) continue
+          remotePresentationRef.current.set(
+            id,
+            remoteHeldRef.current.has(id)
+              ? { kind: 'holding' }
+              : { kind: 'tracking' },
+          )
+        }
       }
 
       const local = localDragRef.current

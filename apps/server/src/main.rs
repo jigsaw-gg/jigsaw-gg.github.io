@@ -10,6 +10,7 @@ mod transport;
 
 use crate::config::Config;
 use crate::game::GameStore;
+use crate::game::sync_profile::SyncProfile;
 use crate::hub::Hub;
 use crate::network_glitch::NetworkGlitch;
 use crate::tls::ensure_dev_certs;
@@ -33,12 +34,14 @@ async fn main() -> anyhow::Result<()> {
         config.key_file.as_deref(),
     )?;
     let hub = Hub::new(&config);
-    let games = GameStore::new(config.presentation_delay_ms);
+    let sync_profile = SyncProfile::parse_env(&config.effective_world_sync_profile());
+    let games = GameStore::new(config.presentation_delay_ms, sync_profile);
 
     info!(
         server_id = %otel::server_id(),
         http = %config.http_addr,
         webtransport = %config.webtransport_addr,
+        world_sync_profile = ?sync_profile,
         "starting jigsaw-gg-server"
     );
 

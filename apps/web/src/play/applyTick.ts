@@ -2,6 +2,10 @@ import type { PieceState, Tick } from '../network/gen/game_pb.ts'
 import { dequantize } from '../world/motion.ts'
 import type { Placement } from '../world/placement.ts'
 import { idFromIndex } from '../world/groups.ts'
+import {
+  pieceWireRevIsStale,
+  relayKeepLocalPlacement,
+} from './relayBoardGuard.ts'
 import type {
   BoardSnapshotJson,
   PieceStateJson,
@@ -16,20 +20,18 @@ export function syncPieceRevsFromSnapshot(
   }
 }
 
-/** Skip wire snapshots whose `PieceState.rev` regressed (stale tick under glitch). */
-export function pieceWireRevIsStale(
-  pieceRevByIndex: Map<number, number>,
-  pieceIndex: number,
-  rev: number,
-): boolean {
-  const prev = pieceRevByIndex.get(pieceIndex)
-  if (prev === undefined) return false
-  return rev >>> 0 < prev >>> 0
-}
+export { pieceWireRevIsStale } from './relayBoardGuard.ts'
 
 export type ApplyTickBoardResult = {
   placements: Placement[]
   skippedStaleRev: number
+  skippedRelayLocal: number
+}
+
+/** When set, relay profile keeps local poses for pending self-commits on stale wire. */
+export type RelayBoardApplyContext = {
+  localPlayerId: string
+  pendingLocalCommit: ReadonlySet<number>
 }
 
 export function boardJsonToPlacements(
@@ -57,16 +59,32 @@ export function applyPieceStates(
   cols: number,
   skipIds: ReadonlySet<string>,
   pieceRevByIndex?: Map<number, number>,
+  relay?: RelayBoardApplyContext,
 ): ApplyTickBoardResult {
   if (pieces.length === 0) {
-    return { placements: current, skippedStaleRev: 0 }
+    return { placements: current, skippedStaleRev: 0, skippedRelayLocal: 0 }
   }
   const next = current.map((piece) => ({ ...piece }))
   let skippedStaleRev = 0
+  let skippedRelayLocal = 0
   for (const state of pieces) {
     const id = idFromIndex(state.pieceIndex, cols)
     if (skipIds.has(id)) continue
     const idx = state.pieceIndex
+    if (
+      relay &&
+      pieceRevByIndex &&
+      relayKeepLocalPlacement(
+        relay.localPlayerId,
+        idx,
+        state,
+        relay.pendingLocalCommit,
+        pieceRevByIndex,
+      )
+    ) {
+      skippedRelayLocal += 1
+      continue
+    }
     if (
       pieceRevByIndex &&
       pieceWireRevIsStale(pieceRevByIndex, idx, state.rev)
@@ -81,7 +99,7 @@ export function applyPieceStates(
     piece.group = idFromIndex(state.groupId, cols)
     pieceRevByIndex?.set(idx, state.rev >>> 0)
   }
-  return { placements: next, skippedStaleRev }
+  return { placements: next, skippedStaleRev, skippedRelayLocal }
 }
 
 export function applyTickBoard(
@@ -91,10 +109,13 @@ export function applyTickBoard(
   template: readonly Placement[],
   skipIds: ReadonlySet<string>,
   pieceRevByIndex?: Map<number, number>,
+  relay?: RelayBoardApplyContext,
 ): ApplyTickBoardResult {
   if (tick.resync) {
     const byIndex = new Map<number, PieceState>()
     for (const piece of tick.pieceDeltas) byIndex.set(piece.pieceIndex, piece)
+    let skippedStaleRev = 0
+    let skippedRelayLocal = 0
     const placements = template.map((base, index) => {
       const id = base.id
       if (skipIds.has(id)) {
@@ -106,6 +127,29 @@ export function applyTickBoard(
         const local = current[index]
         return local ? { ...local } : { ...base }
       }
+      if (
+        relay &&
+        pieceRevByIndex &&
+        relayKeepLocalPlacement(
+          relay.localPlayerId,
+          index,
+          state,
+          relay.pendingLocalCommit,
+          pieceRevByIndex,
+        )
+      ) {
+        skippedRelayLocal += 1
+        const local = current[index]
+        return local ? { ...local } : { ...base }
+      }
+      if (
+        pieceRevByIndex &&
+        pieceWireRevIsStale(pieceRevByIndex, index, state.rev)
+      ) {
+        skippedStaleRev += 1
+        const local = current[index]
+        return local ? { ...local } : { ...base }
+      }
       pieceRevByIndex?.set(index, state.rev >>> 0)
       return {
         ...base,
@@ -114,7 +158,7 @@ export function applyTickBoard(
         group: idFromIndex(state.groupId, cols),
       }
     })
-    return { placements, skippedStaleRev: 0 }
+    return { placements, skippedStaleRev, skippedRelayLocal }
   }
   return applyPieceStates(
     current,
@@ -122,6 +166,7 @@ export function applyTickBoard(
     cols,
     skipIds,
     pieceRevByIndex,
+    relay,
   )
 }
 

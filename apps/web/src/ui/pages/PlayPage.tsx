@@ -11,6 +11,10 @@ import {
   setServerSessionElapsedMs,
 } from '../../otel/index.ts'
 import {
+  clearPreparedSkipLobby,
+  peekPreparedSkipLobby,
+} from '../../debug/preparedTest.ts'
+import {
   readWireTracksPref,
   writeWireTracksPref,
 } from '../../debug/wireTracksPref.ts'
@@ -54,7 +58,7 @@ export function PlayPage() {
       </main>
     )
   }
-  return <PlayEntry sessionId={sessionId} />
+  return <PlayEntry key={sessionId} sessionId={sessionId} />
 }
 
 function PlayEntry({ sessionId }: { sessionId: string }) {
@@ -230,10 +234,23 @@ function PlaySession({
     readWireTracksPref(),
   )
   const playRef = useRef<HTMLButtonElement>(null)
+  const skipLobby = useRef(peekPreparedSkipLobby(sessionId))
   const grid = setup
     ? chooseGrid(setup.pieceCount, setup.imageWidth, setup.imageHeight)
     : null
   const others = players.filter((player) => !player.self)
+
+  useEffect(() => {
+    if (!skipLobby.current) return
+    if (phase !== 'live' || !setup) return
+    skipLobby.current = false
+    clearPreparedSkipLobby()
+    const enter = () => {
+      setKeepBoard(true)
+      setPlaying(true)
+    }
+    queueMicrotask(enter)
+  }, [phase, setup])
 
   function enterPlay() {
     setKeepBoard(true)

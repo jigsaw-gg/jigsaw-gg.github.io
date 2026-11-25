@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  readAutoCreateEnabled,
+  readAutoJoinEnabled,
+  subscribePreparedTestPrefs,
+  writeAutoCreateEnabled,
+  writeAutoJoinEnabled,
+} from '../../debug/preparedTest.ts'
+import {
   getPlayTransport,
   getPuzzleSessionId,
   getSessionTimeDisplay,
@@ -33,6 +40,16 @@ export function OtelDebugOverlay() {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const autoCreate = useSyncExternalStore(
+    subscribePreparedTestPrefs,
+    readAutoCreateEnabled,
+    () => false,
+  )
+  const autoJoin = useSyncExternalStore(
+    subscribePreparedTestPrefs,
+    readAutoJoinEnabled,
+    () => false,
+  )
 
   useEffect(() => {
     if (!copied) return
@@ -128,6 +145,38 @@ export function OtelDebugOverlay() {
               </div>
             ))}
           </div>
+          <fieldset className="otel-debug-dialog__prepared">
+            <legend>Prepared test</legend>
+            <label className="otel-debug-dialog__check">
+              <input
+                type="checkbox"
+                checked={autoCreate}
+                onChange={(event) =>
+                  writeAutoCreateEnabled(event.currentTarget.checked)
+                }
+              />
+              <span>Auto-create session</span>
+            </label>
+            <p className="otel-debug-dialog__hint">
+              Per tab (sessionStorage). Saves puzzle setup in localStorage.
+              After a reload, use Start similar session next to this overlay.
+            </p>
+            <label className="otel-debug-dialog__check">
+              <input
+                type="checkbox"
+                checked={autoJoin}
+                onChange={(event) =>
+                  writeAutoJoinEnabled(event.currentTarget.checked)
+                }
+              />
+              <span>Auto-join auto-created session</span>
+            </label>
+            <p className="otel-debug-dialog__hint">
+              Per tab (sessionStorage). When a broadcast session exists on the
+              server, use Join auto-created session next to this overlay. Join
+              player name is fixed in this tab when you enable the checkbox.
+            </p>
+          </fieldset>
           <div className="otel-debug-dialog__actions">
             <button type="button" className="button" onClick={hide}>
               Close

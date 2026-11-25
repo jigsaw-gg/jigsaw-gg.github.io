@@ -244,14 +244,13 @@ impl Trajectory {
         if !stale {
             return (self.to_sample(), false);
         }
-        // Integrated pose already stopped (idle clamp / zero velocity): parking
-        // midpoint to an older ingress knot pulls resting cursors off-wire (GJ6DFV).
-        let motion_idle = idle_ms > TRAJECTORY_IDLE_CLAMP_MS
-            || (self.vx.abs() < 0.5
-                && self.vy.abs() < 0.5
-                && self.ax.abs() < 0.5
-                && self.ay.abs() < 0.5
-                && self.correction.is_none());
+        // Integrated pose already stopped (zero velocity, no blend): parking midpoint
+        // to an older ingress knot pulls resting cursors off-wire (GJ6DFV).
+        let motion_idle = self.vx.abs() < 0.5
+            && self.vy.abs() < 0.5
+            && self.ax.abs() < 0.5
+            && self.ay.abs() < 0.5
+            && self.correction.is_none();
         if motion_idle {
             return (self.to_sample(), true);
         }
@@ -319,8 +318,8 @@ mod tests {
         // Relative deltas resolve against the prior knot basis immediately.
         assert!((t.basis_x - 105.0).abs() < 1e-3);
         assert!((t.basis_y - 48.0).abs() < 1e-3);
-        // Broadcast pose blends toward the knot; finish the correction window.
-        t.advance_to(2.0 + crate::game::constants::CORRECTION_MAX_MS as f64);
+        // Finish correction before trajectory idle-clamp stops the blend (~180 ms).
+        t.advance_to(2.0 + 100.0);
         assert!((t.x - 105.0).abs() < 1e-3);
         assert!((t.y - 48.0).abs() < 1e-3);
     }

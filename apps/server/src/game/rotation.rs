@@ -56,6 +56,7 @@ mod tests {
             group_id: 0,
             rev: 1,
             rotation: 0,
+            last_commit_player_id: String::new(),
         }
     }
 

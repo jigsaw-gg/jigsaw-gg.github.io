@@ -233,6 +233,9 @@ message PieceState {
   uint32 rev = 5;
   // Clockwise quarter turns, 0..3. Absent ⇒ 0.
   uint32 rotation = 6;
+  // Player who last committed this piece's resting pose (release / merge).
+  // Relay clients use this with `rev` to ignore stale snapshots for self-moved pieces.
+  string last_commit_player_id = 7;
 }
 
 message BoardSnapshot {
@@ -433,6 +436,15 @@ message PoseSnapshot {
   repeated HeldGroup holdings = 6;
 }
 
+// Server process + client bundle must agree (Welcome carries authoritative choice).
+enum WorldSyncProfile {
+  WORLD_SYNC_PROFILE_UNSPECIFIED = 0;
+  // Trajectory repair, parking, observer smoothing delay (default product path).
+  WORLD_SYNC_PROFILE_REPAIRED = 1;
+  // Raw relay: last mover samples on ticks/snapshots; no server integration.
+  WORLD_SYNC_PROFILE_RELAY = 2;
+}
+
 message Welcome {
   string player_id = 1;
   BoardSnapshot board = 2;
@@ -446,6 +458,7 @@ message Welcome {
   // Observer-side lag behind newest Tick pose (cursor + held anchor). Complements
   // tick_hz; clients MUST use this for remote presentation smoothing (ms).
   uint32 presentation_delay_ms = 9;
+  WorldSyncProfile sync_profile = 10;
 }
 
 // Fixed-rate (~10 Hz) consolidated world view after conflict resolution and
