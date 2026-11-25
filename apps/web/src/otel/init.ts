@@ -2,6 +2,7 @@ import { readOtelConfig } from './config.ts'
 import { configureRuntime } from './runtime.ts'
 
 let started = false
+let flushTraces: (() => Promise<void>) | null = null
 
 /**
  * Start OTLP export when an endpoint is inlined. No-op in production / Pages
@@ -20,6 +21,12 @@ export async function initOtel(): Promise<void> {
 
   const [{ startOtelSdk, getTracer }, { createActiveRuntime }] =
     await Promise.all([import('./sdk.ts'), import('./active.ts')])
-  startOtelSdk(config)
+  const provider = startOtelSdk(config)
+  flushTraces = () => provider.forceFlush().catch(() => undefined)
   configureRuntime(config, createActiveRuntime(getTracer()))
+}
+
+/** Push pending spans after refocus or before diagnostics (no-op when OTEL off). */
+export function flushOtelTraces(): Promise<void> {
+  return flushTraces ? flushTraces() : Promise.resolve()
 }

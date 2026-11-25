@@ -25,7 +25,7 @@ const SERVICE_NAME = 'jigsaw-gg'
  * Loaded only when an OTLP endpoint is configured (never in production /
  * GitHub Pages builds). Callers must not import this module statically.
  */
-export function startOtelSdk(config: OtelConfig): void {
+export function startOtelSdk(config: OtelConfig): WebTracerProvider {
   const exporter = new OTLPTraceExporter({
     url: config.endpoint,
     headers: openobserveOtlpHeaders(config.username, config.password),
@@ -59,6 +59,7 @@ export function startOtelSdk(config: OtelConfig): void {
   void provider.forceFlush().catch(() => {
     /* OTEL is optional — never fail the app on export errors. */
   })
+  return provider
 }
 
 export function getTracer() {

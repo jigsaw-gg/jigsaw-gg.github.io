@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/useI18n.ts'
 import type { Messages } from '../i18n/types.ts'
 import {
   event,
+  SESSION_ID_ATTR,
   setPuzzleSessionId,
   setServerSessionElapsedMs,
 } from '../../otel/index.ts'
@@ -482,7 +483,7 @@ function PlaySession({
             setShowWireTracks(enabled)
             writeWireTracksPref(enabled)
             event('bootstrap', 'game.debug.wire_tracks', {
-              'jigsaw.game.id': sessionId,
+              [SESSION_ID_ATTR]: sessionId,
               enabled,
             })
           }}

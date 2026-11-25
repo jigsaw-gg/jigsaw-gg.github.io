@@ -1,4 +1,4 @@
-import { withSpan } from '../otel/index.ts'
+import { PLAYER_ID_ATTR, SESSION_ID_ATTR, withSpan } from '../otel/index.ts'
 import type { PuzzleSetup } from '../core/puzzleSetup.ts'
 import {
   GAME_HTTP_BASE,
@@ -152,8 +152,8 @@ export async function createGame(input: {
     'game.create',
     async (span) => {
       span.setAttributes({
-        'jigsaw.game.id': input.gameId,
-        'jigsaw.player.id': input.creatorPlayerId,
+        [SESSION_ID_ATTR]: input.gameId,
+        [PLAYER_ID_ATTR]: input.creatorPlayerId,
         pieceCount: input.setup.pieceCount,
         seed: input.setup.seed,
       })
@@ -185,7 +185,7 @@ export async function createGame(input: {
       span.setAttributes({ cols: result.cols, rows: result.rows })
       return result
     },
-    { 'jigsaw.game.id': input.gameId },
+    { [SESSION_ID_ATTR]: input.gameId },
   )
 }
 
@@ -200,8 +200,8 @@ export async function joinGame(input: {
     'game.join',
     async (span) => {
       span.setAttributes({
-        'jigsaw.game.id': input.gameId,
-        'jigsaw.player.id': input.playerId,
+        [SESSION_ID_ATTR]: input.gameId,
+        [PLAYER_ID_ATTR]: input.playerId,
       })
       const raw = await postJson<{
         gameId: string
@@ -246,7 +246,7 @@ export async function joinGame(input: {
       })
       return result
     },
-    { 'jigsaw.game.id': input.gameId, 'jigsaw.player.id': input.playerId },
+    { [SESSION_ID_ATTR]: input.gameId, [PLAYER_ID_ATTR]: input.playerId },
   )
 }
 
@@ -264,7 +264,7 @@ export async function leaveGame(
         // Best-effort on unload / unmount.
       }
     },
-    { 'jigsaw.game.id': gameId, 'jigsaw.player.id': playerId },
+    { [SESSION_ID_ATTR]: gameId, [PLAYER_ID_ATTR]: playerId },
   )
 }
 
@@ -308,6 +308,6 @@ export async function getGame(gameId: string): Promise<{
         throw err
       }
     },
-    { 'jigsaw.game.id': gameId },
+    { [SESSION_ID_ATTR]: gameId },
   )
 }

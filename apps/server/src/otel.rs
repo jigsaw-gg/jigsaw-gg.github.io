@@ -37,8 +37,15 @@ static SERVER_ID: OnceLock<String> = OnceLock::new();
 static ENABLED: OnceLock<EnabledCategories> = OnceLock::new();
 static GAME_SESSION_ELAPSED_MS: OnceLock<DashMap<String, AtomicI64>> = OnceLock::new();
 
+/// Canonical keys shared with the browser client — see `dev/otel-attrs.md`.
+/// OpenObserve SQL uses underscores (`jigsaw.session.id` → `jigsaw_session_id`).
+pub const SESSION_ID_ATTR: &str = "jigsaw.session.id";
+pub const PLAYER_ID_ATTR: &str = "jigsaw.player.id";
 /// OTLP attribute mirror of `ServerEnvelope.session_elapsed_ms`.
 pub const SESSION_ELAPSED_MS_ATTR: &str = "jigsaw.session.elapsed_ms";
+/// Legacy OpenObserve columns (still written alongside canonical attrs).
+pub const LEGACY_GAME_ID_ATTR: &str = "game_id";
+pub const LEGACY_PLAYER_ID_ATTR: &str = "player_id";
 
 fn game_session_elapsed_ms() -> &'static DashMap<String, AtomicI64> {
     GAME_SESSION_ELAPSED_MS.get_or_init(DashMap::new)
@@ -121,6 +128,11 @@ impl EnabledCategories {
     }
 
     fn from_allowlist(raw: &str) -> Self {
+        let trimmed = raw.trim();
+        // Match browser client: empty / `all` / `*` enables every category.
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("all") || trimmed == "*" {
+            return Self::all_enabled();
+        }
         let mut mask = [false; 4];
         let mut any = false;
         for token in raw.split([';', ',']) {
@@ -205,8 +217,9 @@ pub fn unary_span(rpc: &'static str) -> Span {
             category = Category::Networking.as_str(),
             server_id = %server_id(),
             request_id = %Uuid::new_v4(),
-            game_id = tracing::field::Empty,
+            jigsaw.session.id = tracing::field::Empty,
             jigsaw.session.elapsed_ms = tracing::field::Empty,
+            game_id = tracing::field::Empty,
         )
     })
 }
@@ -219,9 +232,11 @@ pub fn game_session_span(rpc: &'static str, game_id: &str, player_id: &str) -> S
             rpc,
             category = Category::Networking.as_str(),
             server_id = %server_id(),
+            jigsaw.session.id = %game_id,
+            jigsaw.player.id = %player_id,
+            jigsaw.session.elapsed_ms = tracing::field::Empty,
             game_id = %game_id,
             player_id = %player_id,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
         );
         record_session_elapsed_for_game(game_id);
         span
@@ -236,9 +251,11 @@ pub fn input_span(name: &'static str) -> Span {
             otel.name = name,
             category = Category::Input.as_str(),
             server_id = %server_id(),
+            jigsaw.session.id = tracing::field::Empty,
+            jigsaw.player.id = tracing::field::Empty,
+            jigsaw.session.elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
             player_id = tracing::field::Empty,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
         )
     })
 }
@@ -251,17 +268,20 @@ pub fn piece_logic_span(name: &'static str) -> Span {
             otel.name = name,
             category = Category::PieceLogic.as_str(),
             server_id = %server_id(),
+            jigsaw.session.id = tracing::field::Empty,
+            jigsaw.player.id = tracing::field::Empty,
+            jigsaw.session.elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
             player_id = tracing::field::Empty,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
         )
     })
 }
 
-/// Attach `game_id` to the current span when non-empty.
+/// Attach live-room session id (`jigsaw.session.id` + legacy `game_id`).
 pub fn record_game_id(game_id: &str) {
     if !game_id.is_empty() {
-        Span::current().record("game_id", game_id);
+        Span::current().record(SESSION_ID_ATTR, game_id);
+        Span::current().record(LEGACY_GAME_ID_ATTR, game_id);
         record_session_elapsed_for_game(game_id);
     }
 }
@@ -272,10 +292,11 @@ fn record_session_elapsed_for_game(game_id: &str) {
     }
 }
 
-/// Attach `player_id` to the current span when non-empty.
+/// Attach player id (`jigsaw.player.id` + legacy `player_id`).
 pub fn record_player_id(player_id: &str) {
     if !player_id.is_empty() {
-        Span::current().record("player_id", player_id);
+        Span::current().record(PLAYER_ID_ATTR, player_id);
+        Span::current().record(LEGACY_PLAYER_ID_ATTR, player_id);
     }
 }
 

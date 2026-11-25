@@ -23,14 +23,29 @@ import {
   type Tick,
   type Welcome,
 } from './gen/game_pb.ts'
-import { event, setServerSessionElapsedMs, withSpan } from '../otel/index.ts'
+import {
+  event,
+  PLAYER_ID_ATTR,
+  SESSION_ELAPSED_MS_ATTR,
+  SESSION_ID_ATTR,
+  setServerSessionElapsedMs,
+  withSpan,
+} from '../otel/index.ts'
 import { HEARTBEAT_INTERVAL_MS } from '../core/config.ts'
+import { tabIsHidden } from '../core/tabVisibility.ts'
 import { dialPlayTransport, type PlayTransport } from './playTransport.ts'
 import type { PlayEndpoints, PieceStateJson } from './gameClient.ts'
 
+/** Wall + session clock when a Tick envelope arrived (world stream). */
+export type TickWireMeta = {
+  serverTimeMs: bigint
+  sessionElapsedMs: bigint
+  receivedAtMs: number
+}
+
 export type SyncHandlers = {
   onWelcome: (welcome: Welcome) => void
-  onTick: (tick: Tick) => void
+  onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
   onClaimResult: (result: ClaimResult) => void
   onMergeResult: (result: MergeResult) => void
@@ -67,8 +82,8 @@ export class GameSyncSession {
       'game.play.connect',
       async (span) => {
         span.setAttributes({
-          'jigsaw.game.id': this.gameId,
-          'jigsaw.player.id': this.playerId,
+          [SESSION_ID_ATTR]: this.gameId,
+          [PLAYER_ID_ATTR]: this.playerId,
         })
         this.transport = await dialPlayTransport(endpoints, {
           onInputFrame: (frame) => this.handleFrame(frame),
@@ -77,8 +92,8 @@ export class GameSyncSession {
             this.stopHeartbeat()
             setServerSessionElapsedMs(null)
             event('networking', 'game.play.close', {
-              'jigsaw.game.id': this.gameId,
-              'jigsaw.player.id': this.playerId,
+              [SESSION_ID_ATTR]: this.gameId,
+              [PLAYER_ID_ATTR]: this.playerId,
               transport: this.transport?.kind ?? 'none',
               reason,
             })
@@ -89,8 +104,8 @@ export class GameSyncSession {
         this.startHeartbeat()
       },
       {
-        'jigsaw.game.id': this.gameId,
-        'jigsaw.player.id': this.playerId,
+        [SESSION_ID_ATTR]: this.gameId,
+        [PLAYER_ID_ATTR]: this.playerId,
       },
     )
   }
@@ -103,8 +118,8 @@ export class GameSyncSession {
     this.transport?.close()
     this.transport = null
     event('networking', 'game.play.close', {
-      'jigsaw.game.id': this.gameId,
-      'jigsaw.player.id': this.playerId,
+      [SESSION_ID_ATTR]: this.gameId,
+      [PLAYER_ID_ATTR]: this.playerId,
       transport: kind,
       reason: 'local',
     })
@@ -130,7 +145,7 @@ export class GameSyncSession {
     clientClaimId: bigint,
   ): void {
     event('networking', 'game.claim.send', {
-      'jigsaw.game.id': this.gameId,
+      [SESSION_ID_ATTR]: this.gameId,
       pieceCount: pieceIndices.length,
       anchorPieceIndex,
       clientClaimId: Number(clientClaimId),
@@ -205,7 +220,7 @@ export class GameSyncSession {
     clientMergeId: bigint
   }): void {
     event('networking', 'game.merge.send', {
-      'jigsaw.game.id': this.gameId,
+      [SESSION_ID_ATTR]: this.gameId,
       movingGroupId: input.movingGroupId,
       targetGroupId: input.targetGroupId,
       movingMembers: input.movingMembers.length,
@@ -233,7 +248,7 @@ export class GameSyncSession {
 
   sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
     event('networking', 'game.resync.send', {
-      'jigsaw.game.id': this.gameId,
+      [SESSION_ID_ATTR]: this.gameId,
       lastTickId: Number(lastTickId),
       lastBoardRev: Number(lastBoardRev),
     })
@@ -307,7 +322,7 @@ export class GameSyncSession {
       const clock = setServerSessionElapsedMs(sessionElapsedMs)
       if (clock.status === 'regressed') {
         event('networking', 'game.session.clock_regressed', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           previousMs: clock.previousMs,
           offeredMs: clock.offeredMs,
           regressionMs: clock.regressionMs,
@@ -315,7 +330,7 @@ export class GameSyncSession {
         })
       } else if (clock.status === 'catch_up') {
         event('networking', 'game.session.clock_catch_up', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           previousMs: clock.previousMs,
           offeredMs: clock.offeredMs,
           jumpMs: clock.jumpMs,
@@ -327,8 +342,8 @@ export class GameSyncSession {
       case 'welcome': {
         const welcome = envelope.body.value
         event('networking', 'game.play.welcome', {
-          'jigsaw.game.id': this.gameId,
-          'jigsaw.player.id': this.playerId,
+          [SESSION_ID_ATTR]: this.gameId,
+          [PLAYER_ID_ATTR]: this.playerId,
           transport: this.transport?.kind ?? 'none',
           playerCount: welcome.players.length,
           holdingCount: welcome.holdings.length,
@@ -338,17 +353,31 @@ export class GameSyncSession {
         this.handlers.onWelcome(welcome)
         break
       }
-      case 'tick':
-        // High-frequency — leave silent; board truth is observable via UI.
-        this.handlers.onTick(envelope.body.value)
+      case 'tick': {
+        const tickBody = envelope.body.value
+        // Background tabs may apply ticks but skip paint / relay lag; prove delivery.
+        if (tabIsHidden()) {
+          event('networking', 'game.relay.tick_envelope', {
+            [SESSION_ID_ATTR]: this.gameId,
+            tickId: Number(tickBody.tickId),
+            boardRev: Number(tickBody.boardRev),
+            [SESSION_ELAPSED_MS_ATTR]: sessionElapsedMs,
+          })
+        }
+        this.handlers.onTick(tickBody, {
+          serverTimeMs: envelope.serverTimeMs,
+          sessionElapsedMs: envelope.sessionElapsedMs,
+          receivedAtMs: performance.now(),
+        })
         break
+      }
       case 'poseSnapshot':
         this.handlers.onPoseSnapshot(envelope.body.value)
         break
       case 'claimResult': {
         const result = envelope.body.value
         event('networking', 'game.claim.result', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           accepted: result.accepted,
           granted: result.grantedPieceIndices.length,
           denied: result.deniedPieceIndices.length,
@@ -361,7 +390,7 @@ export class GameSyncSession {
       case 'mergeResult': {
         const result = envelope.body.value
         event('networking', 'game.merge.result', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           accepted: result.accepted,
           clientMergeId: Number(result.clientMergeId),
           resultingGroupId: result.resultingGroupId,
@@ -373,7 +402,7 @@ export class GameSyncSession {
       case 'presence': {
         const presence = envelope.body.value
         event('networking', 'game.presence', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           playerCount: presence.players.length,
           removed: presence.removedPlayerIds.length,
         })
@@ -383,7 +412,7 @@ export class GameSyncSession {
       case 'gameEvent': {
         const gameEvent = envelope.body.value
         event('networking', 'game.event', {
-          'jigsaw.game.id': this.gameId,
+          [SESSION_ID_ATTR]: this.gameId,
           kind: gameEvent.kind,
           hasBoard: Boolean(gameEvent.board),
         })
@@ -403,7 +432,7 @@ export class GameSyncSession {
           // Only emit when RTT looks unhealthy — avoids 2.5s spam.
           if (rtt >= 200) {
             event('networking', 'game.heartbeat.slow', {
-              'jigsaw.game.id': this.gameId,
+              [SESSION_ID_ATTR]: this.gameId,
               rttMs: rtt,
             })
           }

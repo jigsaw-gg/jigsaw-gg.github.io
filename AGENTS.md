@@ -89,7 +89,8 @@ the published bundle. OpenObserve must allow browser CORS for local ingest.
 
 Local client and `jigsaw-gg-server` both export into the same traces stream
 (`default`, org `default`). Use the `user-openobserve` MCP (`SearchSQL` with
-`type: "traces"`). Attribute dots flatten to underscores in SQL columns.
+`type: "traces"`). **SQL uses underscores, not dots:** OTLP `my.attr` → column
+`my_attr` (see [`dev/otel-attrs.md`](dev/otel-attrs.md)).
 `start_time` / `end_time` are **microseconds**; prefer the last 1–2 hours (or
 `StreamSchema` → `doc_time_min` / `doc_time_max` when unsure).
 
@@ -105,16 +106,16 @@ Local client and `jigsaw-gg-server` both export into the same traces stream
   aggregates (`histogram(_timestamp, '1 second')`, min/max/avg of `x`/`y`).
   Do not dump raw `cursor.local` / `cursor.remote` rows unless aggregates are
   not enough.
-- Client session filter: `jigsaw_session_id`. Server: `game_id`. Same string;
-  OR them when scanning both services in one query.
+- Session filter: `jigsaw_session_id = '<SESSION_ID>'` on both services (add
+  `OR game_id = '…'` only for server spans ingested before canonical attrs).
 
 **Ids (from the bottom-left OTEL overlay or a bug report):**
 
-| Overlay / URL         | Client column                                             | Server column                   |
-| --------------------- | --------------------------------------------------------- | ------------------------------- |
-| Session / play `?id=` | `jigsaw_session_id` (also `jigsaw_game_id` on some spans) | `game_id` — same string         |
-| Tab                   | `jigsaw_tab_id`                                           | _(none — server has no tab id)_ |
-| Player (NanoID)       | `jigsaw_player_id`                                        | `player_id`                     |
+| Overlay / URL         | Client column       | Server column                         |
+| --------------------- | ------------------- | ------------------------------------- |
+| Session / play `?id=` | `jigsaw_session_id` | `jigsaw_session_id` (also `game_id`)  |
+| Tab                   | `jigsaw_tab_id`     | _(none — server has no tab id)_       |
+| Player (NanoID)       | `jigsaw_player_id`  | `jigsaw_player_id` (also `player_id`) |
 
 Every browser span also carries build stamps from the active bundle (inlined at
 `vite` dev-server start / `npm run build`): `web_commit_sha` (full `HEAD`) and
@@ -138,6 +139,15 @@ a repeat session would clarify.
 
 ### OTEL search hints
 
+**Local session report (no MCP):** `./scripts/otel_investigate.py session <SESSION_ID>`
+with optional `--mover-tab` / `--observer-tab` — pulls OpenObserve via repo `.env`,
+lists tick gaps, clock regressions, and mover→server→observer pipeline join.
+**Wall time:** `--wall-s 18-22` filters on span `_timestamp` (browser export time,
+same basis as `Date.now()`), not the overlay `jigsaw.session.elapsed_ms` clock
+(which can regress). Subcommands: `join`, `timeline`, `coords`, `tick-gaps`, `pull`.
+Server join needs `jigsaw-gg-server` spans with `jigsaw_session_id` (local server
+OTEL on with repo `.env`).
+
 **Investigation order:** (1) `COUNT(*)` / `GROUP BY jigsaw_tab_id` for the
 session window — fix `end_time` if zero rows; (2) `DISTINCT web_files_sha` on
 any client span; (3) map `jigsaw_tab_id` → `jigsaw_player_id` (step 3 below);
@@ -148,12 +158,14 @@ any client span; (3) map `jigsaw_tab_id` → `jigsaw_player_id` (step 3 below);
 window on mover `piece.drag_start` / `piece.drag_end` `_timestamp`s, then add
 slack for observer presentation lag.
 
-**Cross-service OR** (one game id):
+**Cross-service filter** (canonical `jigsaw.session.id`; see [`dev/otel-attrs.md`](dev/otel-attrs.md)):
 
 ```sql
-WHERE (service_name = 'jigsaw-gg' AND jigsaw_session_id = '<SESSION_ID>')
-   OR (service_name = 'jigsaw-gg-server' AND game_id = '<SESSION_ID>')
+WHERE jigsaw_session_id = '<SESSION_ID>'
+   OR game_id = '<SESSION_ID>'
 ```
+
+(`game_id` / `player_id` on server are legacy duplicates of `jigsaw.session.id` / `jigsaw.player.id`.)
 
 **Stamps on a session** (which tabs saw which bundle):
 

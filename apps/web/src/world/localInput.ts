@@ -1,4 +1,4 @@
-import { event } from '../otel/index.ts'
+import { event, PLAYER_ID_ATTR, SESSION_ID_ATTR } from '../otel/index.ts'
 import { groupMembers, pieceIndex } from './groups.ts'
 import { MotionSender, type MotionPacket } from './motion.ts'
 import type { Placement } from './placement.ts'
@@ -79,8 +79,8 @@ export function createLocalInputApi(
         if (now - lastLocalCursorOtelAt >= CURSOR_OTEL_MIN_MS) {
           lastLocalCursorOtelAt = now
           event('input', 'cursor.local', {
-            'jigsaw.game.id': sessionId,
-            'jigsaw.player.id': refs.playerId(),
+            [SESSION_ID_ATTR]: sessionId,
+            [PLAYER_ID_ATTR]: refs.playerId(),
             x: Math.round(x * 10) / 10,
             y: Math.round(y * 10) / 10,
           })
@@ -98,8 +98,8 @@ export function createLocalInputApi(
       if (cursorShown || !packet.hide) send.sendCursor(packet)
       cursorShown = false
       event('input', 'cursor.local', {
-        'jigsaw.game.id': sessionId,
-        'jigsaw.player.id': refs.playerId(),
+        [SESSION_ID_ATTR]: sessionId,
+        [PLAYER_ID_ATTR]: refs.playerId(),
         hide: true,
       })
     },

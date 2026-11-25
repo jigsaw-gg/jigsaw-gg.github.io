@@ -1,5 +1,11 @@
 import { createUlidLikeId } from '../core/id.ts'
-import { SESSION_ID_ATTR, TAB_ID_ATTR, TRANSPORT_ATTR } from './attrs.ts'
+import { tabIsHidden, tabVisibilityState } from '../core/tabVisibility.ts'
+import {
+  SESSION_ID_ATTR,
+  TAB_HIDDEN_ATTR,
+  TAB_ID_ATTR,
+  TRANSPORT_ATTR,
+} from './attrs.ts'
 import { buildMetaAttributes } from './buildMeta.ts'
 import { sessionTimeAttributes } from './sessionTime.ts'
 
@@ -53,7 +59,11 @@ export function subscribePlayTransport(listener: () => void): () => void {
 }
 
 export function contextAttributes(): Record<string, string | number> {
-  const attrs: Record<string, string | number> = { [TAB_ID_ATTR]: TAB_ID }
+  const attrs: Record<string, string | number> = {
+    [TAB_ID_ATTR]: TAB_ID,
+    [TAB_HIDDEN_ATTR]: tabIsHidden(),
+    'jigsaw.tab.visibility_state': tabVisibilityState(),
+  }
   Object.assign(attrs, buildMetaAttributes())
   if (puzzleSessionId) attrs[SESSION_ID_ATTR] = puzzleSessionId
   if (playTransport) attrs[TRANSPORT_ATTR] = playTransport

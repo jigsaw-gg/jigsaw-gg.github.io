@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { createGame, GameHttpError } from '../../play/lobby.ts'
 import { useI18n } from '../i18n/useI18n.ts'
-import { event } from '../../otel/index.ts'
+import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
 import {
   normalizePlayerName,
   readPlayerId,
@@ -149,7 +149,7 @@ export function PuzzlesPage() {
         setup,
       })
       event('bootstrap', 'puzzle.create', {
-        'jigsaw.game.id': sessionId,
+        [SESSION_ID_ATTR]: sessionId,
         sessionId,
         pieceCount: count,
         seed,
@@ -171,7 +171,7 @@ export function PuzzlesPage() {
             ? err.message
             : text.createFailed
       event('bootstrap', 'puzzle.create_failed', {
-        'jigsaw.game.id': sessionId,
+        [SESSION_ID_ATTR]: sessionId,
         message,
         status: err instanceof GameHttpError ? err.status : undefined,
         code: err instanceof GameHttpError ? err.code : undefined,

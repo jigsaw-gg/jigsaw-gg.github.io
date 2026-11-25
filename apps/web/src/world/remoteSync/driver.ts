@@ -39,7 +39,7 @@ export type RemoteTickApplyResult = {
 /** Pluggable observer-side remote cursor + hold presentation. */
 export interface RemoteSyncDriver {
   readonly profile: WorldSyncProfileName
-  /** When false, skip client parking / stale resync paint hooks. */
+  /** When false, skip client parking paint hooks (stream-stale resync is profile-agnostic). */
   readonly usesRepairedPresentation: boolean
   presentationDelayMs(welcome: WorldSyncWelcome): number
   applyTickMaps(input: RemoteTickApplyInput): RemoteTickApplyResult
