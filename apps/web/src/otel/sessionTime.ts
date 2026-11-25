@@ -15,18 +15,56 @@ export type ServerSessionClock = {
   receivedAt: number
 }
 
+export type ServerSessionClockOutcome =
+  | { status: 'unchanged' }
+  | { status: 'cleared' }
+  | { status: 'applied' }
+  | {
+      status: 'regressed'
+      previousMs: number
+      offeredMs: number
+      regressionMs: number
+    }
+  | {
+      status: 'catch_up'
+      previousMs: number
+      offeredMs: number
+      jumpMs: number
+    }
+
 let serverSessionClock: ServerSessionClock | null = null
 const clockListeners = new Set<() => void>()
 
+const CLOCK_CATCH_UP_MS = 2500
+
 /** Update from `ServerEnvelope.session_elapsed_ms` (authoritative). */
-export function setServerSessionElapsedMs(elapsedMs: number | null): void {
+export function setServerSessionElapsedMs(
+  elapsedMs: number | null,
+): ServerSessionClockOutcome {
   if (elapsedMs === null || !Number.isFinite(elapsedMs) || elapsedMs < 0) {
-    if (serverSessionClock === null) return
+    if (serverSessionClock === null) return { status: 'unchanged' }
     serverSessionClock = null
     for (const listener of clockListeners) listener()
-    return
+    return { status: 'cleared' }
   }
   const rounded = Math.floor(elapsedMs)
+  if (serverSessionClock && rounded < serverSessionClock.elapsedMs) {
+    return {
+      status: 'regressed',
+      previousMs: serverSessionClock.elapsedMs,
+      offeredMs: rounded,
+      regressionMs: serverSessionClock.elapsedMs - rounded,
+    }
+  }
+  const catchUp =
+    serverSessionClock &&
+    rounded - serverSessionClock.elapsedMs > CLOCK_CATCH_UP_MS
+      ? {
+          previousMs: serverSessionClock.elapsedMs,
+          offeredMs: rounded,
+          jumpMs: rounded - serverSessionClock.elapsedMs,
+        }
+      : null
   const next: ServerSessionClock = {
     elapsedMs: rounded,
     receivedAt: performance.now(),
@@ -36,10 +74,14 @@ export function setServerSessionElapsedMs(elapsedMs: number | null): void {
     serverSessionClock.elapsedMs === next.elapsedMs &&
     Math.abs(serverSessionClock.receivedAt - next.receivedAt) < 0.5
   ) {
-    return
+    return { status: 'unchanged' }
   }
   serverSessionClock = next
   for (const listener of clockListeners) listener()
+  if (catchUp) {
+    return { status: 'catch_up', ...catchUp }
+  }
+  return { status: 'applied' }
 }
 
 export function getServerSessionElapsedMs(

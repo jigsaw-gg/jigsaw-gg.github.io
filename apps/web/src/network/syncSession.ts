@@ -8,12 +8,14 @@ import {
   MoveHeldSchema,
   PieceStateSchema,
   ReleaseControlSchema,
+  ResyncRequestSchema,
   StreamFrameSchema,
   StreamKind,
   type ClaimResult,
   type ClientEnvelope,
   type GameEvent,
   type MergeResult,
+  type PoseSnapshot,
   type PresenceUpdate,
   type ServerEnvelope,
   type MotionSample,
@@ -29,6 +31,7 @@ import type { PlayEndpoints, PieceStateJson } from './gameClient.ts'
 export type SyncHandlers = {
   onWelcome: (welcome: Welcome) => void
   onTick: (tick: Tick) => void
+  onPoseSnapshot: (snapshot: PoseSnapshot) => void
   onClaimResult: (result: ClaimResult) => void
   onMergeResult: (result: MergeResult) => void
   onPresence: (presence: PresenceUpdate) => void
@@ -228,6 +231,26 @@ export class GameSyncSession {
     )
   }
 
+  sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
+    event('networking', 'game.resync.send', {
+      'jigsaw.game.id': this.gameId,
+      lastTickId: Number(lastTickId),
+      lastBoardRev: Number(lastBoardRev),
+    })
+    this.sendClient(
+      StreamKind.WORLD,
+      create(ClientEnvelopeSchema, {
+        body: {
+          case: 'resync',
+          value: create(ResyncRequestSchema, {
+            lastTickId,
+            lastBoardRev,
+          }),
+        },
+      }),
+    )
+  }
+
   private sendClient(stream: StreamKind, partial: ClientEnvelope): void {
     if (!this.transport || this.closed) return
     const seq = this.seq
@@ -281,7 +304,24 @@ export class GameSyncSession {
   private dispatchServer(envelope: ServerEnvelope): void {
     const sessionElapsedMs = Number(envelope.sessionElapsedMs)
     if (Number.isFinite(sessionElapsedMs) && sessionElapsedMs >= 0) {
-      setServerSessionElapsedMs(sessionElapsedMs)
+      const clock = setServerSessionElapsedMs(sessionElapsedMs)
+      if (clock.status === 'regressed') {
+        event('networking', 'game.session.clock_regressed', {
+          'jigsaw.game.id': this.gameId,
+          previousMs: clock.previousMs,
+          offeredMs: clock.offeredMs,
+          regressionMs: clock.regressionMs,
+          serverSeq: Number(envelope.seq),
+        })
+      } else if (clock.status === 'catch_up') {
+        event('networking', 'game.session.clock_catch_up', {
+          'jigsaw.game.id': this.gameId,
+          previousMs: clock.previousMs,
+          offeredMs: clock.offeredMs,
+          jumpMs: clock.jumpMs,
+          serverSeq: Number(envelope.seq),
+        })
+      }
     }
     switch (envelope.body.case) {
       case 'welcome': {
@@ -301,6 +341,9 @@ export class GameSyncSession {
       case 'tick':
         // High-frequency — leave silent; board truth is observable via UI.
         this.handlers.onTick(envelope.body.value)
+        break
+      case 'poseSnapshot':
+        this.handlers.onPoseSnapshot(envelope.body.value)
         break
       case 'claimResult': {
         const result = envelope.body.value

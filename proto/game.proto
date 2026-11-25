@@ -266,7 +266,9 @@ message HeldGroup {
 //
 // Client→server may mix absolute and relative knots (bandwidth). Server
 // trajectory repair must honor `absolute`. Server→client Tick cursor/held
-// samples are always absolute=true after repair.
+// samples are always absolute=true after repair. Between client samples the
+// server may integrate vx/vy for broadcast, but stops extrapolation after a
+// short idle window so a released pointer does not drift in observers' ticks.
 message MotionSample {
   bool hide = 1;
   bool anchor = 2;
@@ -305,7 +307,8 @@ message ClientEnvelope {
   }
 }
 
-// Ask server for the next Tick with resync=true on the world stream.
+// Ask server for an immediate PoseSnapshot on the world stream and the next Tick
+// with resync=true (full board deltas).
 message ResyncRequest {
   uint64 last_tick_id = 1;
   uint64 last_board_rev = 2;
@@ -412,7 +415,22 @@ message ServerEnvelope {
     PresenceUpdate presence = 14;
     GameEvent game_event = 15;
     HeartbeatAck heartbeat_ack = 16;
+    // Absolute player poses on the reliable world stream (lower rate than Tick;
+    // also sent immediately on ResyncRequest). Not a delta — use to recover
+    // after missed or reordered ticks without extrapolating the remote cursor.
+    PoseSnapshot pose_snapshot = 19;
   }
+}
+
+// Full authoritative world slice (not deltas): resting board, holdings, and
+// player poses at server_time_ms. Same reliable world stream as Tick.
+message PoseSnapshot {
+  uint64 tick_id = 1;
+  uint64 board_rev = 2;
+  repeated PlayerPose players = 3;
+  int64 server_time_ms = 4;
+  repeated PieceState pieces = 5;
+  repeated HeldGroup holdings = 6;
 }
 
 message Welcome {
@@ -459,6 +477,11 @@ message PlayerPose {
   uint32 held_anchor_piece_index = 4;
   uint32 held_group_id = 5;
   repeated uint32 held_member_indices = 6;
+  // Server set when mover ingress stalled: cursor/held samples are parked
+  // (midpoint of last accepted knot vs integrated pose). Observers MUST stop
+  // forward presentation chase while true, even if Ticks arrive on time.
+  bool cursor_motion_stale = 7;
+  bool held_motion_stale = 8;
 }
 
 message ClaimResult {

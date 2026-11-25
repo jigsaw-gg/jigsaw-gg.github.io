@@ -7,15 +7,6 @@ ROOT_DIRECTORY_FULL_PATH=$(dirname $SCRIPT_FULL_PATH)
 THIS_SCRIPT=$SCRIPT_FULL_PATH
 SERVER_MANIFEST="${ROOT_DIRECTORY_FULL_PATH}/apps/server/Cargo.toml"
 
-# config.json is absent in a fresh worktree until setup-worktree copies it.
-# Resolve the agent-tooling interpreter only for commands that launch it.
-load_agent_tooling() {
-    AGENT_TOOLING_DIR=$(jq -r '.agent_tooling_root_dir' config.json)
-    pushd $AGENT_TOOLING_DIR > /dev/null
-    AGENT_TOOLING_PYTHONEXE=$(uv run bash -c 'which python')
-    popd > /dev/null
-}
-
 # Docker-style KEY=VALUE loader (no shell evaluation; keeps ; & etc. literal).
 load_dotenv() {
     local env_file=$1
@@ -37,16 +28,6 @@ if [[ "$1" == "pre-commit" ]]; then
     git reset -- dev/
     uvx pre-commit run -a | cat
 
-    LAST_PIPE_STATUS=${PIPESTATUS[0]}
-    exit $LAST_PIPE_STATUS
-
-elif [[ "$1" == "run-mcp-stdio" ]]; then
-    shift
-    load_agent_tooling
-
-    export PYTHONPATH=$AGENT_TOOLING_DIR:$PYTHONPATH
-
-    ${AGENT_TOOLING_PYTHONEXE} -m dev_agent.mcp_stdio "$@" | cat
     LAST_PIPE_STATUS=${PIPESTATUS[0]}
     exit $LAST_PIPE_STATUS
 

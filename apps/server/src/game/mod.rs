@@ -25,11 +25,17 @@ pub mod constants {
     pub const HEARTBEAT_TIMEOUT_MS: u32 = 10_000;
     pub const EMPTY_ROOM_GRACE: Duration = Duration::from_secs(60);
     pub const RESYNC_EVERY_TICKS: u64 = 50; // ~5s at 10 Hz
+    /// Periodic absolute poses on the world stream (~1 Hz at 10 Hz ticks).
+    pub const POSE_SNAPSHOT_EVERY_TICKS: u64 = 10;
     pub const MOTION_Q: i32 = 32;
     pub const MAX_PIECE_COUNT: u32 = 200;
     pub const SNAP_FRACTION: f32 = 0.05;
     pub const CORRECTION_MIN_MS: f32 = 80.0;
     pub const CORRECTION_MAX_MS: f32 = 200.0;
+    /// Stop vx/vy extrapolation when no `push_sample` this long (stale drift in ticks).
+    pub const TRAJECTORY_IDLE_CLAMP_MS: f64 = 180.0;
+    /// Broadcast parking when mover ingress is older than this (~2 client knots @ 10 Hz).
+    pub const MOTION_INGRESS_STALE_MS: f64 = 220.0;
     pub const SCATTER_SALT: u32 = 81_001;
     pub const ROTATION_SALT: u32 = 90_017;
     pub const SLOT_GAP: f32 = 0.28 * 2.0;

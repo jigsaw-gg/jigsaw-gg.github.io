@@ -6,9 +6,14 @@ import { localizeError } from '../i18n/errors.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import type { Messages } from '../i18n/types.ts'
 import {
+  event,
   setPuzzleSessionId,
   setServerSessionElapsedMs,
 } from '../../otel/index.ts'
+import {
+  readWireTracksPref,
+  writeWireTracksPref,
+} from '../../debug/wireTracksPref.ts'
 import {
   clearConfirmedPlayerName,
   normalizePlayerName,
@@ -221,6 +226,9 @@ function PlaySession({
   const [copied, setCopied] = useState<'web' | 'telegram' | null>(null)
   const [playing, setPlaying] = useState(false)
   const [keepBoard, setKeepBoard] = useState(false)
+  const [showWireTracks, setShowWireTracks] = useState(() =>
+    readWireTracksPref(),
+  )
   const playRef = useRef<HTMLButtonElement>(null)
   const grid = setup
     ? chooseGrid(setup.pieceCount, setup.imageWidth, setup.imageHeight)
@@ -451,6 +459,16 @@ function PlaySession({
           onDrag={world.reportDrag}
           onDragEnd={world.reportDragEnd}
           onDragCancel={world.reportDragCancel}
+          showWireTracks={showWireTracks}
+          wireTracks={world.wireTracks}
+          onWireTracksPrefChange={(enabled) => {
+            setShowWireTracks(enabled)
+            writeWireTracksPref(enabled)
+            event('bootstrap', 'game.debug.wire_tracks', {
+              'jigsaw.game.id': sessionId,
+              enabled,
+            })
+          }}
         />
       )}
     </>

@@ -69,8 +69,10 @@ The browser exports traces directly to OpenObserve over OTLP/HTTP when
 `OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`).
 
 `OTEL_ENABLED_FOR` is a semicolon-separated category list
-(`bootstrap`, `networking`, `piece-logic`, `input`). Empty or `all` enables
-every category. Call sites always use `withSpan` / `event` / `startSpan` from
+(`bootstrap`, `networking`, `piece-logic`, `input`, `presentation`). Empty or
+`all` enables every category. High-rate observer paints (`cursor.remote`,
+`piece.remote`, `game.wire.hold_offset_drift`) use `presentation` so local
+default can omit them while keeping `input` for drag/local pointer spans. Call sites always use `withSpan` / `event` / `startSpan` from
 `apps/web/src/otel/` — they never branch on whether OTEL is on; the helpers no-op when
 the endpoint is missing or the category is filtered.
 
@@ -188,6 +190,22 @@ Flat `max_gap` with `presentationphase = 'settling'` for seconds after mover
 `piece.drag_end` → presentation smoother / wire handoff stall (compare `restx` /
 `resty` to painted `x`/`y` on the same rows).
 
+While `presentationphase = 'holding'`, `gluegappx` on `piece.remote` should stay
+near **0** (piece glued to cursor + frozen offset). Spikes →
+`game.presentation.glue_break`; wire reorder during hold →
+`game.wire.cursor_jump_rejected` (includes `jumpPx`, `paintedX`/`Y`, `wireX`/`Y`,
+`presentationPhase`) / `game.wire.cursor_tracking_resync` (smoother reset while
+`tracking`) / `game.presentation.cursor_stuck` (painted flat, wire moved) /
+`game.wire.hold_offset_drift` (category `presentation`).
+Toggle `game.debug.wire_tracks` when using the dev **Wire tracks (1s)** overlay
+(records post-ingress wire — same filter as presentation). Spike samples dropped
+on the tick → `game.wire.cursor_tick_rejected` (`networking`). Stale glitch
+traffic on the board stream →
+`game.tick.stale`, `game.tick.board_regressed`, `game.tick.piece_rev_stale`
+(category `networking`). Mover release is correlated via `game.release.send`
+(`lastworldtickid`, `lastboardrev`). Server `move_held` spans carry `accepted`
+(false = client sent motion after hold ended).
+
 **Presentation phase edges** (sparse, good for hold/release boundaries):
 
 ```sql
@@ -222,8 +240,9 @@ windows.
 | Teleport on new drag                     | New `game.presentation.phase` `holding` while prior `settling` still shows large `gappx`            |
 | Cursor flies to corner                   | Mover `cursor.local` negative or huge `y` near `piece.drag_end`; observer `cursor.remote` `target*` |
 
-**Categories:** remote piece/cursor spans need `input` in `OTEL_ENABLED_FOR`
-(local default often includes `input`; empty / `all` enables everything).
+**Categories:** remote piece/cursor spans need `presentation` in
+`OTEL_ENABLED_FOR` (local default often includes `input` only; add
+`presentation` when debugging observer paints under glitch).
 
 **1. Client spans for a session (all tabs):**
 

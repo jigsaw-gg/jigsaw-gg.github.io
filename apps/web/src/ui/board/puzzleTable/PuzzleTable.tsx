@@ -29,6 +29,8 @@ import {
 import { PadGroupHighlight } from './PadGroupHighlight.tsx'
 import { PieceCanvas } from './PieceCanvas.tsx'
 import { RemotePointer } from './RemotePointer.tsx'
+import { WireTrackOverlay } from './WireTrackOverlay.tsx'
+import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import {
   WIN_CAMERA_MS,
   WIN_CELEBRATE_MS,
@@ -60,6 +62,9 @@ export function PuzzleTable({
   onDrag,
   onDragEnd,
   onDragCancel,
+  showWireTracks,
+  wireTracks,
+  onWireTracksPrefChange,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -73,6 +78,9 @@ export function PuzzleTable({
   onDrag: (placements: Placement[], anchorId: string) => void
   onDragEnd: (placements: Placement[]) => void
   onDragCancel: () => void
+  showWireTracks?: boolean
+  wireTracks?: readonly WireTraceTrack[]
+  onWireTracksPrefChange?: (enabled: boolean) => void
 }) {
   const { messages } = useI18n()
   const model = useMemo(() => buildPuzzle(setup), [setup])
@@ -818,6 +826,14 @@ export function PuzzleTable({
                 mode="hover"
               />
             ) : null}
+            {import.meta.env.DEV && showWireTracks && wireTracks ? (
+              <WireTrackOverlay
+                tracks={wireTracks}
+                playW={layout.playW}
+                playH={layout.playH}
+                zoom={view.zoom}
+              />
+            ) : null}
             {cursors.map((cursor) => (
               <RemotePointer key={cursor.id} cursor={cursor} zoom={view.zoom} />
             ))}
@@ -897,6 +913,19 @@ export function PuzzleTable({
               </ul>
             </div>
           </div>
+        ) : null}
+        {import.meta.env.DEV && onWireTracksPrefChange ? (
+          <label
+            className="play-dev-wire-tracks"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(showWireTracks)}
+              onChange={(event) => onWireTracksPrefChange(event.target.checked)}
+            />
+            <span>Wire tracks (1s)</span>
+          </label>
         ) : null}
         <button
           type="button"

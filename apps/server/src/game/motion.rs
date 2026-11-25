@@ -8,7 +8,10 @@
 //!
 //! Tick / downlink samples from [`Trajectory::to_sample`] are always absolute.
 
-use crate::game::constants::{CORRECTION_MAX_MS, CORRECTION_MIN_MS, MOTION_Q};
+use crate::game::constants::{
+    CORRECTION_MAX_MS, CORRECTION_MIN_MS, MOTION_INGRESS_STALE_MS, MOTION_Q,
+    TRAJECTORY_IDLE_CLAMP_MS,
+};
 use crate::proto::game::v1::MotionSample;
 
 #[derive(Debug, Clone)]
@@ -26,6 +29,10 @@ pub struct Trajectory {
     basis_x: f32,
     basis_y: f32,
     correction: Option<Correction>,
+    last_ingress_ms: f64,
+    /// World pose at the last accepted client knot (basis for parking).
+    ingress_x: f32,
+    ingress_y: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -58,12 +65,16 @@ impl Default for Trajectory {
             basis_x: 0.0,
             basis_y: 0.0,
             correction: None,
+            last_ingress_ms: 0.0,
+            ingress_x: 0.0,
+            ingress_y: 0.0,
         }
     }
 }
 
 impl Trajectory {
     pub fn push_sample(&mut self, sample: &MotionSample, server_now_ms: f64) {
+        self.last_ingress_ms = server_now_ms;
         // hide clears / conceals the trajectory; coordinates are not a world pose.
         if sample.hide {
             self.hide = true;
@@ -100,6 +111,8 @@ impl Trajectory {
         // Knot basis advances immediately; broadcast pose may blend toward it.
         self.basis_x = x;
         self.basis_y = y;
+        self.ingress_x = x;
+        self.ingress_y = y;
 
         if !self.has_sample {
             self.x = x;
@@ -159,6 +172,17 @@ impl Trajectory {
             return;
         }
 
+        let idle_ms = server_now_ms - self.last_ingress_ms;
+        if idle_ms > TRAJECTORY_IDLE_CLAMP_MS {
+            self.vx = 0.0;
+            self.vy = 0.0;
+            self.ax = 0.0;
+            self.ay = 0.0;
+            self.correction = None;
+            self.t_ms = server_now_ms;
+            return;
+        }
+
         if let Some(corr) = self.correction.clone() {
             let elapsed = (server_now_ms - corr.start_t_ms) as f32;
             if elapsed >= corr.duration_ms {
@@ -208,6 +232,45 @@ impl Trajectory {
             ay_q: quantize(self.ay),
             client_time_ms: 0,
         }
+    }
+
+    /// Downlink pose with parking when mover ingress is stale (observer-safe).
+    pub fn broadcast_sample(&self, server_now_ms: f64) -> (MotionSample, bool) {
+        if !self.has_sample || self.hide {
+            return (self.to_sample(), false);
+        }
+        let idle_ms = server_now_ms - self.last_ingress_ms;
+        let stale = idle_ms > MOTION_INGRESS_STALE_MS;
+        if !stale {
+            return (self.to_sample(), false);
+        }
+        // Integrated pose already stopped (idle clamp / zero velocity): parking
+        // midpoint to an older ingress knot pulls resting cursors off-wire (GJ6DFV).
+        let motion_idle = idle_ms > TRAJECTORY_IDLE_CLAMP_MS
+            || (self.vx.abs() < 0.5
+                && self.vy.abs() < 0.5
+                && self.ax.abs() < 0.5
+                && self.ay.abs() < 0.5
+                && self.correction.is_none());
+        if motion_idle {
+            return (self.to_sample(), true);
+        }
+        let mid_x = (self.ingress_x + self.x) * 0.5;
+        let mid_y = (self.ingress_y + self.y) * 0.5;
+        let sample = MotionSample {
+            hide: false,
+            anchor: false,
+            absolute: true,
+            x_q: quantize(mid_x),
+            y_q: quantize(mid_y),
+            dt_ms: 0,
+            vx_q: 0,
+            vy_q: 0,
+            ax_q: 0,
+            ay_q: 0,
+            client_time_ms: 0,
+        };
+        (sample, true)
     }
 }
 
@@ -273,6 +336,42 @@ mod tests {
     }
 
     #[test]
+    fn broadcast_resting_keeps_integrated_pose_when_ingress_stale() {
+        let mut t = Trajectory::default();
+        t.push_sample(&sample(true, false, false, 1960.0, 1060.0), 1_000.0);
+        t.vx = 400.0;
+        t.advance_to(1_250.0);
+        t.vx = 0.0;
+        t.vy = 0.0;
+        t.ingress_x = 800.0;
+        t.ingress_y = 2050.0;
+        let (resting, stale) =
+            t.broadcast_sample(1_000.0 + crate::game::constants::MOTION_INGRESS_STALE_MS + 50.0);
+        assert!(stale);
+        assert!((dequantize(resting.x_q) - t.x).abs() < 1e-2);
+        assert!((dequantize(resting.y_q) - t.y).abs() < 1e-2);
+    }
+
+    #[test]
+    fn broadcast_parks_when_ingress_stale() {
+        let mut t = Trajectory::default();
+        t.push_sample(&sample(true, false, false, 0.0, 0.0), 1_000.0);
+        t.vx = 320.0;
+        t.vy = 0.0;
+        t.advance_to(1_150.0);
+        let (live, stale) = t.broadcast_sample(1_150.0);
+        assert!(!stale);
+        assert!((dequantize(live.x_q) - t.x).abs() < 1e-3);
+
+        let (parked, stale) =
+            t.broadcast_sample(1_000.0 + crate::game::constants::MOTION_INGRESS_STALE_MS + 1.0);
+        assert!(stale);
+        let mid = (t.ingress_x + t.x) * 0.5;
+        assert!((dequantize(parked.x_q) - mid).abs() < 1e-2);
+        assert_eq!(parked.vx_q, 0);
+    }
+
+    #[test]
     fn hide_clears_basis_so_relative_needs_absolute_again() {
         let mut t = Trajectory::default();
         t.push_sample(&sample(true, false, false, 10.0, 10.0), 1.0);
@@ -294,5 +393,20 @@ mod tests {
         let out = t.to_sample();
         assert!(out.absolute);
         assert!(!out.hide);
+    }
+
+    #[test]
+    fn idle_clamp_stops_extrapolation() {
+        let mut t = Trajectory::default();
+        let mut moving = sample(true, false, false, 0.0, 0.0);
+        moving.vx_q = quantize(400.0);
+        t.push_sample(&moving, 0.0);
+        let x0 = t.x;
+        t.advance_to(50.0);
+        assert!(t.x > x0 + 1.0);
+        let x_after_motion = t.x;
+        t.advance_to(50.0 + TRAJECTORY_IDLE_CLAMP_MS + 1.0);
+        assert!((t.x - x_after_motion).abs() < 1e-3);
+        assert!(t.vx.abs() < 1e-3 && t.vy.abs() < 1e-3);
     }
 }

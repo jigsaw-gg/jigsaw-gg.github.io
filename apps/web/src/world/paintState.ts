@@ -31,6 +31,8 @@ export type RemotePiecePoseOtel = {
   restX: number
   restY: number
   gapPx: number
+  /** How far painted anchor is from cursor+offset (0 when glued). */
+  glueGapPx: number
 }
 
 export function cursorsEqual(
@@ -131,7 +133,8 @@ export function composePaintFrame(input: {
     if (
       wire.hide &&
       phase?.kind !== 'settling' &&
-      phase?.kind !== 'approaching_grab'
+      phase?.kind !== 'approaching_grab' &&
+      phase?.kind !== 'parking'
     )
       continue
 
@@ -154,6 +157,10 @@ export function composePaintFrame(input: {
           : { x: restingAnchor.x, y: restingAnchor.y }
         smooth.setTarget(target.x, target.y, input.now)
       }
+    }
+
+    if (phase?.kind === 'parking' && smooth) {
+      smooth.setTarget(phase.parkX, phase.parkY, input.now)
     }
 
     const pose = smooth?.step(input.dtSec, input.now) ?? {
@@ -304,6 +311,10 @@ export function composePaintFrame(input: {
       paintedAnchor.x - restingAnchor.x,
       paintedAnchor.y - restingAnchor.y,
     )
+    const glueGapPx = Math.hypot(
+      paintedAnchor.x - (cursor.x + offsetX),
+      paintedAnchor.y - (cursor.y + offsetY),
+    )
     remotePiecePoses.push({
       playerId,
       anchorId,
@@ -317,6 +328,7 @@ export function composePaintFrame(input: {
       restX: restingAnchor.x,
       restY: restingAnchor.y,
       gapPx,
+      glueGapPx,
     })
   }
 

@@ -27,6 +27,10 @@ export type MousePathSmootherOptions = {
   brake: number
   /** Stronger accel when far behind the delayed pose. */
   catchUpAccel: number
+  /** Reject bursty wire poses (glitch reorder) when jump exceeds this (px). */
+  maxIngressJumpPx?: number
+  /** Pair with `maxIngressJumpPx` — only reject when `now - last.t` is below this. */
+  maxIngressJumpMs?: number
 }
 
 const DEFAULTS: MousePathSmootherOptions = {
@@ -109,6 +113,17 @@ export class MousePathSmoother {
       last.x = x
       last.y = y
     } else {
+      const maxJump = this.options.maxIngressJumpPx
+      const maxJumpMs = this.options.maxIngressJumpMs ?? 500
+      if (
+        last &&
+        maxJump !== undefined &&
+        maxJump > 0 &&
+        nowMs - last.t < maxJumpMs &&
+        Math.hypot(x - last.x, y - last.y) > maxJump
+      ) {
+        return
+      }
       this.history.push({ t: nowMs, x, y })
     }
     const keepAfter = nowMs - this.options.renderDelayMs - HISTORY_PAD_MS

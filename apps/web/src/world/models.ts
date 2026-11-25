@@ -47,6 +47,14 @@ export type RemotePresentationPhase =
       offsetY: number
     }
   | { kind: 'tracking' }
+  | {
+      kind: 'parking'
+      /** Midpoint between painted cursor and last authoritative wire pose. */
+      parkX: number
+      parkY: number
+      wireX: number
+      wireY: number
+    }
 
 export interface BuiltGeometry {
   key: string
