@@ -14,6 +14,7 @@ Examples:
   ./scripts/otel_investigate.py tick-gaps BKVZ... --tab R9BM... --min-gap-ms 500
   ./scripts/otel_investigate.py join BKVZ... --wall-s 18-22
   ./scripts/otel_investigate.py timeline BKVZ... --wall-s 18-22
+  ./scripts/otel_investigate.py session BKVZ... --mover-tab J8QM... --overlay-s 10-20
 """
 
 from __future__ import annotations
@@ -47,6 +48,16 @@ PLAYER_ID_SQL = otel_sql_col("jigsaw.player.id")
 LEGACY_PLAYER_ID_SQL = "player_id"
 TAB_ID_SQL = otel_sql_col("jigsaw.tab.id")
 SESSION_ELAPSED_MS_SQL = otel_sql_col("jigsaw.session.elapsed_ms")
+TAB_HIDDEN_SQL = otel_sql_col("jigsaw.tab.hidden")
+
+PLAY_READY_OPS = frozenset(
+    {
+        "game.play.connect",
+        "game.play.welcome",
+        "game.world.ready",
+        "game.join",
+    }
+)
 
 # Client span operation_name → investigation role
 
@@ -76,7 +87,28 @@ OP_ROLE: dict[str, str] = {
     "game.session.clock_catch_up": "clock",
     "game.tick.stale": "tick_reject",
     "game.wire.cursor_tick_rejected": "wire_reject",
+    "game.relay.tick_envelope": "tick_envelope",
+    "game.tick.drop_not_ready": "tick_reject",
+    "game.world.stream_stale": "stream_stale",
+    "game.resync.send": "resync",
+    "game.tab.visibility": "tab_vis",
+    "game.tab.focus": "tab_vis",
+    "game.otel.export_pulse": "otel_pulse",
 }
+
+LIGHT_FETCH_EXTRA_OPS = (
+    "game.heartbeat.slow",
+    "game.play.connect",
+    "game.play.welcome",
+    "game.join",
+    "game.get",
+    "game.relay.tick_envelope",
+    "game.tab.visibility",
+    "game.world.stream_stale",
+    "game.resync.send",
+    "game.tick.drop_not_ready",
+    "game.pose_snapshot",
+)
 
 
 @dataclass(frozen=True)
@@ -94,9 +126,40 @@ class OoConfig:
         return f"Basic {token}"
 
 
+def span_event_time_us(row: dict[str, Any]) -> int:
+    """When the span was created in the browser (OTLP start_time if present)."""
+    start = _first_int(row, "start_time", "starttime")
+    ingest = int(row.get("_timestamp") or 0)
+    if start and start > 0:
+        # OpenObserve traces: `start_time` is often nanoseconds; `_timestamp` is µs.
+        if ingest and start > ingest * 100:
+            return start // 1000
+        if start > 10**17:
+            return start // 1000
+        return start
+    return ingest
+
+
+def span_ingest_time_us(row: dict[str, Any]) -> int:
+    """OpenObserve row time (`_timestamp`) — ingest / index time, not always event time."""
+    return int(row.get("_timestamp") or 0)
+
+
+def span_export_lag_us(row: dict[str, Any]) -> int | None:
+    """Ingest minus OTLP start_time — batching + background-tab export delay."""
+    event = span_event_time_us(row)
+    ingest = span_ingest_time_us(row)
+    if not event or not ingest:
+        return None
+    lag = ingest - event
+    return lag if lag >= 0 else None
+
+
 @dataclass
 class SpanRow:
-    ts: int
+    ts: int  # event time (start_time preferred over _timestamp)
+    ingest_ts: int
+    export_lag_us: int | None
     operation: str
     tab_id: str
     player_id: str
@@ -139,9 +202,7 @@ def wall_anchor_us(rows: Iterable[dict[str, Any]]) -> int | None:
         op = str(row.get("operation_name") or "")
         if op not in SESSION_ANCHOR_OPS:
             continue
-        ts = row.get("_timestamp")
-        if ts is not None:
-            found.append(int(ts))
+        found.append(span_event_time_us(row))
     if found:
         return min(found)
     return None
@@ -173,6 +234,365 @@ def session_id_where(session_id: str) -> str:
 
 def player_id_from_row(row: dict[str, Any]) -> str:
     return str(row.get(PLAYER_ID_SQL) or row.get(LEGACY_PLAYER_ID_SQL) or "")
+
+
+def parse_overlay_range(spec: str | None) -> tuple[int, int] | None:
+    """Overlay session clock window in ms (`jigsaw.session.elapsed_ms` on tick_ingress)."""
+    if not spec:
+        return None
+    if "-" not in spec:
+        raise SystemExit("--overlay-s must be MIN-MAX overlay seconds, e.g. 10-20")
+    a, b = spec.split("-", 1)
+    lo_s, hi_s = float(a.strip()), float(b.strip())
+    if lo_s < 0 or hi_s < lo_s:
+        raise SystemExit("--overlay-s: MIN must be <= MAX and non-negative")
+    return int(lo_s * 1000), int(hi_s * 1000)
+
+
+def tab_hidden_from_row(row: dict[str, Any]) -> bool | None:
+    val = row.get(TAB_HIDDEN_SQL)
+    if val is None:
+        val = row.get("tabhidden")  # legacy / occasional lowercase
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    s = str(val).strip().lower()
+    if s in ("true", "1", "yes"):
+        return True
+    if s in ("false", "0", "no"):
+        return False
+    return None
+
+
+def play_ready_wall_s(
+    spans: Sequence[SpanRow], tab_id: str, anchor_us: int | None
+) -> tuple[float | None, str | None]:
+    """Earliest wall_s for connect / welcome / world.ready on a tab."""
+    if anchor_us is None:
+        return None, None
+    best_s: float | None = None
+    best_op: str | None = None
+    for s in spans:
+        if s.tab_id != tab_id or s.operation not in PLAY_READY_OPS:
+            continue
+        w = wall_ms_from_anchor(s.ts, anchor_us)
+        if w is None:
+            continue
+        sec = w / 1000.0
+        if best_s is None or sec < best_s:
+            best_s = sec
+            best_op = s.operation
+    if best_s is not None:
+        return best_s, best_op
+    first_ticks = [
+        s
+        for s in spans
+        if s.tab_id == tab_id and s.operation == "game.relay.tick_ingress"
+    ]
+    if first_ticks and anchor_us is not None:
+        first_ticks.sort(key=lambda t: t.ts)
+        w = wall_ms_from_anchor(first_ticks[0].ts, anchor_us)
+        if w is not None:
+            return w / 1000.0, "game.relay.tick_ingress (first)"
+    return best_s, best_op
+
+
+def tick_ingress_overlay_band(
+    spans: Sequence[SpanRow],
+    tab_id: str,
+    sess_lo: int,
+    sess_hi: int,
+) -> list[SpanRow]:
+    out = [
+        s
+        for s in spans
+        if s.tab_id == tab_id
+        and s.operation == "game.relay.tick_ingress"
+        and s.session_elapsed_ms is not None
+        and sess_lo <= s.session_elapsed_ms <= sess_hi
+    ]
+    out.sort(key=lambda t: t.ts)
+    return out
+
+
+def spans_in_wall_us(
+    spans: Sequence[SpanRow], tab_id: str, t0_us: int, t1_us: int
+) -> list[SpanRow]:
+    return [s for s in spans if s.tab_id == tab_id and t0_us <= s.ts <= t1_us]
+
+
+def spans_in_ingest_wall_us(
+    spans: Sequence[SpanRow], tab_id: str, t0_us: int, t1_us: int
+) -> list[SpanRow]:
+    """Same window but by OpenObserve ingest `_timestamp` (export-time skew)."""
+    return [s for s in spans if s.tab_id == tab_id and t0_us <= s.ingest_ts <= t1_us]
+
+
+def print_overlay_window_report(
+    spans: Sequence[SpanRow],
+    *,
+    anchor_us: int | None,
+    anchor_tab: str,
+    observer_tab: str | None,
+    mover_tab: str | None,
+    sess_lo: int,
+    sess_hi: int,
+) -> None:
+    """Correlate mover overlay clock band to wall time and observer play health."""
+    print(
+        f"\n## Overlay window {sess_lo // 1000}–{sess_hi // 1000} s "
+        f"(envelope on `{anchor_tab}` `game.relay.tick_ingress`)"
+    )
+    anchor_ticks = tick_ingress_overlay_band(spans, anchor_tab, sess_lo, sess_hi)
+    if not anchor_ticks:
+        print(
+            f"  No tick_ingress on tab {anchor_tab} with "
+            f"{SESSION_ELAPSED_MS_SQL} in [{sess_lo}, {sess_hi}]."
+        )
+        print("  Widen --overlay-s or check clock regressions on that tab.")
+        return
+
+    t0, t1 = anchor_ticks[0].ts, anchor_ticks[-1].ts
+    wall_lo = wall_ms_from_anchor(t0, anchor_us)
+    wall_hi = wall_ms_from_anchor(t1, anchor_us)
+    print(
+        f"  anchor ticks: {len(anchor_ticks)}  "
+        f"envelope sess {anchor_ticks[0].session_elapsed_ms}–{anchor_ticks[-1].session_elapsed_ms} ms"
+    )
+    if wall_lo is not None and wall_hi is not None:
+        print(
+            f"  wall window: {format_wall_local(t0)} … {format_wall_local(t1)}  "
+            f"(wall_s {wall_lo / 1000:.2f}–{wall_hi / 1000:.2f}, "
+            f"duration {(t1 - t0) / 1000:.0f} ms)"
+        )
+        print(
+            f"  hint: join filter  --wall-s "
+            f"{max(0, int(wall_lo / 1000) - 1)}-{int(wall_hi / 1000) + 1}"
+        )
+
+    for tab_id, role in ((mover_tab, "mover"), (observer_tab, "observer")):
+        if not tab_id:
+            continue
+        band = tick_ingress_overlay_band(spans, tab_id, sess_lo, sess_hi)
+        in_wall = spans_in_wall_us(spans, tab_id, t0, t1)
+        hidden_n = sum(
+            1 for s in in_wall if tab_hidden_from_row(s.raw) is True
+        )
+        print(f"\n  [{role}] {tab_id}")
+        ready_s, ready_op = play_ready_wall_s(spans, tab_id, anchor_us)
+        if ready_s is not None:
+            print(f"    play join: wall_s≈{ready_s:.2f} ({ready_op})")
+        else:
+            print("    play join: no game.play.* / world.ready / join in pull")
+        in_wall_ingest = spans_in_ingest_wall_us(spans, tab_id, t0, t1)
+        print(f"    tick_ingress in overlay band: {len(band)}")
+        print(
+            f"    spans in wall window (event start_time): {len(in_wall)}"
+        )
+        if len(in_wall_ingest) != len(in_wall):
+            print(
+                f"    spans in wall window (ingest _timestamp): {len(in_wall_ingest)}"
+            )
+        if in_wall:
+            by_op: dict[str, int] = defaultdict(int)
+            for s in in_wall:
+                by_op[s.operation] += 1
+            top = sorted(by_op.items(), key=lambda x: -x[1])[:12]
+            print("    ops in wall window:")
+            for op, c in top:
+                print(f"      {c:4d}  {op}")
+
+        tick_hid = [
+            s
+            for s in in_wall
+            if s.operation == "game.relay.tick_ingress"
+        ]
+        if tick_hid:
+            print(
+                f"    tick_ingress hidden={hidden_n}/{len(tick_hid)} "
+                f"(jigsaw_tab_hidden)"
+            )
+        envelopes = sum(
+            1 for s in in_wall if s.operation == "game.relay.tick_envelope"
+        )
+        ingress = sum(1 for s in in_wall if s.operation == "game.relay.tick_ingress")
+        if envelopes or ingress:
+            print(
+                f"  tick path: envelope={envelopes}  ingress={ingress}  "
+                f"(envelope only while tab hidden; ingress = onTick applied)"
+            )
+            if envelopes > 0 and ingress == 0:
+                print(
+                    "    → ticks delivered but not applied (onTick early exit / "
+                    "board not ready — check game.tick.stale / drop_not_ready)"
+                )
+            if envelopes == 0 and ingress == 0 and ready_s is not None and wall_lo is not None:
+                if ready_s * 1000 > wall_hi:
+                    print(
+                        "    → observer not in play during this wall window "
+                        f"(joined wall_s≈{ready_s:.1f} after window ends)"
+                    )
+
+    if observer_tab and anchor_us is not None:
+        print("\n  Diagnosis (observer vs mover overlay band):")
+        obs_ready, _ = play_ready_wall_s(spans, observer_tab, anchor_us)
+        obs_wall = spans_in_wall_us(spans, observer_tab, t0, t1)
+        obs_ingress = [
+            s for s in obs_wall if s.operation == "game.relay.tick_ingress"
+        ]
+        if obs_ready is None:
+            print("    OBSERVER_NOT_IN_PLAY — no play stream spans for observer tab.")
+        elif wall_hi is not None and obs_ready * 1000 > wall_hi:
+            print(
+                "    OBSERVER_LATE_JOIN — play stream starts after mover overlay "
+                f"wall window (join wall_s≈{obs_ready:.2f})."
+            )
+        elif len(obs_ingress) == 0:
+            obs_ingest = [
+                s
+                for s in spans_in_ingest_wall_us(spans, observer_tab, t0, t1)
+                if s.operation == "game.relay.tick_ingress"
+            ]
+            if obs_ingest:
+                lags = [s.export_lag_us for s in obs_ingest if s.export_lag_us]
+                lag_note = ""
+                if lags:
+                    lag_note = (
+                        f" export_lag_ms p50={_percentile_ms(lags, 0.5):.0f} "
+                        f"max={max(lags) / 1000:.0f}."
+                    )
+                print(
+                    "    OBSERVER_EXPORT_BACKLOG — tick_ingress exist by ingest "
+                    f"`_timestamp` ({len(obs_ingest)}) but not by event "
+                    f"`start_time` in this wall window;"
+                    " spans were created earlier and exported later (background tab "
+                    f"OTEL batching / delayed flush).{lag_note}"
+                )
+            else:
+                before = max(
+                    (
+                        s.ts
+                        for s in spans
+                        if s.tab_id == observer_tab
+                        and s.operation == "game.relay.tick_ingress"
+                        and s.ts < t0
+                    ),
+                    default=None,
+                )
+                after = min(
+                    (
+                        s.ts
+                        for s in spans
+                        if s.tab_id == observer_tab
+                        and s.operation == "game.relay.tick_ingress"
+                        and s.ts > t1
+                    ),
+                    default=None,
+                )
+                gap_before_ms = (t0 - before) / 1000 if before else None
+                gap_after_ms = (after - t1) / 1000 if after else None
+                print(
+                    "    OBSERVER_TICK_STARVATION — in play but zero tick_ingress in "
+                    "mover overlay wall window by event time (background tab / JS not "
+                    "processing world stream; not explained by export delay alone)."
+                )
+                if gap_before_ms is not None:
+                    print(f"      last tick before window: {gap_before_ms:,.0f} ms prior")
+                if gap_after_ms is not None:
+                    print(f"      first tick after window: {gap_after_ms:,.0f} ms later")
+        else:
+            lag = [
+                s
+                for s in obs_wall
+                if s.operation == "game.relay.observer_lag"
+            ]
+            if lag:
+                ms_apply = [
+                    _first_float(s.raw, "mssincewireapply") for s in lag
+                ]
+                ms_apply = [x for x in ms_apply if x is not None]
+                wire_stale = [
+                    _first_float(s.raw, "wirecursorstalems") for s in lag
+                ]
+                wire_stale = [x for x in wire_stale if x is not None]
+                gaps_px = [
+                    _first_float(s.raw, "wirepaintgappx") for s in lag
+                ]
+                gaps_px = [x for x in gaps_px if x is not None]
+                print(
+                    f"    OBSERVER_ACTIVE — {len(obs_ingress)} tick_ingress, "
+                    f"{len(lag)} observer_lag in window."
+                )
+                by_kind: dict[str, int] = defaultdict(int)
+                for s in lag:
+                    by_kind[_first_str(s.raw, "kind") or "unknown"] += 1
+                if by_kind:
+                    parts = ", ".join(
+                        f"{k}={c}" for k, c in sorted(by_kind.items())
+                    )
+                    print(f"      observer_lag kinds: {parts}")
+                if ms_apply:
+                    ms_apply.sort()
+                    print(
+                        f"      ms_since_wire_apply p50={ms_apply[len(ms_apply)//2]:.0f} "
+                        f"max={max(ms_apply):.0f}"
+                    )
+                if gaps_px:
+                    print(
+                        f"      wire_paint_gap_px max={max(gaps_px):.1f} "
+                        "(observer paint vs wire only — not mover)"
+                    )
+                if wire_stale:
+                    wire_stale.sort()
+                    print(
+                        f"      wire_cursor_stale_ms p50={wire_stale[len(wire_stale)//2]:.0f} "
+                        f"max={max(wire_stale):.0f}"
+                    )
+            else:
+                print(
+                    f"    OBSERVER_TICKS_ONLY — {len(obs_ingress)} tick_ingress but "
+                    "no observer_lag (need presentation category; unfocused tabs may "
+                    "only emit cursor_at_tick on tick_ingress — rebuild if missing)."
+                )
+
+    if mover_tab and observer_tab and anchor_ticks:
+        uplink_w = [
+            s
+            for s in spans_in_wall_us(spans, mover_tab, t0, t1)
+            if s.operation in ("cursor.local", "game.relay.cursor_uplink")
+        ]
+        wire_w = [
+            s
+            for s in spans_in_wall_us(spans, observer_tab, t0, t1)
+            if s.operation == "game.relay.wire_cursor"
+        ]
+        remote = next(
+            (s.player_id for s in spans if s.tab_id == mover_tab and s.player_id),
+            "",
+        )
+        if uplink_w and wire_w:
+            mm = coord_mismatch_report(
+                uplink_w, wire_w, [], remote_player_id=remote
+            )
+            dist = [m["dist_wire_px"] for m in mm if m["dist_wire_px"] is not None]
+            lag = [m["lag_wire_ms"] for m in mm if m["lag_wire_ms"] is not None]
+            print("\n  Mover live vs observer wire (overlay wall window):")
+            print(f"    samples: {len(mm)}")
+            if dist:
+                dist.sort()
+                print(
+                    f"    position error px p50={dist[len(dist)//2]:.1f} "
+                    f"max={max(dist):.1f}"
+                )
+            if lag:
+                lag.sort()
+                print(
+                    f"    wire span age ms p50={lag[len(lag)//2]:.0f} "
+                    f"max={max(lag):.0f}"
+                )
 
 
 def parse_wall_range(spec: str | None) -> tuple[float, float] | None:
@@ -303,6 +723,15 @@ def _first_int(row: dict[str, Any], *keys: str) -> int | None:
     return None
 
 
+def _first_str(row: dict[str, Any], *keys: str) -> str | None:
+    for k in keys:
+        v = row.get(k)
+        if v is None or v == "":
+            continue
+        return str(v)
+    return None
+
+
 def row_to_server(row: dict[str, Any]) -> ServerRow:
     acc_raw = row.get("accepted")
     accepted: bool | None
@@ -324,7 +753,9 @@ def row_to_server(row: dict[str, Any]) -> ServerRow:
 
 def row_to_span(row: dict[str, Any]) -> SpanRow:
     return SpanRow(
-        ts=int(row.get("_timestamp") or 0),
+        ts=span_event_time_us(row),
+        ingest_ts=span_ingest_time_us(row),
+        export_lag_us=span_export_lag_us(row),
         operation=str(row.get("operation_name") or ""),
         tab_id=str(row.get(TAB_ID_SQL) or ""),
         player_id=player_id_from_row(row),
@@ -638,14 +1069,92 @@ def coord_mismatch_report(
     return out
 
 
+def _percentile_ms(values_us: list[int], p: float) -> float:
+    if not values_us:
+        return 0.0
+    xs = sorted(values_us)
+    idx = min(len(xs) - 1, int(len(xs) * p))
+    return xs[idx] / 1000.0
+
+
+def print_export_lag_section(
+    spans: Sequence[SpanRow],
+    *,
+    mover_tab: str | None,
+    observer_tab: str | None,
+) -> None:
+    """Quantify OTLP start_time vs OpenObserve `_timestamp` (export / ingest delay)."""
+    focus_ops = (
+        "game.relay.tick_ingress",
+        "game.relay.tick_envelope",
+        "game.relay.observer_lag",
+        "game.heartbeat.slow",
+    "game.tab.visibility",
+    "game.tab.focus",
+    "game.otel.export_pulse",
+)
+    by_tab: dict[str, list[int]] = defaultdict(list)
+    ingest_gaps: dict[str, int] = defaultdict(int)
+    for s in spans:
+        if s.operation not in focus_ops or s.export_lag_us is None:
+            continue
+        by_tab[s.tab_id].append(s.export_lag_us)
+        if s.export_lag_us > 2_000_000:
+            ingest_gaps[s.tab_id] += 1
+    if not by_tab:
+        print("\n## OTLP export lag (start_time vs ingest)")
+        print("  (no start_time on pulled rows — OpenObserve may omit it; using event time = _timestamp)")
+        return
+
+    print("\n## OTLP export lag (start_time vs ingest `_timestamp`)")
+    print(
+        "  event wall timelines use OTLP start_time when present (when the span was created)."
+    )
+    print(
+        "  ingest `_timestamp` is when OpenObserve indexed the row — often later because"
+    )
+    print(
+        "  the browser BatchSpanProcessor batches (~1s) and background tabs throttle timers;"
+    )
+    print(
+        "  refocus / flush can dump a backlog so observer ticks appear missing in an"
+    )
+    print("  ingest-time window even though events happened earlier (check lag below).")
+    for tab in sorted(by_tab):
+        lags = by_tab[tab]
+        role = (
+            "mover"
+            if tab == mover_tab
+            else "observer"
+            if tab == observer_tab
+            else "other"
+        )
+        print(
+            f"  [{role}] {tab}: n={len(lags)}  "
+            f"lag_ms p50={_percentile_ms(lags, 0.5):.0f} "
+            f"p95={_percentile_ms(lags, 0.95):.0f} "
+            f"max={max(lags) / 1000:.0f}"
+            + (
+                f"  batches>2s={ingest_gaps[tab]}"
+                if ingest_gaps[tab]
+                else ""
+            )
+        )
+
+
 def print_wall_clock_note(anchor_us: int | None) -> None:
     print("## Wall clock vs overlay session clock")
     print(
         "  overlay: `jigsaw.session.elapsed_ms` on spans (server envelope; can regress)."
     )
     print(
-        "  wall: span `_timestamp` when the browser exported the event (~ Date.now() in that tab)."
+        "  event wall: OTLP `start_time` when indexed (else `_timestamp`). "
+        "Aligns with when `event()` / the span ran in that tab."
     )
+    print(
+        "  ingest `_timestamp`: when the row landed in OpenObserve — can lag event wall"
+    )
+    print("  on background observer tabs (export batching, not scheduled sampling time).")
     if anchor_us is not None:
         print(
             f"  wall anchor: first of {SESSION_ANCHOR_OPS} @ {format_wall_local(anchor_us)}"
@@ -665,6 +1174,8 @@ def print_session_report(
     min_gap_ms: float,
     server_rows: list[dict[str, Any]] | None = None,
     wall_ms_range: tuple[float, float] | None = None,
+    overlay_ms_range: tuple[int, int] | None = None,
+    overlay_tab: str | None = None,
     stale_wire_ms: float = 500.0,
 ) -> None:
     anchor_us = wall_anchor_us(rows)
@@ -694,6 +1205,34 @@ def print_session_report(
         print(f"  mover_tab:    {mover_tab}")
         print(f"  observer_tab: {observer_tab}")
 
+    shas = {
+        str(r.get("web_files_sha") or r.get("webfiles_sha") or "").strip()
+        for r in rows
+    }
+    shas.discard("")
+    if shas:
+        print("\n## Client bundles in session")
+        for sha in sorted(shas)[:5]:
+            print(f"  web_files_sha {sha}")
+        if len(shas) > 1:
+            print(f"  ({len(shas)} distinct bundles — tabs may be on different builds)")
+
+    if overlay_ms_range is not None:
+        anchor_tab = overlay_tab or mover_tab
+        if not anchor_tab:
+            print("\n## Overlay window (skipped)")
+            print("  Set --mover-tab or use auto tab roles for --overlay-s.")
+        else:
+            print_overlay_window_report(
+                spans,
+                anchor_us=anchor_us,
+                anchor_tab=anchor_tab,
+                observer_tab=observer_tab,
+                mover_tab=mover_tab,
+                sess_lo=overlay_ms_range[0],
+                sess_hi=overlay_ms_range[1],
+            )
+
     ops_by_tab: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for s in spans:
         ops_by_tab[s.tab_id][s.operation] += 1
@@ -706,6 +1245,10 @@ def print_session_report(
             role = OP_ROLE.get(op, "")
             suffix = f" ({role})" if role else ""
             print(f"    {c:5d}  {op}{suffix}")
+
+    print_export_lag_section(
+        spans, mover_tab=mover_tab, observer_tab=observer_tab
+    )
 
     clock = [s for s in spans if s.operation in ("game.session.clock_regressed", "game.session.clock_catch_up")]
     by_tab_clock: dict[str, int] = defaultdict(int)
@@ -722,6 +1265,7 @@ def print_session_report(
         print("  (jigsaw_session_elapsed_ms on noisy tabs may be unreliable)")
 
     print(f"\n## Tick ingress gaps (>{min_gap_ms:.0f} ms)")
+    print("  (gaps use event wall time: OTLP start_time when present, else _timestamp)")
     gaps = find_tick_gaps(spans, min_gap_ms=min_gap_ms)
     for g in gaps[:15]:
         role = "mover" if g.tab_id == mover_tab else "observer" if g.tab_id == observer_tab else "other"
@@ -759,7 +1303,12 @@ def print_session_report(
         servers = [row_to_server(r) for r in server_rows]
 
     if uplink:
-        print("\n## Mover vs observer wire (per uplink)")
+        print("\n## Mover live pointer vs observer wire")
+        print(
+            "  Compares mover `cursor.local` / `game.relay.cursor_uplink` to observer "
+            "`game.relay.wire_cursor` (authoritative pose on observer ticks). "
+            "Not painted cursor on observer."
+        )
         mismatches = coord_mismatch_report(uplink, wire, paint, remote_player_id=remote)
         by_class: dict[str, int] = defaultdict(int)
         lag_wire: list[float] = []
@@ -770,10 +1319,21 @@ def print_session_report(
         print(f"  uplink samples: {len(mismatches)}")
         for cls, c in sorted(by_class.items(), key=lambda x: -x[1]):
             print(f"    {cls}: {c}")
+        dist_wire = [
+            m["dist_wire_px"] for m in mismatches if m["dist_wire_px"] is not None
+        ]
+        if dist_wire:
+            dist_wire.sort()
+            print(
+                f"  mover vs wire position error px: "
+                f"p50={dist_wire[len(dist_wire)//2]:.1f} "
+                f"p95={dist_wire[int(len(dist_wire)*0.95)]:.1f} "
+                f"max={max(dist_wire):.1f}"
+            )
         if lag_wire:
             lag_wire.sort()
             print(
-                f"  wire lag ms (uplink_ts - last wire): "
+                f"  wire span age ms (mover event - last wire_cursor OTLP time): "
                 f"p50={lag_wire[len(lag_wire)//2]:.0f} "
                 f"p95={lag_wire[int(len(lag_wire)*0.95)]:.0f} "
                 f"max={max(lag_wire):.0f}"
@@ -824,10 +1384,13 @@ def cmd_session(args: argparse.Namespace) -> None:
     t0, t1 = stream_time_bounds(cfg)
     ops = None
     if args.light:
-        ops = list(OP_ROLE.keys()) + list(SESSION_ANCHOR_OPS) + [
-            "game.heartbeat.slow",
-            "game.play.connect",
-        ]
+        ops = list(
+            dict.fromkeys(
+                list(OP_ROLE.keys())
+                + list(SESSION_ANCHOR_OPS)
+                + list(LIGHT_FETCH_EXTRA_OPS)
+            )
+        )
     rows = fetch_session_rows(
         cfg,
         args.session_id,
@@ -839,6 +1402,7 @@ def cmd_session(args: argparse.Namespace) -> None:
     if not rows:
         raise SystemExit(f"No spans for session {args.session_id}")
     wall_ms_range = parse_wall_range(args.wall_s)
+    overlay_ms_range = parse_overlay_range(args.overlay_s)
 
     print(f"# Session {args.session_id}  ({len(rows)} client spans pulled)\n")
     srv: list[dict[str, Any]] | None = None
@@ -876,6 +1440,8 @@ def cmd_session(args: argparse.Namespace) -> None:
         min_gap_ms=args.min_gap_ms,
         server_rows=srv,
         wall_ms_range=wall_ms_range,
+        overlay_ms_range=overlay_ms_range,
+        overlay_tab=args.overlay_tab,
         stale_wire_ms=args.stale_wire_ms,
     )
 
@@ -1173,6 +1739,18 @@ def main() -> None:
         default=None,
         metavar="MIN-MAX",
         help="Filter to wall seconds since session anchor (real browser time), e.g. 18-22",
+    )
+    p_sess.add_argument(
+        "--overlay-s",
+        default=None,
+        metavar="MIN-MAX",
+        help="Mover overlay seconds on tick_ingress envelope (e.g. 10-20); "
+        "prints cross-tab wall window + diagnosis",
+    )
+    p_sess.add_argument(
+        "--overlay-tab",
+        default=None,
+        help="Tab id for --overlay-s envelope filter (default: mover tab)",
     )
     p_sess.add_argument(
         "--stale-wire-ms",

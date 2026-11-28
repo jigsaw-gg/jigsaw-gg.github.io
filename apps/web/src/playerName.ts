@@ -56,6 +56,15 @@ export function writePlayerName(name: string): void {
  * Uses sessionStorage (not localStorage) so two tabs can join the same game as
  * two players during local co-op testing.
  */
+function storePlayerId(id: string): string {
+  try {
+    sessionStorage.setItem(ID_KEY, id)
+  } catch {
+    // The id still distinguishes this tab until it is closed.
+  }
+  return id
+}
+
 export function readPlayerId(): string {
   try {
     const raw = sessionStorage.getItem(ID_KEY)
@@ -63,13 +72,12 @@ export function readPlayerId(): string {
   } catch {
     // Fall through and issue a new id for this page load.
   }
-  const id = nanoid(21)
-  try {
-    sessionStorage.setItem(ID_KEY, id)
-  } catch {
-    // The id still distinguishes this tab until it is closed.
-  }
-  return id
+  return storePlayerId(nanoid(21))
+}
+
+/** New sessionStorage player id (e.g. auto-join as a second player in the same tab). */
+export function issueFreshPlayerId(): string {
+  return storePlayerId(nanoid(21))
 }
 
 /** Skip the invite prompt once, for the session this browser just created. */

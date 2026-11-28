@@ -1,7 +1,9 @@
 //! Application-level network impairment for play `/game` and opaque relay pipes.
 //!
-//! Delays are sampled independently per frame/datagram so jitter can reorder
-//! deliveries. Welcome on `/game` and WebSocket ping/pong are never impaired.
+//! Outbound delay is applied in [`crate::glitch_egress`] (FIFO per stream: no
+//! reordering, no producer `try_send` loss while the egress task sleeps).
+//! Inbound still sleeps once before the room sees each frame.
+//! Welcome on `/game` and WebSocket ping/pong are never impaired.
 
 use crate::config::Config;
 use rand::Rng;
@@ -74,8 +76,8 @@ impl NetworkGlitch {
         false
     }
 
-    /// Whether an outbound payload should be sent once, twice, or not at all.
-    pub async fn plan_outbound(&self, label: &'static str) -> OutboundPlan {
+    /// Drop / duplicate rolls only (no delay — use [`crate::glitch_egress`]).
+    pub fn decide_outbound(&self, label: &'static str) -> OutboundPlan {
         if !self.enabled() {
             return OutboundPlan::Once;
         }
@@ -83,17 +85,11 @@ impl NetworkGlitch {
             debug!(%label, "outbound drop (network glitch)");
             return OutboundPlan::Drop;
         }
-        self.apply_delay().await;
         if self.should_duplicate() {
-            debug!(%label, "outbound duplicate (network glitch)");
             OutboundPlan::Twice
         } else {
             OutboundPlan::Once
         }
-    }
-
-    pub async fn duplicate_outbound_delay(&self) {
-        self.apply_delay().await;
     }
 
     pub async fn should_repeat_inbound(&self) -> bool {

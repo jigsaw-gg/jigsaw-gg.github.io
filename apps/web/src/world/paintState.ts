@@ -1,3 +1,4 @@
+import { extrapolateRelayWireCursor } from './motion.ts'
 import { grabPickAtRest } from './grabPresentation.ts'
 import { cursorColor } from './groups.ts'
 import type { MousePathSmoother } from './mousePathSmoother.ts'
@@ -163,18 +164,24 @@ export function composePaintFrame(input: {
       smooth.setTarget(phase.parkX, phase.parkY, input.now)
     }
 
-    const pose = smooth?.step(input.dtSec, input.now) ?? {
-      x: wire.x,
-      y: wire.y,
-    }
+    const relayWire =
+      smooth == null && !wire.hide && wire.wireAtMs !== undefined
+        ? extrapolateRelayWireCursor(wire, input.now)
+        : null
+    const pose = smooth?.step(input.dtSec, input.now) ??
+      relayWire ?? { x: wire.x, y: wire.y }
 
     const delayed = smooth?.delayedTarget()
+    const wireTarget =
+      smooth != null && !wire.hide && wire.wireAtMs !== undefined
+        ? extrapolateRelayWireCursor(wire, input.now)
+        : (relayWire ?? { x: wire.x, y: wire.y })
     remoteCursorPoses.push({
       id,
       x: pose.x,
       y: pose.y,
-      targetX: delayed?.x ?? wire.x,
-      targetY: delayed?.y ?? wire.y,
+      targetX: delayed?.x ?? wireTarget.x,
+      targetY: delayed?.y ?? wireTarget.y,
     })
     paintedByPlayer.set(id, pose)
     nextCursors.push({

@@ -9,7 +9,7 @@ use tracing::{debug, info, warn};
 
 use crate::game::constants::{
     EMPTY_ROOM_GRACE, HEARTBEAT_TIMEOUT, HEARTBEAT_TIMEOUT_MS, MOTION_Q, POSE_SNAPSHOT_EVERY_TICKS,
-    RESYNC_EVERY_TICKS, SNAP_FRACTION, TICK_HZ, TICK_INTERVAL,
+    RELAY_POSE_PUSH_MIN, RELAY_TICK_HZ, RESYNC_EVERY_TICKS, SNAP_FRACTION, TICK_HZ, TICK_INTERVAL,
 };
 use crate::game::grid::initial_board;
 use crate::game::motion::Trajectory;
@@ -25,8 +25,8 @@ use crate::proto::game::v1::{
 
 #[derive(Debug, Clone)]
 pub struct PlayerOut {
-    pub input_tx: mpsc::Sender<StreamFrame>,
-    pub world_tx: mpsc::Sender<StreamFrame>,
+    pub input_tx: mpsc::UnboundedSender<StreamFrame>,
+    pub world_tx: mpsc::UnboundedSender<StreamFrame>,
     pub dual_bidi: bool,
     pub transport: TransportKind,
 }
@@ -69,6 +69,10 @@ pub struct RoomState {
     session_started_at: Instant,
     presentation_delay_ms: u32,
     sync_profile: SyncProfile,
+    /// Rate-limit relay pose-only ticks between the fixed ticker.
+    relay_last_pose_push: Option<Instant>,
+    /// When false, rely on the room ticker only (keeps world rate sane under NETWORK_GLITCH).
+    relay_extra_pose_ticks: bool,
 }
 
 impl RoomState {
@@ -79,6 +83,7 @@ impl RoomState {
         rows: u32,
         presentation_delay_ms: u32,
         sync_profile: SyncProfile,
+        relay_extra_pose_ticks: bool,
     ) -> Self {
         let cell_w = setup.image_width as f32 / cols.max(1) as f32;
         let cell_h = setup.image_height as f32 / rows.max(1) as f32;
@@ -99,6 +104,8 @@ impl RoomState {
             session_started_at: Instant::now(),
             presentation_delay_ms,
             sync_profile,
+            relay_last_pose_push: None,
+            relay_extra_pose_ticks,
         }
     }
 
@@ -227,6 +234,7 @@ impl RoomHandle {
         rows: u32,
         presentation_delay_ms: u32,
         sync_profile: SyncProfile,
+        relay_extra_pose_ticks: bool,
     ) -> Arc<Self> {
         let state = Arc::new(Mutex::new(RoomState::new(
             game_id.clone(),
@@ -235,6 +243,7 @@ impl RoomHandle {
             rows,
             presentation_delay_ms,
             sync_profile,
+            relay_extra_pose_ticks,
         )));
         let (cmd_tx, cmd_rx) = mpsc::channel(512);
         let handle = Arc::new(Self {
@@ -326,7 +335,15 @@ async fn run_sim(
     mut cmd_rx: mpsc::Receiver<RoomCommand>,
 ) {
     info!(%game_id, "room sim started");
-    let mut ticker = tokio::time::interval(TICK_INTERVAL);
+    let tick_every = {
+        let st = state.lock().await;
+        if st.sync_profile == SyncProfile::Relay {
+            crate::game::constants::RELAY_TICK_INTERVAL
+        } else {
+            TICK_INTERVAL
+        }
+    };
+    let mut ticker = tokio::time::interval(tick_every);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
     loop {
@@ -414,7 +431,11 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 board: Some(st.board.clone()),
                 players: st.snapshot_players(),
                 holdings: st.holdings_proto(),
-                tick_hz: TICK_HZ,
+                tick_hz: if st.sync_profile == SyncProfile::Relay {
+                    RELAY_TICK_HZ
+                } else {
+                    TICK_HZ
+                },
                 heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
                 dual_bidi_streams: dual,
                 transport: transport as i32,
@@ -513,6 +534,7 @@ fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvel
                 if let Some(p) = st.players.get_mut(player_id) {
                     if st.sync_profile == SyncProfile::Relay {
                         p.relay_cursor = Some(sample);
+                        maybe_push_relay_pose_tick(st);
                     } else {
                         p.cursor.push_sample(&sample, now);
                     }
@@ -686,6 +708,7 @@ fn handle_move_held(st: &mut RoomState, player_id: &str, mv: crate::proto::game:
         if let Some(p) = st.players.get_mut(player_id) {
             if st.sync_profile == SyncProfile::Relay {
                 p.relay_held = Some(sample);
+                maybe_push_relay_pose_tick(st);
             } else {
                 p.held.push_sample(&sample, now);
             }
@@ -1092,12 +1115,59 @@ fn tick_once(st: &mut RoomState) {
         if let Some(p) = st.players.get(&pid)
             && let Some(out) = &p.out
         {
-            let _ = out.world_tx.try_send(frame);
+            let _ = out.world_tx.send(frame);
         }
     }
 
     if st.tick_id.is_multiple_of(POSE_SNAPSHOT_EVERY_TICKS) {
         broadcast_pose_snapshot(st);
+    }
+}
+
+fn maybe_push_relay_pose_tick(st: &mut RoomState) {
+    if st.sync_profile != SyncProfile::Relay || !st.relay_extra_pose_ticks {
+        return;
+    }
+    let now = Instant::now();
+    if let Some(last) = st.relay_last_pose_push
+        && now.duration_since(last) < RELAY_POSE_PUSH_MIN
+    {
+        return;
+    }
+    st.relay_last_pose_push = Some(now);
+    broadcast_relay_pose_tick(st);
+}
+
+/// Pose-only tick so relay observers see cursor/held motion between timer ticks.
+fn broadcast_relay_pose_tick(st: &mut RoomState) {
+    if st.players.values().all(|p| p.out.is_none()) {
+        return;
+    }
+    st.tick_id = st.tick_id.wrapping_add(1);
+    let server_now = now_ms() as f64;
+    let players_pose = collect_online_player_poses(st, server_now);
+    let player_ids: Vec<String> = st.players.keys().cloned().collect();
+    for pid in player_ids {
+        let tick = Tick {
+            tick_id: st.tick_id,
+            board_rev: st.board.board_rev,
+            players: players_pose.clone(),
+            piece_deltas: Vec::new(),
+            holdings: st.holdings_proto(),
+            resync: false,
+        };
+        let env = st.server_envelope(server_envelope::Body::Tick(tick));
+        let frame = StreamFrame {
+            stream: StreamKind::World as i32,
+            seq: env.seq,
+            time_ms: env.server_time_ms,
+            body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
+        };
+        if let Some(p) = st.players.get(&pid)
+            && let Some(out) = &p.out
+        {
+            let _ = out.world_tx.send(frame);
+        }
     }
 }
 
@@ -1176,7 +1246,7 @@ fn send_pose_snapshot_to(st: &mut RoomState, player_id: &str) {
     if let Some(p) = st.players.get(player_id)
         && let Some(out) = &p.out
     {
-        let _ = out.world_tx.try_send(frame);
+        let _ = out.world_tx.send(frame);
     }
 }
 
@@ -1194,7 +1264,7 @@ fn broadcast_pose_snapshot(st: &mut RoomState) {
         if let Some(p) = st.players.get(&pid)
             && let Some(out) = &p.out
         {
-            let _ = out.world_tx.try_send(frame);
+            let _ = out.world_tx.send(frame);
         }
     }
 }
@@ -1215,7 +1285,7 @@ fn build_presence_frame(st: &mut RoomState, removed: Vec<String>) -> StreamFrame
 fn broadcast_world(st: &RoomState, frame: StreamFrame) {
     for p in st.players.values() {
         if let Some(out) = &p.out {
-            let _ = out.world_tx.try_send(frame.clone());
+            let _ = out.world_tx.send(frame.clone());
         }
     }
 }
@@ -1229,7 +1299,7 @@ fn broadcast_input(st: &RoomState, env: ServerEnvelope) {
     };
     for p in st.players.values() {
         if let Some(out) = &p.out {
-            let _ = out.input_tx.try_send(frame.clone());
+            let _ = out.input_tx.send(frame.clone());
         }
     }
 }
@@ -1244,7 +1314,7 @@ fn send_input_to(st: &RoomState, player_id: &str, env: ServerEnvelope) {
     if let Some(p) = st.players.get(player_id)
         && let Some(out) = &p.out
     {
-        let _ = out.input_tx.try_send(frame);
+        let _ = out.input_tx.send(frame);
     }
 }
 
@@ -1273,16 +1343,16 @@ mod tests {
             seed: 3,
             rotation_enabled,
         };
-        let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired);
+        let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired, true);
         for p in &mut st.board.pieces {
             p.rotation = 0;
         }
         st
     }
 
-    fn attach(st: &mut RoomState, player_id: &str) -> mpsc::Receiver<StreamFrame> {
-        let (input_tx, input_rx) = mpsc::channel(64);
-        let (world_tx, _) = mpsc::channel(64);
+    fn attach(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedReceiver<StreamFrame> {
+        let (input_tx, input_rx) = mpsc::unbounded_channel();
+        let (world_tx, _) = mpsc::unbounded_channel();
         let (reply, _) = oneshot::channel();
         handle_command(
             st,
@@ -1334,7 +1404,7 @@ mod tests {
 
     fn merge(
         st: &mut RoomState,
-        rx: &mut mpsc::Receiver<StreamFrame>,
+        rx: &mut mpsc::UnboundedReceiver<StreamFrame>,
         moving: u32,
         target: u32,
         anchor_q: (i32, i32),
@@ -1352,7 +1422,7 @@ mod tests {
 
     fn send_merge(
         st: &mut RoomState,
-        rx: &mut mpsc::Receiver<StreamFrame>,
+        rx: &mut mpsc::UnboundedReceiver<StreamFrame>,
         request: MergeGroups,
     ) -> MergeResult {
         send(st, "a", client_envelope::Body::Merge(request));

@@ -602,6 +602,7 @@ export function createPuzzleTableDragPan(
     }
     drag.clientX = event.clientX
     drag.clientY = event.clientY
+    publishPointer(event.clientX, event.clientY)
     const snapped = moveDragTo(event.clientX, event.clientY)
     if (snapped && event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)

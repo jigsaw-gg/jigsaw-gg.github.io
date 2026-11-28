@@ -78,12 +78,12 @@ Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_
 
 ### Network glitch (local lag testing)
 
-Optional application-level impairment on play `/game` frames and opaque relay traffic (`/ws`, WebTransport `/relay`). Lobby HTTP RPCs are untouched. Welcome on `/game` is never dropped (only subsequent frames).
+Optional application-level impairment on play `/game` frames and opaque relay traffic (`/ws`, WebTransport `/relay`). Lobby HTTP RPCs are untouched. Welcome on `/game` is never dropped (only subsequent frames). Outbound delay is queued FIFO per stream (no reordering); the room never blocks on `try_send` while egress sleeps.
 
 | Env                                | Default | Meaning                                                  |
 | ---------------------------------- | ------- | -------------------------------------------------------- |
 | `NETWORK_GLITCH_LATENCY_MS`        | `0`     | Mean one-way delay (ms)                                  |
-| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`     | ± uniform jitter around the mean (ms); can reorder       |
+| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`     | ± uniform jitter around the mean (ms); FIFO per stream   |
 | `NETWORK_GLITCH_DROP_PERCENT`      | `0`     | Drop chance 0–100                                        |
 | `NETWORK_GLITCH_DUP_PERCENT`       | `0`     | Duplicate chance 0–100 (second send after another delay) |
 | `PRESENTATION_DELAY_MS`            | `100`   | Remote cursor/held lag in `Welcome` for client smoothers |

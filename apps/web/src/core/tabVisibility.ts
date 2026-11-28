@@ -1,4 +1,4 @@
-/** Live `document.visibilityState` for OTEL + play keepalive (no React dep). */
+/** Live focus + Page Visibility for OTEL and play keepalive (no React dep). */
 
 export type TabVisibilityState = DocumentVisibilityState
 
@@ -14,6 +14,17 @@ export function tabVisibilityState(): TabVisibilityState {
   return document.visibilityState
 }
 
+/** `false` when another window/tab has focus — common for side‑by‑side play. */
+export function documentHasFocus(): boolean {
+  if (typeof document === 'undefined') return true
+  return document.hasFocus()
+}
+
+/** Unfocused play window (may still be visible and painting). */
+export function playWindowInactive(): boolean {
+  return tabIsHidden() || !documentHasFocus()
+}
+
 export function subscribeTabVisibility(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
@@ -27,4 +38,6 @@ function notify(): void {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', notify)
+  window.addEventListener('focus', notify)
+  window.addEventListener('blur', notify)
 }

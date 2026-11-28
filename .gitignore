@@ -35,3 +35,5 @@ target/
 *.njsproj
 *.sln
 *.sw?
+
+*.pyc

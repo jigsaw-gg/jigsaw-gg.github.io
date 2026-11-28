@@ -1,6 +1,10 @@
 import { event, PLAYER_ID_ATTR, SESSION_ID_ATTR } from '../otel/index.ts'
 import { groupMembers, pieceIndex } from './groups.ts'
-import { MotionSender, type MotionPacket } from './motion.ts'
+import {
+  MotionSender,
+  type MotionPacket,
+  type MotionSenderOptions,
+} from './motion.ts'
 import type { Placement } from './placement.ts'
 import type { BuiltGeometry, LocalDrag, SyncApi } from './models.ts'
 
@@ -45,17 +49,26 @@ export type LocalInputRefs = {
  * Outbound cursor/drag reporting. Encoding to wire samples is the caller's job
  * via `send*` wrappers (play layer).
  */
+export type LocalInputOptions = {
+  /** Relay profile: more frequent cursor uplink so observer wire tracks live pointer. */
+  cursorMotion?: Partial<MotionSenderOptions>
+  /** Relay: force a cursor packet on each throttled pointer sample (not only on curve error). */
+  relayCursorUplink?: boolean
+}
+
 export function createLocalInputApi(
   sessionId: string,
   send: LocalInputSend,
   refs: LocalInputRefs,
   counters: { claim: { current: bigint }; merge: { current: bigint } },
+  options?: LocalInputOptions,
 ): { api: SyncApi; dispose: () => void; resetDragSender: () => void } {
   const cursorSender = new MotionSender({
     tolerancePx: 1.75,
     minGapMs: 28,
     maxGapMs: 140,
     absoluteEveryMs: 0,
+    ...options?.cursorMotion,
   })
   const dragSender = new MotionSender({
     tolerancePx: 1,
@@ -68,11 +81,17 @@ export function createLocalInputApi(
   let dragStopTimer = 0
   const CURSOR_OTEL_MIN_MS = 50
   let lastLocalCursorOtelAt = 0
+  const RELAY_UPLINK_MIN_MS = 8
+  let lastRelayForcedUplinkAt = 0
 
   const api: SyncApi = {
     reportPointer(x, y) {
       const now = performance.now()
-      const packet = cursorSender.observe({ x, y, t: now })
+      const forceRelay =
+        options?.relayCursorUplink === true &&
+        now - lastRelayForcedUplinkAt >= RELAY_UPLINK_MIN_MS
+      if (forceRelay) lastRelayForcedUplinkAt = now
+      const packet = cursorSender.observe({ x, y, t: now }, forceRelay)
       if (packet) {
         cursorShown = !packet.hide
         send.sendCursor(packet)

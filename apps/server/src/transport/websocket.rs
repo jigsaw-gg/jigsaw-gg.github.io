@@ -1,7 +1,8 @@
 use crate::game::GameStore;
 use crate::game::handle_websocket_game;
+use crate::glitch_egress::GlitchOutboundPipe;
 use crate::hub::{Hub, TransportKind};
-use crate::network_glitch::{NetworkGlitch, OutboundPlan};
+use crate::network_glitch::NetworkGlitch;
 use crate::transport::http_api::{self, HttpApiState};
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket};
@@ -103,21 +104,42 @@ async fn handle_socket(socket: WebSocket, state: Arc<HttpState>, query: WsQuery)
 
     let glitch_out = state.network_glitch.clone();
     let send_task = tokio::spawn(async move {
-        while let Some(msg) = outbound.recv().await {
-            let payload = msg.payload;
-            let plan = glitch_out.plan_outbound("ws-relay").await;
-            match plan {
-                OutboundPlan::Drop => {}
-                OutboundPlan::Once | OutboundPlan::Twice => {
-                    if sink.send(Message::Binary(payload.clone())).await.is_err() {
-                        break;
-                    }
-                    if plan == OutboundPlan::Twice {
-                        glitch_out.duplicate_outbound_delay().await;
-                        if sink.send(Message::Binary(payload)).await.is_err() {
-                            break;
+        let mut pipe = GlitchOutboundPipe::new(glitch_out, "ws-relay");
+        loop {
+            let deadline = pipe.next_deadline();
+            tokio::select! {
+                msg = outbound.recv() => {
+                    let Some(msg) = msg else { break };
+                    pipe.enqueue_bytes(msg.payload);
+                    while let Some(b) = pipe.pop_ready() {
+                        if sink.send(Message::Binary(b)).await.is_err() {
+                            pipe.clear();
+                            return;
                         }
                     }
+                }
+                _ = async {
+                    match deadline {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if deadline.is_some() => {
+                    while let Some(b) = pipe.pop_ready() {
+                        if sink.send(Message::Binary(b)).await.is_err() {
+                            pipe.clear();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        while !pipe.is_idle() {
+            if let Some(at) = pipe.next_deadline() {
+                tokio::time::sleep_until(at).await;
+            }
+            while let Some(b) = pipe.pop_ready() {
+                if sink.send(Message::Binary(b)).await.is_err() {
+                    return;
                 }
             }
         }

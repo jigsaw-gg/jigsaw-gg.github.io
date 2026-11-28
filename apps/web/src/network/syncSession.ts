@@ -32,7 +32,12 @@ import {
   withSpan,
 } from '../otel/index.ts'
 import { HEARTBEAT_INTERVAL_MS } from '../core/config.ts'
-import { tabIsHidden } from '../core/tabVisibility.ts'
+import { playWindowInactive } from '../core/tabVisibility.ts'
+import {
+  clearServerTickIngressStats,
+  recordServerTickDropped,
+  recordServerTickReceived,
+} from '../dev/tickIngressStats.ts'
 import { dialPlayTransport, type PlayTransport } from './playTransport.ts'
 import type { PlayEndpoints, PieceStateJson } from './gameClient.ts'
 
@@ -42,6 +47,17 @@ export type TickWireMeta = {
   sessionElapsedMs: bigint
   receivedAtMs: number
 }
+
+export type GameSyncSessionOptions = {
+  /**
+   * Unfocused play window: apply the latest tick at ~room rate (not rAF — rAF is
+   * throttled to ~1 Hz on background tabs and starves applies).
+   */
+  coalesceHiddenTicks?: boolean
+}
+
+/** Cap hidden-window tick applies ≈ server room ticker (50 ms ≈ 20 Hz). */
+const HIDDEN_TICK_COALESCE_MIN_MS = 48
 
 export type SyncHandlers = {
   onWelcome: (welcome: Welcome) => void
@@ -61,14 +77,25 @@ export class GameSyncSession {
   private closed = false
   private heartbeatTimer = 0
   private pendingHeartbeat: { nonce: string; sentAt: number } | null = null
+  private lastTickDiagAtMs = 0
   private readonly gameId: string
   private readonly playerId: string
   private readonly handlers: SyncHandlers
+  private readonly coalesceHiddenTicks: boolean
+  private pendingTick: { tick: Tick; wire: TickWireMeta } | null = null
+  private coalescedSkip = 0
+  private lastHiddenCoalesceApplyMs = 0
 
-  constructor(gameId: string, playerId: string, handlers: SyncHandlers) {
+  constructor(
+    gameId: string,
+    playerId: string,
+    handlers: SyncHandlers,
+    options: GameSyncSessionOptions = {},
+  ) {
     this.gameId = gameId
     this.playerId = playerId
     this.handlers = handlers
+    this.coalesceHiddenTicks = options.coalesceHiddenTicks ?? false
   }
 
   get transportKind(): PlayTransport['kind'] | null {
@@ -91,6 +118,7 @@ export class GameSyncSession {
           onClose: (reason) => {
             this.stopHeartbeat()
             setServerSessionElapsedMs(null)
+            clearServerTickIngressStats()
             event('networking', 'game.play.close', {
               [SESSION_ID_ATTR]: this.gameId,
               [PLAYER_ID_ATTR]: this.playerId,
@@ -113,10 +141,12 @@ export class GameSyncSession {
   close(): void {
     if (this.closed) return
     this.closed = true
+    this.cancelCoalescedTickFlush()
     this.stopHeartbeat()
     const kind = this.transport?.kind ?? 'none'
     this.transport?.close()
     this.transport = null
+    clearServerTickIngressStats()
     event('networking', 'game.play.close', {
       [SESSION_ID_ATTR]: this.gameId,
       [PLAYER_ID_ATTR]: this.playerId,
@@ -311,6 +341,61 @@ export class GameSyncSession {
     }
   }
 
+  private cancelCoalescedTickFlush(): void {
+    this.pendingTick = null
+    this.coalescedSkip = 0
+    this.lastHiddenCoalesceApplyMs = 0
+  }
+
+  /** Paint / focus backup: flush coalesced wire without waiting for the next frame. */
+  flushHiddenCoalescedTicksIfDue(now: number = performance.now()): void {
+    if (!this.coalesceHiddenTicks || !playWindowInactive()) return
+    if (!this.pendingTick) return
+    if (now - this.lastHiddenCoalesceApplyMs >= HIDDEN_TICK_COALESCE_MIN_MS) {
+      this.flushCoalescedPendingTick(now)
+    }
+  }
+
+  private flushCoalescedPendingTick(now: number): void {
+    const pending = this.pendingTick
+    if (!pending) return
+    this.pendingTick = null
+    const skip = this.coalescedSkip
+    this.coalescedSkip = 0
+    for (let i = 0; i < skip; i++) recordServerTickDropped(now)
+    this.lastHiddenCoalesceApplyMs = now
+    this.handlers.onTick(pending.tick, pending.wire)
+    const after = performance.now()
+    if (
+      this.pendingTick &&
+      after - this.lastHiddenCoalesceApplyMs >= HIDDEN_TICK_COALESCE_MIN_MS
+    ) {
+      this.flushCoalescedPendingTick(after)
+    }
+  }
+
+  private deliverTick(tick: Tick, wire: TickWireMeta): void {
+    if (this.coalesceHiddenTicks && playWindowInactive()) {
+      if (this.pendingTick) this.coalescedSkip += 1
+      this.pendingTick = { tick, wire }
+      const now = performance.now()
+      if (now - this.lastHiddenCoalesceApplyMs >= HIDDEN_TICK_COALESCE_MIN_MS) {
+        this.flushCoalescedPendingTick(now)
+      }
+      return
+    }
+    if (this.pendingTick) {
+      const skip = this.coalescedSkip
+      this.coalescedSkip = 0
+      const now = performance.now()
+      for (let i = 0; i < skip; i++) recordServerTickDropped(now)
+      recordServerTickDropped(now)
+      this.pendingTick = null
+      this.lastHiddenCoalesceApplyMs = 0
+    }
+    this.handlers.onTick(tick, wire)
+  }
+
   private handleFrame(frame: StreamFrame): void {
     if (frame.body.case !== 'server') return
     this.dispatchServer(frame.body.value)
@@ -341,6 +426,7 @@ export class GameSyncSession {
     switch (envelope.body.case) {
       case 'welcome': {
         const welcome = envelope.body.value
+        clearServerTickIngressStats()
         event('networking', 'game.play.welcome', {
           [SESSION_ID_ATTR]: this.gameId,
           [PLAYER_ID_ATTR]: this.playerId,
@@ -355,8 +441,9 @@ export class GameSyncSession {
       }
       case 'tick': {
         const tickBody = envelope.body.value
-        // Background tabs may apply ticks but skip paint / relay lag; prove delivery.
-        if (tabIsHidden()) {
+        recordServerTickReceived()
+        // Unfocused windows (side‑by‑side) may under‑export OTEL; prove wire delivery.
+        if (playWindowInactive()) {
           event('networking', 'game.relay.tick_envelope', {
             [SESSION_ID_ATTR]: this.gameId,
             tickId: Number(tickBody.tickId),
@@ -364,11 +451,25 @@ export class GameSyncSession {
             [SESSION_ELAPSED_MS_ATTR]: sessionElapsedMs,
           })
         }
-        this.handlers.onTick(tickBody, {
+        const wireMeta: TickWireMeta = {
           serverTimeMs: envelope.serverTimeMs,
           sessionElapsedMs: envelope.sessionElapsedMs,
           receivedAtMs: performance.now(),
-        })
+        }
+        this.deliverTick(tickBody, wireMeta)
+        if (import.meta.env.DEV && playWindowInactive()) {
+          const diagNow = performance.now()
+          if (diagNow - this.lastTickDiagAtMs >= 1000) {
+            this.lastTickDiagAtMs = diagNow
+            void import('../dev/otelDiagLog.ts').then(({ otelDiagLog }) =>
+              otelDiagLog('tick_rx', {
+                tickId: Number(tickBody.tickId),
+                boardRev: Number(tickBody.boardRev),
+                sessMs: sessionElapsedMs,
+              }),
+            )
+          }
+        }
         break
       }
       case 'poseSnapshot':

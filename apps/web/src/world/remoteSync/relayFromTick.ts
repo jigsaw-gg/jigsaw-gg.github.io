@@ -20,6 +20,7 @@ export function applyRelayRemoteTickMaps(input: {
   prevCursors: ReadonlyMap<string, CursorTarget>
   prevHeld: ReadonlyMap<string, RemoteHeld>
   presentation: Map<string, RemotePresentationPhase>
+  nowMs?: number
 }): {
   nextCursors: Map<string, CursorTarget>
   nextHeld: Map<string, RemoteHeld>
@@ -39,6 +40,11 @@ export function applyRelayRemoteTickMaps(input: {
       x: pose.cursor.x,
       y: pose.cursor.y,
       hide: pose.cursor.hide,
+      vx: pose.cursor.vx,
+      vy: pose.cursor.vy,
+      ax: pose.cursor.ax,
+      ay: pose.cursor.ay,
+      wireAtMs: input.nowMs,
     })
   }
 

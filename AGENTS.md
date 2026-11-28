@@ -142,11 +142,26 @@ a repeat session would clarify.
 **Local session report (no MCP):** `./scripts/otel_investigate.py session <SESSION_ID>`
 with optional `--mover-tab` / `--observer-tab` — pulls OpenObserve via repo `.env`,
 lists tick gaps, clock regressions, and mover→server→observer pipeline join.
-**Wall time:** `--wall-s 18-22` filters on span `_timestamp` (browser export time,
-same basis as `Date.now()`), not the overlay `jigsaw.session.elapsed_ms` clock
-(which can regress). Subcommands: `join`, `timeline`, `coords`, `tick-gaps`, `pull`.
+**Wall / export time:** `otel_investigate.py` prefers OTLP **`start_time`** (when the
+span was created in the tab) for timelines and tick gaps. OpenObserve **`_timestamp`**
+is **ingest / index** time and can lag **`start_time`** by seconds on a background
+observer tab (browser `BatchSpanProcessor` ~1s batch + throttled timers). A window
+that looks empty by ingest time can still mean **delayed export**, not zero ticks.
+**Overlay band (mover 10–20 s):** `--overlay-s 10-20` maps mover envelope
+`jigsaw_session_elapsed_ms` on `tick_ingress` to a **wall window**, compares observer
+**event vs ingest** counts, and prints a diagnosis (`OBSERVER_LATE_JOIN`,
+`OBSERVER_TICK_STARVATION`, `OBSERVER_EXPORT_BACKLOG`, `OBSERVER_NOT_IN_PLAY`, etc.).
+Optional `--overlay-tab`.
+**Wall filter:** `--wall-s 18-22` filters on **event** wall time (not overlay clock).
+Subcommands: `join`, `timeline`, `coords`, `tick-gaps`, `pull`.
 Server join needs `jigsaw-gg-server` spans with `jigsaw_session_id` (local server
 OTEL on with repo `.env`).
+
+**Dev `tmp/browser.log`:** Vite `browserLogPlugin` appends hooked `console.*` from
+each dev tab (`:port` prefix). Unfocused play logs `otel.diag` lines
+(`tick_rx`, `export_pulse`, `flush_ok` / `flush_fail`) via `fetch` with
+`keepalive` — use this to verify the unfocused window still runs JS and attempts
+OTLP flush even when OpenObserve looks empty. `rg 'otel\\.diag' tmp/browser.log`
 
 **Investigation order:** (1) `COUNT(*)` / `GROUP BY jigsaw_tab_id` for the
 session window — fix `end_time` if zero rows; (2) `DISTINCT web_files_sha` on

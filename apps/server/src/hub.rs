@@ -35,7 +35,7 @@ pub struct RelayMessage {
 
 struct ClientHandle {
     transport: TransportKind,
-    tx: mpsc::Sender<RelayMessage>,
+    tx: mpsc::UnboundedSender<RelayMessage>,
 }
 
 struct Room {
@@ -90,7 +90,7 @@ impl Hub {
         room_id: impl Into<String>,
         client_id: Option<String>,
         transport: TransportKind,
-    ) -> (ClientId, RoomId, mpsc::Receiver<RelayMessage>) {
+    ) -> (ClientId, RoomId, mpsc::UnboundedReceiver<RelayMessage>) {
         let room_id = {
             let id = room_id.into();
             if id.is_empty() {
@@ -104,7 +104,7 @@ impl Hub {
             .unwrap_or_else(Self::new_client_id);
 
         self.ensure_room(&room_id);
-        let (tx, rx) = mpsc::channel(256);
+        let (tx, rx) = mpsc::unbounded_channel();
 
         if let Some(room) = self.rooms.get(&room_id) {
             room.clients
@@ -168,7 +168,7 @@ impl Hub {
             if peer_id == from {
                 continue;
             }
-            if entry.tx.try_send(message.clone()).is_err() {
+            if entry.tx.send(message.clone()).is_err() {
                 dead.push(peer_id.clone());
             }
         }

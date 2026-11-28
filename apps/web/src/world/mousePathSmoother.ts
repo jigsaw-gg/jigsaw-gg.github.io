@@ -105,6 +105,22 @@ export class MousePathSmoother {
     this.lastStepAt = nowMs
   }
 
+  /** After sparse wire, align paint to the newest absolute target (no chase). */
+  jumpToTarget(x: number, y: number, nowMs = performance.now()): void {
+    this.history.length = 0
+    this.history.push({ t: nowMs, x, y })
+    this.x = x
+    this.y = y
+    this.tx = x
+    this.ty = y
+    this.vx = 0
+    this.vy = 0
+    this.hasPose = true
+    this.brakingForTurn = false
+    this.targetSpeed = 0
+    this.lastStepAt = nowMs
+  }
+
   /** Latest absolute world target from a Tick pose (buffered, not painted yet). */
   setTarget(x: number, y: number, nowMs = performance.now()): void {
     const last = this.history[this.history.length - 1]

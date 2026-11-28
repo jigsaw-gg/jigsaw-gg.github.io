@@ -21,10 +21,16 @@ import {
   setPlayTransport,
 } from '../otel/index.ts'
 import {
+  documentHasFocus,
+  playWindowInactive,
   subscribeTabVisibility,
   tabIsHidden,
   tabVisibilityState,
 } from '../core/tabVisibility.ts'
+import {
+  startPlayUnfocusedKeepalive,
+  stopPlayUnfocusedKeepalive,
+} from '../core/playUnfocusedKeepalive.ts'
 import { SESSION_ELAPSED_MS_ATTR } from '../otel/attrs.ts'
 import type { TickWireMeta } from '../network/syncSession.ts'
 import { buildPuzzle } from '../jigsaw/index.ts'
@@ -52,6 +58,10 @@ import { dequantize } from '../world/motion.ts'
 import { GameSyncSession } from '../network/syncSession.ts'
 
 import type { LocalDrag, RemoteCursor, SyncApi } from '../world/models.ts'
+import {
+  recordServerTickApplied,
+  recordServerTickDropped,
+} from '../dev/tickIngressStats.ts'
 import { createLocalInputApi } from '../world/localInput.ts'
 import { idFromIndex, pieceIndex } from '../world/groups.ts'
 import {
@@ -225,7 +235,9 @@ export function useGameWorld(
     const worldStreamStaleMs = (now: number) =>
       lastWorldFreshAtMs > 0 &&
       now - lastWorldFreshAtMs >
-        (tabIsHidden() ? WORLD_TICK_STALE_HIDDEN_MS : WORLD_TICK_STALE_MS)
+        (tabIsHidden() || playWindowInactive()
+          ? WORLD_TICK_STALE_HIDDEN_MS
+          : WORLD_TICK_STALE_MS)
 
     const maybeRequestResync = (now: number, reason: string) => {
       if (!worldStreamStaleMs(now)) return
@@ -363,6 +375,8 @@ export function useGameWorld(
     }
     const relayWireMetaByPlayer = new Map<string, RelayRemoteWireMeta>()
     let lastRelayTickReceivedAtMs = 0
+    const lastRelayLagAtTick = new Map<string, number>()
+    const RELAY_LAG_AT_TICK_MS = 50
 
     const onTick = (tick: Tick, wire?: TickWireMeta) => {
       const tickNow = performance.now()
@@ -378,6 +392,7 @@ export function useGameWorld(
             holdingCount: tick.holdings.length,
           })
         }
+        recordServerTickDropped(tickNow)
         return
       }
       lastAppliedWorldTickId = tid
@@ -394,6 +409,7 @@ export function useGameWorld(
           reason: 'relay_pending_board_rev',
           pendingMinBoardRev: Number(relayBoardGuard.minWireBoardRev),
         })
+        recordServerTickDropped(tickNow)
         return
       }
       if (
@@ -409,6 +425,7 @@ export function useGameWorld(
           pieceDeltaCount: tick.pieceDeltas.length,
           holdingCount: tick.holdings.length,
         })
+        recordServerTickDropped(tickNow)
         return
       }
 
@@ -423,6 +440,7 @@ export function useGameWorld(
           hasBoard: Boolean(current),
           tabHidden: tabIsHidden(),
         })
+        recordServerTickDropped(tickNow)
         return
       }
       holdingsRef.current = [...tick.holdings]
@@ -545,6 +563,7 @@ export function useGameWorld(
         cursorSmooth: remoteCursorSmoothRef.current,
         presentation: remotePresentationRef.current,
         presentationDelayMs: presentationDelayMsRef.current,
+        nowMs: tickNow,
       })
 
       if (import.meta.env.DEV) {
@@ -674,8 +693,54 @@ export function useGameWorld(
             cursorMotionStale: pose.cursorMotionStale,
             heldMotionStale: pose.heldMotionStale,
           })
+
+          const prevWireMeta = relayWireMetaByPlayer.get(pose.playerId)
+          const wireCursorStaleMs = prevWireMeta
+            ? Math.round(tickNow - prevWireMeta.receivedAtMs)
+            : undefined
+
+          if (playWindowInactive()) {
+            const lagKey = `cursor_at_tick:${pose.playerId}`
+            const lastLag = lastRelayLagAtTick.get(lagKey) ?? 0
+            if (tickNow - lastLag >= RELAY_LAG_AT_TICK_MS) {
+              lastRelayLagAtTick.set(lagKey, tickNow)
+              const smooth = remoteCursorSmoothRef.current.get(pose.playerId)
+              const painted = smooth?.paintedPose()
+              const wirePaintGapPx = painted
+                ? Math.round(
+                    Math.hypot(pkt.x - painted.x, pkt.y - painted.y) * 10,
+                  ) / 10
+                : undefined
+              const sessionNow = getServerSessionElapsedMs(tickNow)
+              const msSinceWireApply = wireCursorStaleMs
+              const sessionElapsedSinceWireMs =
+                sessionNow !== null
+                  ? Math.round(sessionNow - envelopeSessionElapsedMs)
+                  : undefined
+              event('presentation', 'game.relay.observer_lag', {
+                kind: 'cursor_at_tick',
+                [SESSION_ID_ATTR]: sessionId,
+                remotePlayerId: pose.playerId,
+                tickId: Number(tid),
+                msSinceWireApply,
+                sessionElapsedSinceWireMs,
+                wireClientTimeMs: pose.cursor.clientTimeMs || undefined,
+                wireApplySessionElapsedMs: envelopeSessionElapsedMs,
+                paintSessionElapsedMs: sessionNow ?? undefined,
+                wireX: Math.round(pkt.x * 10) / 10,
+                wireY: Math.round(pkt.y * 10) / 10,
+                paintedX: painted ? Math.round(painted.x * 10) / 10 : undefined,
+                paintedY: painted ? Math.round(painted.y * 10) / 10 : undefined,
+                wirePaintGapPx,
+                wireCursorStaleMs,
+                cursorMotionStale: pose.cursorMotionStale,
+                heldMotionStale: pose.heldMotionStale,
+              })
+            }
+          }
         }
       }
+      recordServerTickApplied(tickNow)
     }
 
     const onPoseSnapshot = (snap: PoseSnapshot) => {
@@ -915,21 +980,28 @@ export function useGameWorld(
       }
     }
 
-    const session = new GameSyncSession(sessionId, player.id, {
-      onWelcome,
-      onTick,
-      onPoseSnapshot,
-      onClaimResult,
-      onMergeResult,
-      onPresence,
-      onGameEvent,
-      onHeartbeatAck: (rtt) => setRttMs(rtt),
-      onClose: () => {
-        if (closed) return
-        setTransport(null)
+    const session = new GameSyncSession(
+      sessionId,
+      player.id,
+      {
+        onWelcome,
+        onTick,
+        onPoseSnapshot,
+        onClaimResult,
+        onMergeResult,
+        onPresence,
+        onGameEvent,
+        onHeartbeatAck: (rtt) => setRttMs(rtt),
+        onClose: () => {
+          if (closed) return
+          setTransport(null)
+        },
       },
-    })
+      { coalesceHiddenTicks: remoteSync.profile === 'relay' },
+    )
     sessionRef.current = session
+    const stopRelayKeepalive =
+      remoteSync.profile === 'relay' ? startPlayUnfocusedKeepalive() : undefined
 
     void session
       .connect(play)
@@ -1076,6 +1148,16 @@ export function useGameWorld(
         applyBoard,
       },
       { claim: claimCounter, merge: mergeCounter },
+      remoteSync.profile === 'relay'
+        ? {
+            cursorMotion: {
+              tolerancePx: 0.5,
+              minGapMs: 0,
+              maxGapMs: 32,
+            },
+            relayCursorUplink: true,
+          }
+        : undefined,
     )
     resetDragSender = input.resetDragSender
     api.current = input.api
@@ -1090,6 +1172,8 @@ export function useGameWorld(
       const now = performance.now()
       const dtSec = (now - lastPaintAt) / 1000
       lastPaintAt = now
+
+      sessionRef.current?.flushHiddenCoalescedTicksIfDue(now)
 
       maybeRequestResync(now, 'paint')
 
@@ -1352,7 +1436,8 @@ export function useGameWorld(
     }
 
     let paintBackup = 0
-    const PAINT_BACKUP_VISIBLE_MS = 50
+    const PAINT_BACKUP_FOCUSED_MS = 50
+    const PAINT_BACKUP_UNFOCUSED_VISIBLE_MS = 33
     const PAINT_BACKUP_HIDDEN_MS = 250
 
     const schedulePaintBackup = () => {
@@ -1360,7 +1445,9 @@ export function useGameWorld(
       if (closed) return
       const delay = tabIsHidden()
         ? PAINT_BACKUP_HIDDEN_MS
-        : PAINT_BACKUP_VISIBLE_MS
+        : playWindowInactive()
+          ? PAINT_BACKUP_UNFOCUSED_VISIBLE_MS
+          : PAINT_BACKUP_FOCUSED_MS
       paintBackup = window.setTimeout(() => {
         if (closed) return
         paint()
@@ -1376,13 +1463,55 @@ export function useGameWorld(
     frame = window.requestAnimationFrame(tick)
     schedulePaintBackup()
 
-    const unsubTabVisibility = subscribeTabVisibility(() => {
-      event('bootstrap', 'game.tab.visibility', {
+    let exportKeepalive = 0
+    const OTEL_EXPORT_UNFOCUSED_MS = 2000
+
+    const emitFocusState = (reason: string) => {
+      event('bootstrap', 'game.tab.focus', {
         [SESSION_ID_ATTR]: sessionId,
+        reason,
         hidden: tabIsHidden(),
+        hasFocus: documentHasFocus(),
         visibilityState: tabVisibilityState(),
       })
-      if (!tabIsHidden()) {
+    }
+
+    const pulseOtelExport = () => {
+      window.clearTimeout(exportKeepalive)
+      if (closed) return
+      if (playWindowInactive()) {
+        const now = performance.now()
+        event('bootstrap', 'game.otel.export_pulse', {
+          [SESSION_ID_ATTR]: sessionId,
+          hidden: tabIsHidden(),
+          hasFocus: documentHasFocus(),
+          msSinceLastTick:
+            lastWorldFreshAtMs > 0
+              ? Math.round(now - lastWorldFreshAtMs)
+              : undefined,
+        })
+        void flushOtelTraces()
+        if (import.meta.env.DEV) {
+          void import('../dev/otelDiagLog.ts').then(({ otelDiagLog }) =>
+            otelDiagLog('export_pulse', {
+              msSinceLastTick:
+                lastWorldFreshAtMs > 0
+                  ? Math.round(now - lastWorldFreshAtMs)
+                  : undefined,
+            }),
+          )
+        }
+      }
+      exportKeepalive = window.setTimeout(
+        pulseOtelExport,
+        OTEL_EXPORT_UNFOCUSED_MS,
+      )
+    }
+    pulseOtelExport()
+
+    const unsubTabVisibility = subscribeTabVisibility(() => {
+      emitFocusState('visibility')
+      if (!playWindowInactive()) {
         maybeRequestResync(performance.now(), 'focus')
         void flushOtelTraces()
       }
@@ -1391,7 +1520,10 @@ export function useGameWorld(
 
     return () => {
       closed = true
+      stopRelayKeepalive?.()
+      stopPlayUnfocusedKeepalive()
       unsubTabVisibility()
+      window.clearTimeout(exportKeepalive)
       window.clearTimeout(paintBackup)
       input.dispose()
       window.cancelAnimationFrame(frame)

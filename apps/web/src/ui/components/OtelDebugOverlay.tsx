@@ -6,6 +6,12 @@ import {
   writeAutoCreateEnabled,
   writeAutoJoinEnabled,
 } from '../../debug/preparedTest.ts'
+import { documentHasFocus } from '../../core/tabVisibility.ts'
+import {
+  formatTickWindows,
+  serverTickCounts,
+  subscribeServerTickIngressStats,
+} from '../../dev/tickIngressStats.ts'
 import {
   getPlayTransport,
   getPuzzleSessionId,
@@ -50,6 +56,16 @@ export function OtelDebugOverlay() {
     readAutoJoinEnabled,
     () => false,
   )
+  const [tickCounts, setTickCounts] = useState(serverTickCounts)
+  useEffect(() => {
+    const sync = () => setTickCounts(serverTickCounts())
+    const unsub = subscribeServerTickIngressStats(sync)
+    const id = window.setInterval(sync, 250)
+    return () => {
+      unsub()
+      window.clearInterval(id)
+    }
+  }, [])
 
   useEffect(() => {
     if (!copied) return
@@ -80,11 +96,45 @@ export function OtelDebugOverlay() {
     }
   }
 
-  const rows: { key: string; label: string; value: string | null }[] = [
+  const focusLabel = documentHasFocus() ? 'yes' : 'no'
+  const rows: {
+    key: string
+    label: string
+    value: string | null
+    title?: string
+  }[] = [
     { key: 'tab', label: 'tab', value: TAB_ID },
     { key: 'session', label: 'session', value: sessionId },
     { key: 'transport', label: 'transport', value: transport },
     { key: 'time', label: 'session time', value: sessionTimeLabel },
+    {
+      key: 'focus',
+      label: 'focus',
+      value: focusLabel,
+      title:
+        'document.hasFocus() — unfocused side-by-side observer is often "no"',
+    },
+    {
+      key: 'tick_rx',
+      label: 'tick rx',
+      value: formatTickWindows(tickCounts.rx),
+      title:
+        'Tick envelopes delivered to this tab (syncSession) in the last 1 / 2 / 5 s. Same on both tabs if both keep up with the server.',
+    },
+    {
+      key: 'tick_ok',
+      label: 'tick ok',
+      value: formatTickWindows(tickCounts.ok),
+      title:
+        'Ticks fully applied in useGameWorld in the last 1 / 2 / 5 s. Lower than rx if ticks are dropped.',
+    },
+    {
+      key: 'tick_drop',
+      label: 'tick −',
+      value: formatTickWindows(tickCounts.drop),
+      title:
+        'Ticks received but not applied (stale / board not ready / …) in 1 / 2 / 5 s',
+    },
   ]
 
   return (
@@ -99,7 +149,7 @@ export function OtelDebugOverlay() {
         onClick={show}
       >
         {rows.map((row) => (
-          <span key={row.key} className="otel-debug__row">
+          <span key={row.key} className="otel-debug__row" title={row.title}>
             <span className="otel-debug__key">{row.label}</span>
             <code className="otel-debug__val">{row.value ?? '—'}</code>
           </span>
@@ -125,19 +175,26 @@ export function OtelDebugOverlay() {
           <div className="otel-debug-dialog__rows">
             {rows.map((row) => (
               <div key={row.key} className="otel-debug-dialog__row">
-                <span className="otel-debug-dialog__key">{row.label}</span>
+                <span className="otel-debug-dialog__key" title={row.title}>
+                  {row.label}
+                </span>
                 <input
                   className="otel-debug-dialog__input"
                   readOnly
                   value={row.value ?? ''}
                   placeholder="—"
                   aria-label={row.label}
+                  title={row.title}
                   onFocus={(event) => event.currentTarget.select()}
                 />
                 <button
                   type="button"
                   className="button otel-debug-dialog__copy"
-                  disabled={!row.value}
+                  disabled={
+                    !row.value ||
+                    row.key.startsWith('tick_') ||
+                    row.key === 'focus'
+                  }
                   onClick={() => void copy(row.key, row.value)}
                 >
                   {copied === row.key ? 'Copied' : 'Copy'}

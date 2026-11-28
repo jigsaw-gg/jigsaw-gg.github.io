@@ -58,12 +58,14 @@ struct GameStoreInner {
     rooms: DashMap<String, Arc<RoomHandle>>,
     presentation_delay_ms: u32,
     sync_profile: crate::game::sync_profile::SyncProfile,
+    relay_extra_pose_ticks: bool,
 }
 
 impl GameStore {
     pub fn new(
         presentation_delay_ms: u32,
         sync_profile: crate::game::sync_profile::SyncProfile,
+        relay_extra_pose_ticks: bool,
     ) -> Self {
         let store = Self {
             inner: Arc::new(GameStoreInner {
@@ -71,6 +73,7 @@ impl GameStore {
                 rooms: DashMap::new(),
                 presentation_delay_ms,
                 sync_profile,
+                relay_extra_pose_ticks,
             }),
         };
         store.spawn_janitor();
@@ -275,6 +278,7 @@ impl GameStore {
             rows,
             self.inner.presentation_delay_ms,
             self.inner.sync_profile,
+            self.inner.relay_extra_pose_ticks,
         );
         self.inner.rooms.insert(game_id.to_string(), room.clone());
         info!(%game_id, "live room created");
@@ -433,7 +437,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_with_different_rotation_mode_conflicts() {
-        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired);
+        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
         let created = store.create_game(request(true)).unwrap();
         assert!(created.setup.unwrap().rotation_enabled);
         assert!(store.create_game(request(true)).is_ok());

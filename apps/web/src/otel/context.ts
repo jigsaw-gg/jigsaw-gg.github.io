@@ -1,7 +1,12 @@
 import { createUlidLikeId } from '../core/id.ts'
-import { tabIsHidden, tabVisibilityState } from '../core/tabVisibility.ts'
+import {
+  documentHasFocus,
+  tabIsHidden,
+  tabVisibilityState,
+} from '../core/tabVisibility.ts'
 import {
   SESSION_ID_ATTR,
+  TAB_HAS_FOCUS_ATTR,
   TAB_HIDDEN_ATTR,
   TAB_ID_ATTR,
   TRANSPORT_ATTR,
@@ -58,10 +63,11 @@ export function subscribePlayTransport(listener: () => void): () => void {
   }
 }
 
-export function contextAttributes(): Record<string, string | number> {
-  const attrs: Record<string, string | number> = {
+export function contextAttributes(): Record<string, string | number | boolean> {
+  const attrs: Record<string, string | number | boolean> = {
     [TAB_ID_ATTR]: TAB_ID,
     [TAB_HIDDEN_ATTR]: tabIsHidden(),
+    [TAB_HAS_FOCUS_ATTR]: documentHasFocus(),
     'jigsaw.tab.visibility_state': tabVisibilityState(),
   }
   Object.assign(attrs, buildMetaAttributes())

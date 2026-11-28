@@ -13,6 +13,7 @@ import { createGame, getGame, joinGame } from '../play/lobby.ts'
 import { otelConfigured } from '../otel/runtime.ts'
 import {
   normalizePlayerName,
+  issueFreshPlayerId,
   readPlayerId,
   readPlayerName,
   rememberConfirmedPlayerName,
@@ -440,7 +441,7 @@ export async function runPreparedAutoJoin(
     readAutoJoinTabPlayerName() ?? normalizePlayerName(readPlayerName())
   if (!name) return false
 
-  const playerId = readPlayerId()
+  const playerId = issueFreshPlayerId()
   writePlayerName(name)
   rememberConfirmedPlayerName(name)
 

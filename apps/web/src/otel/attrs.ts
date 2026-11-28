@@ -18,3 +18,5 @@ export const TRANSPORT_ATTR = 'jigsaw.transport'
 export const SESSION_ELAPSED_MS_ATTR = 'jigsaw.session.elapsed_ms'
 /** Whether the document is in a background tab (`document.visibilityState === 'hidden'`). */
 export const TAB_HIDDEN_ATTR = 'jigsaw.tab.hidden'
+/** Whether this window has system focus (`document.hasFocus()`). */
+export const TAB_HAS_FOCUS_ATTR = 'jigsaw.tab.has_focus'

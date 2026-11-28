@@ -9,7 +9,8 @@ use tracing::{Instrument, info, warn};
 use crate::game::framing::{FrameReader, encode_frame};
 use crate::game::room::PlayerOut;
 use crate::game::store::GameStore;
-use crate::network_glitch::{NetworkGlitch, OutboundPlan};
+use crate::glitch_egress::GlitchOutboundPipe;
+use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{
     ClientEnvelope, StreamFrame, StreamKind, TransportKind, stream_frame,
@@ -25,14 +26,14 @@ pub async fn attach_play_session(
     transport: TransportKind,
 ) -> Result<
     (
-        mpsc::Receiver<StreamFrame>,
-        mpsc::Receiver<StreamFrame>,
+        mpsc::UnboundedReceiver<StreamFrame>,
+        mpsc::UnboundedReceiver<StreamFrame>,
         StreamFrame,
     ),
     String,
 > {
-    let (input_tx, input_rx) = mpsc::channel(128);
-    let (world_tx, world_rx) = mpsc::channel(128);
+    let (input_tx, input_rx) = mpsc::unbounded_channel();
+    let (world_tx, world_rx) = mpsc::unbounded_channel();
     let out = PlayerOut {
         input_tx,
         world_tx,
@@ -90,47 +91,88 @@ pub async fn handle_websocket_game(
         let send_span = tracing::Span::current();
         let send_task = tokio::spawn(
             async move {
+                let mut input_pipe = GlitchOutboundPipe::new(glitch_out.clone(), "ws-game-input");
+                let mut world_pipe = GlitchOutboundPipe::new(glitch_out, "ws-game-world");
                 let mut broken = false;
-                loop {
-                    if broken {
-                        break;
-                    }
+                while !broken {
+                    let input_deadline = input_pipe.next_deadline();
+                    let world_deadline = world_pipe.next_deadline();
                     tokio::select! {
                         frame = input_rx.recv() => {
-                            let Some(frame) = frame else { break; };
-                            let bytes = encode_frame(&frame);
-                            let plan = glitch_out.plan_outbound("ws-game-input").await;
-                            match plan {
-                                OutboundPlan::Drop => {}
-                                OutboundPlan::Once | OutboundPlan::Twice => {
-                                    if sink.send(Message::Binary(bytes.clone())).await.is_err() {
-                                        broken = true;
-                                    } else if plan == OutboundPlan::Twice {
-                                        glitch_out.duplicate_outbound_delay().await;
-                                        if sink.send(Message::Binary(bytes)).await.is_err() {
-                                            broken = true;
-                                        }
-                                    }
+                            match frame {
+                                None => break,
+                                Some(frame) => input_pipe.enqueue_frame(frame),
+                            }
+                            while let Some(b) = input_pipe.pop_ready() {
+                                if sink.send(Message::Binary(b)).await.is_err() {
+                                    broken = true;
+                                    input_pipe.clear();
+                                    break;
                                 }
                             }
                         }
                         frame = world_rx.recv() => {
-                            let Some(frame) = frame else { break; };
-                            let bytes = encode_frame(&frame);
-                            let plan = glitch_out.plan_outbound("ws-game-world").await;
-                            match plan {
-                                OutboundPlan::Drop => {}
-                                OutboundPlan::Once | OutboundPlan::Twice => {
-                                    if sink.send(Message::Binary(bytes.clone())).await.is_err() {
-                                        broken = true;
-                                    } else if plan == OutboundPlan::Twice {
-                                        glitch_out.duplicate_outbound_delay().await;
-                                        if sink.send(Message::Binary(bytes)).await.is_err() {
-                                            broken = true;
-                                        }
-                                    }
+                            match frame {
+                                None => break,
+                                Some(frame) => world_pipe.enqueue_frame(frame),
+                            }
+                            while let Some(b) = world_pipe.pop_ready() {
+                                if sink.send(Message::Binary(b)).await.is_err() {
+                                    broken = true;
+                                    world_pipe.clear();
+                                    break;
                                 }
                             }
+                        }
+                        _ = async {
+                            match input_deadline {
+                                Some(at) => tokio::time::sleep_until(at).await,
+                                None => std::future::pending::<()>().await,
+                            }
+                        }, if input_deadline.is_some() => {
+                            while let Some(b) = input_pipe.pop_ready() {
+                                if sink.send(Message::Binary(b)).await.is_err() {
+                                    broken = true;
+                                    input_pipe.clear();
+                                    break;
+                                }
+                            }
+                        }
+                        _ = async {
+                            match world_deadline {
+                                Some(at) => tokio::time::sleep_until(at).await,
+                                None => std::future::pending::<()>().await,
+                            }
+                        }, if world_deadline.is_some() => {
+                            while let Some(b) = world_pipe.pop_ready() {
+                                if sink.send(Message::Binary(b)).await.is_err() {
+                                    broken = true;
+                                    world_pipe.clear();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                while !broken && (!input_pipe.is_idle() || !world_pipe.is_idle()) {
+                    if let Some(at) = input_pipe.next_deadline() {
+                        tokio::time::sleep_until(at).await;
+                    }
+                    while let Some(b) = input_pipe.pop_ready() {
+                        if sink.send(Message::Binary(b)).await.is_err() {
+                            broken = true;
+                            input_pipe.clear();
+                            break;
+                        }
+                    }
+                    if let Some(at) = world_pipe.next_deadline() {
+                        tokio::time::sleep_until(at).await;
+                    }
+                    while let Some(b) = world_pipe.pop_ready() {
+                        if sink.send(Message::Binary(b)).await.is_err() {
+                            broken = true;
+                            world_pipe.clear();
+                            break;
                         }
                     }
                 }

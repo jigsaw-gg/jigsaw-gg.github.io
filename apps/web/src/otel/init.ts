@@ -28,5 +28,25 @@ export async function initOtel(): Promise<void> {
 
 /** Push pending spans after refocus or before diagnostics (no-op when OTEL off). */
 export function flushOtelTraces(): Promise<void> {
-  return flushTraces ? flushTraces() : Promise.resolve()
+  if (!flushTraces) return Promise.resolve()
+  const started = performance.now()
+  return flushTraces()
+    .then(() => {
+      if (import.meta.env.DEV) {
+        void import('../dev/otelDiagLog.ts').then(({ otelDiagLog }) =>
+          otelDiagLog('flush_ok', {
+            ms: Math.round(performance.now() - started),
+          }),
+        )
+      }
+    })
+    .catch((err: unknown) => {
+      if (import.meta.env.DEV) {
+        void import('../dev/otelDiagLog.ts').then(({ otelDiagLog }) =>
+          otelDiagLog('flush_fail', {
+            err: err instanceof Error ? err.message : String(err),
+          }),
+        )
+      }
+    })
 }

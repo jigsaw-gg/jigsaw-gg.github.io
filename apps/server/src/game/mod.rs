@@ -22,6 +22,11 @@ pub mod constants {
     pub const GAME_TTL: Duration = Duration::from_secs(24 * 60 * 60);
     pub const TICK_HZ: u32 = 10;
     pub const TICK_INTERVAL: Duration = Duration::from_millis(100);
+    /// Relay profile: faster cursor/pose broadcast for raw last-sample sync.
+    pub const RELAY_TICK_HZ: u32 = 20;
+    pub const RELAY_TICK_INTERVAL: Duration = Duration::from_millis(50);
+    /// Extra pose-only ticks when relay cursor/held samples change (between timer ticks).
+    pub const RELAY_POSE_PUSH_MIN: Duration = Duration::from_millis(20);
     pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(10);
     pub const HEARTBEAT_TIMEOUT_MS: u32 = 10_000;
     pub const EMPTY_ROOM_GRACE: Duration = Duration::from_secs(60);

@@ -1,8 +1,9 @@
 use crate::game::GameStore;
 use crate::game::framing::{FrameReader, encode_frame};
 use crate::game::sync::{attach_play_session, client_envelope_from_frame, stream_kind};
+use crate::glitch_egress::GlitchOutboundPipe;
 use crate::hub::{Hub, TransportKind};
-use crate::network_glitch::{NetworkGlitch, OutboundPlan};
+use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{StreamKind, TransportKind as GameTransportKind};
 use crate::tls::TlsMaterial;
@@ -135,6 +136,8 @@ async fn handle_game_session(
         let pid = player_id.clone();
         let glitch_in = network_glitch.clone();
         let glitch_out = network_glitch;
+        let mut input_pipe = GlitchOutboundPipe::new(glitch_out.clone(), "wt-game-input");
+        let mut world_pipe = GlitchOutboundPipe::new(glitch_out, "wt-game-world");
 
         loop {
             tokio::select! {
@@ -214,40 +217,52 @@ async fn handle_game_session(
                     }
                 }
                 frame = input_rx.recv() => {
-                    let Some(frame) = frame else { break; };
-                    let bytes = encode_frame(&frame);
-                    let plan = glitch_out.plan_outbound("wt-game-input").await;
-                    match plan {
-                        OutboundPlan::Drop => {}
-                        OutboundPlan::Once | OutboundPlan::Twice => {
-                            if input_send.write_all(bytes.as_ref()).await.is_err() {
-                                break;
-                            }
-                            if plan == OutboundPlan::Twice {
-                                glitch_out.duplicate_outbound_delay().await;
-                                if input_send.write_all(bytes.as_ref()).await.is_err() {
-                                    break;
-                                }
-                            }
+                    match frame {
+                        None => break,
+                        Some(frame) => input_pipe.enqueue_frame(frame),
+                    }
+                    while let Some(b) = input_pipe.pop_ready() {
+                        if input_send.write_all(b.as_ref()).await.is_err() {
+                            input_pipe.clear();
+                            break;
                         }
                     }
                 }
                 frame = world_rx.recv() => {
-                    let Some(frame) = frame else { break; };
-                    let bytes = encode_frame(&frame);
-                    let plan = glitch_out.plan_outbound("wt-game-world").await;
-                    match plan {
-                        OutboundPlan::Drop => {}
-                        OutboundPlan::Once | OutboundPlan::Twice => {
-                            if world_send.write_all(bytes.as_ref()).await.is_err() {
-                                break;
-                            }
-                            if plan == OutboundPlan::Twice {
-                                glitch_out.duplicate_outbound_delay().await;
-                                if world_send.write_all(bytes.as_ref()).await.is_err() {
-                                    break;
-                                }
-                            }
+                    match frame {
+                        None => break,
+                        Some(frame) => world_pipe.enqueue_frame(frame),
+                    }
+                    while let Some(b) = world_pipe.pop_ready() {
+                        if world_send.write_all(b.as_ref()).await.is_err() {
+                            world_pipe.clear();
+                            break;
+                        }
+                    }
+                }
+                _ = async {
+                    match input_pipe.next_deadline() {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if input_pipe.next_deadline().is_some() => {
+                    while let Some(b) = input_pipe.pop_ready() {
+                        if input_send.write_all(b.as_ref()).await.is_err() {
+                            input_pipe.clear();
+                            break;
+                        }
+                    }
+                }
+                _ = async {
+                    match world_pipe.next_deadline() {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if world_pipe.next_deadline().is_some() => {
+                    while let Some(b) = world_pipe.pop_ready() {
+                        if world_send.write_all(b.as_ref()).await.is_err() {
+                            world_pipe.clear();
+                            break;
                         }
                     }
                 }
@@ -278,25 +293,45 @@ async fn handle_relay_session(
     let conn_send = connection.clone();
     let client_id_out = client_id.clone();
     let room_out = room.clone();
-    let send_client_id = client_id.clone();
+    let _send_client_id = client_id.clone();
     let glitch_out = network_glitch.clone();
     let send_task = tokio::spawn(async move {
-        while let Some(msg) = outbound.recv().await {
-            let payload = msg.payload;
-            let plan = glitch_out.plan_outbound("wt-relay").await;
-            match plan {
-                OutboundPlan::Drop => {}
-                OutboundPlan::Once | OutboundPlan::Twice => {
-                    if let Err(err) = conn_send.send_datagram(payload.as_ref()) {
-                        warn!(client_id = %send_client_id, error = %err, "datagram send failed");
-                        break;
-                    }
-                    if plan == OutboundPlan::Twice {
-                        glitch_out.duplicate_outbound_delay().await;
-                        if conn_send.send_datagram(payload.as_ref()).is_err() {
-                            break;
+        let mut pipe = GlitchOutboundPipe::new(glitch_out, "wt-relay");
+        loop {
+            let deadline = pipe.next_deadline();
+            tokio::select! {
+                msg = outbound.recv() => {
+                    let Some(msg) = msg else { break };
+                    pipe.enqueue_bytes(msg.payload);
+                    while let Some(b) = pipe.pop_ready() {
+                        if conn_send.send_datagram(b.as_ref()).is_err() {
+                            pipe.clear();
+                            return;
                         }
                     }
+                }
+                _ = async {
+                    match deadline {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if deadline.is_some() => {
+                    while let Some(b) = pipe.pop_ready() {
+                        if conn_send.send_datagram(b.as_ref()).is_err() {
+                            pipe.clear();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        while !pipe.is_idle() {
+            if let Some(at) = pipe.next_deadline() {
+                tokio::time::sleep_until(at).await;
+            }
+            while let Some(b) = pipe.pop_ready() {
+                if conn_send.send_datagram(b.as_ref()).is_err() {
+                    return;
                 }
             }
         }

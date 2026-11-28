@@ -73,4 +73,14 @@ export interface SyncApi {
   reportDragCancel: () => void
 }
 
-export type CursorTarget = { x: number; y: number; hide: boolean }
+export type CursorTarget = {
+  x: number
+  y: number
+  hide: boolean
+  /** Relay: extrapolate between pose ticks using last wire kinematics. */
+  vx?: number
+  vy?: number
+  ax?: number
+  ay?: number
+  wireAtMs?: number
+}

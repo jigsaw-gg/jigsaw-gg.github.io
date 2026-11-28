@@ -306,6 +306,36 @@ interface Knot {
   anchor: boolean
 }
 
+/** Cap relay observer extrapolation past the last wire sample (ms). */
+export const RELAY_WIRE_EXTRAPOLATE_MAX_MS = 280
+
+export function extrapolateRelayWireCursor(
+  wire: {
+    x: number
+    y: number
+    vx?: number
+    vy?: number
+    ax?: number
+    ay?: number
+    wireAtMs?: number
+  },
+  nowMs: number,
+  extrapolateMaxMs: number = RELAY_WIRE_EXTRAPOLATE_MAX_MS,
+): { x: number; y: number } {
+  const baseMs = wire.wireAtMs ?? nowMs
+  const cap = Math.max(RELAY_WIRE_EXTRAPOLATE_MAX_MS, extrapolateMaxMs)
+  const elapsedMs = Math.min(cap, Math.max(0, nowMs - baseMs))
+  const elapsed = elapsedMs / 1000
+  const vx = wire.vx ?? 0
+  const vy = wire.vy ?? 0
+  const ax = wire.ax ?? 0
+  const ay = wire.ay ?? 0
+  return {
+    x: wire.x + vx * elapsed + 0.5 * ax * elapsed * elapsed,
+    y: wire.y + vy * elapsed + 0.5 * ay * elapsed * elapsed,
+  }
+}
+
 const RENDER_LAG_MS = 45
 const EXTRAPOLATE_MS = 200
 const MAX_KNOTS = 12

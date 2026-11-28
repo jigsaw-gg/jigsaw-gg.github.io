@@ -1,6 +1,7 @@
 mod build_info;
 mod config;
 mod game;
+mod glitch_egress;
 mod hub;
 mod network_glitch;
 mod otel;
@@ -35,13 +36,19 @@ async fn main() -> anyhow::Result<()> {
     )?;
     let hub = Hub::new(&config);
     let sync_profile = SyncProfile::parse_env(&config.effective_world_sync_profile());
-    let games = GameStore::new(config.presentation_delay_ms, sync_profile);
+    let games = GameStore::new(
+        config.presentation_delay_ms,
+        sync_profile,
+        !network_glitch.enabled(),
+    );
 
     info!(
         server_id = %otel::server_id(),
         http = %config.http_addr,
         webtransport = %config.webtransport_addr,
         world_sync_profile = ?sync_profile,
+        network_glitch = network_glitch.enabled(),
+        relay_extra_pose_ticks = !network_glitch.enabled(),
         "starting jigsaw-gg-server"
     );
 
