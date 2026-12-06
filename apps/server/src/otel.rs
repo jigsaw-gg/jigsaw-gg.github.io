@@ -38,11 +38,11 @@ static ENABLED: OnceLock<EnabledCategories> = OnceLock::new();
 static GAME_SESSION_ELAPSED_MS: OnceLock<DashMap<String, AtomicI64>> = OnceLock::new();
 
 /// Canonical keys shared with the browser client — see `dev/otel-attrs.md`.
-/// OpenObserve SQL uses underscores (`jigsaw.session.id` → `jigsaw_session_id`).
-pub const SESSION_ID_ATTR: &str = "jigsaw.session.id";
-pub const PLAYER_ID_ATTR: &str = "jigsaw.player.id";
+/// Snake_case, no dots (matches OpenObserve SQL columns).
+pub const SESSION_ID_ATTR: &str = "jigsaw_session_id";
+pub const PLAYER_ID_ATTR: &str = "jigsaw_player_id";
 /// OTLP attribute mirror of `ServerEnvelope.session_elapsed_ms`.
-pub const SESSION_ELAPSED_MS_ATTR: &str = "jigsaw.session.elapsed_ms";
+pub const SESSION_ELAPSED_MS_ATTR: &str = "jigsaw_session_elapsed_ms";
 /// Legacy OpenObserve columns (still written alongside canonical attrs).
 pub const LEGACY_GAME_ID_ATTR: &str = "game_id";
 pub const LEGACY_PLAYER_ID_ATTR: &str = "player_id";
@@ -200,9 +200,12 @@ pub fn bootstrap_span(name: &'static str) -> Span {
     span_for(Category::Bootstrap, || {
         tracing::info_span!(
             "otel.bootstrap",
-            otel.name = name,
+            otel_name = name,
             category = Category::Bootstrap.as_str(),
             server_id = %server_id(),
+            details_1 = "server bootstrap",
+            details_2 = tracing::field::Empty,
+            details_3 = tracing::field::Empty,
         )
     })
 }
@@ -211,15 +214,19 @@ pub fn bootstrap_span(name: &'static str) -> Span {
 /// Record `game_id` later with [`record_game_id`] when known.
 pub fn unary_span(rpc: &'static str) -> Span {
     span_for(Category::Networking, || {
+        let request_id = Uuid::new_v4();
         tracing::info_span!(
             "rpc.unary",
             rpc,
             category = Category::Networking.as_str(),
             server_id = %server_id(),
-            request_id = %Uuid::new_v4(),
-            jigsaw.session.id = tracing::field::Empty,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
+            request_id = %request_id,
+            jigsaw_session_id = tracing::field::Empty,
+            jigsaw_session_elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
+            details_1 = %rpc,
+            details_2 = tracing::field::Empty,
+            details_3 = %request_id,
         )
     })
 }
@@ -227,16 +234,20 @@ pub fn unary_span(rpc: &'static str) -> Span {
 /// Span for a long-lived game play session (streaming / transport).
 pub fn game_session_span(rpc: &'static str, game_id: &str, player_id: &str) -> Span {
     span_for(Category::Networking, || {
+        let details_2 = format!("session={game_id} player={player_id}");
         let span = tracing::info_span!(
             "rpc.game_session",
             rpc,
             category = Category::Networking.as_str(),
             server_id = %server_id(),
-            jigsaw.session.id = %game_id,
-            jigsaw.player.id = %player_id,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
+            jigsaw_session_id = %game_id,
+            jigsaw_player_id = %player_id,
+            jigsaw_session_elapsed_ms = tracing::field::Empty,
             game_id = %game_id,
             player_id = %player_id,
+            details_1 = %rpc,
+            details_2 = %details_2,
+            details_3 = tracing::field::Empty,
         );
         record_session_elapsed_for_game(game_id);
         span
@@ -246,16 +257,20 @@ pub fn game_session_span(rpc: &'static str, game_id: &str, player_id: &str) -> S
 /// Client input / envelope handling.
 pub fn input_span(name: &'static str) -> Span {
     span_for(Category::Input, || {
+        let details_1 = input_details_summary(name);
         tracing::info_span!(
             "game.input",
-            otel.name = name,
+            otel_name = name,
             category = Category::Input.as_str(),
             server_id = %server_id(),
-            jigsaw.session.id = tracing::field::Empty,
-            jigsaw.player.id = tracing::field::Empty,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
+            jigsaw_session_id = tracing::field::Empty,
+            jigsaw_player_id = tracing::field::Empty,
+            jigsaw_session_elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
             player_id = tracing::field::Empty,
+            details_1 = %details_1,
+            details_2 = tracing::field::Empty,
+            details_3 = tracing::field::Empty,
         )
     })
 }
@@ -263,26 +278,45 @@ pub fn input_span(name: &'static str) -> Span {
 /// Piece claim / move / merge / release logic.
 pub fn piece_logic_span(name: &'static str) -> Span {
     span_for(Category::PieceLogic, || {
+        let details_1 = piece_logic_details_summary(name, None);
         tracing::info_span!(
             "game.piece_logic",
-            otel.name = name,
+            otel_name = name,
             category = Category::PieceLogic.as_str(),
             server_id = %server_id(),
-            jigsaw.session.id = tracing::field::Empty,
-            jigsaw.player.id = tracing::field::Empty,
-            jigsaw.session.elapsed_ms = tracing::field::Empty,
+            jigsaw_session_id = tracing::field::Empty,
+            jigsaw_player_id = tracing::field::Empty,
+            jigsaw_session_elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
             player_id = tracing::field::Empty,
+            details_1 = %details_1,
+            details_2 = tracing::field::Empty,
+            details_3 = tracing::field::Empty,
         )
     })
 }
 
-/// Attach live-room session id (`jigsaw.session.id` + legacy `game_id`).
+fn input_details_summary(name: &str) -> String {
+    match name {
+        "client_envelope" => "client envelope".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn piece_logic_details_summary(name: &str, accepted: Option<bool>) -> String {
+    match accepted {
+        Some(ok) => format!("{name} accepted={ok}"),
+        None => name.to_string(),
+    }
+}
+
+/// Attach live-room session id (`jigsaw_session_id` + legacy `game_id`).
 pub fn record_game_id(game_id: &str) {
     if !game_id.is_empty() {
         Span::current().record(SESSION_ID_ATTR, game_id);
         Span::current().record(LEGACY_GAME_ID_ATTR, game_id);
         record_session_elapsed_for_game(game_id);
+        Span::current().record("details_2", format!("session={game_id}"));
     }
 }
 
@@ -292,12 +326,30 @@ fn record_session_elapsed_for_game(game_id: &str) {
     }
 }
 
-/// Attach player id (`jigsaw.player.id` + legacy `player_id`).
+/// Attach player id (`jigsaw_player_id` + legacy `player_id`).
 pub fn record_player_id(player_id: &str) {
     if !player_id.is_empty() {
         Span::current().record(PLAYER_ID_ATTR, player_id);
         Span::current().record(LEGACY_PLAYER_ID_ATTR, player_id);
     }
+}
+
+/// Session + player on the active span (`details_2`).
+pub fn record_room_actor(game_id: &str, player_id: &str) {
+    record_game_id(game_id);
+    record_player_id(player_id);
+    if !game_id.is_empty() && !player_id.is_empty() {
+        Span::current().record("details_2", format!("session={game_id} player={player_id}"));
+    }
+}
+
+/// `move_held` acceptance for OpenObserve table view.
+pub fn record_move_held_accepted(accepted: bool) {
+    Span::current().record("accepted", accepted);
+    Span::current().record(
+        "details_1",
+        piece_logic_details_summary("move_held", Some(accepted)),
+    );
 }
 
 /// Build OpenObserve OTLP/HTTP headers (Basic auth + stream-name).
@@ -408,7 +460,9 @@ pub fn init_tracing() -> Result<Option<SdkTracerProvider>, Box<dyn std::error::E
     // Smoke span so OpenObserve shows service_name / server_id even before any RPC traffic.
     // Log macros alone do not create OTLP spans — only tracing spans do.
     {
-        let _guard = bootstrap_span("startup").entered();
+        let span = bootstrap_span("startup");
+        span.record("details_2", format!("server_id={}", server_id()));
+        let _guard = span.entered();
     }
     // Never fail process startup on export problems — OTEL is optional.
     match provider.force_flush() {

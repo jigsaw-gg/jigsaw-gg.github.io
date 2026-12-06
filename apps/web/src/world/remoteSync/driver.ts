@@ -86,6 +86,7 @@ class RelayRemoteSyncDriver implements RemoteSyncDriver {
       localPlayerId: input.localPlayerId,
       cols: input.cols,
       rows: input.rows,
+      resting: input.resting,
       players: input.players,
       holdings: input.holdings,
       prevCursors: input.prevCursors,
@@ -96,6 +97,7 @@ class RelayRemoteSyncDriver implements RemoteSyncDriver {
 
     for (const [playerId, wire] of nextCursors) {
       if (playerId === input.localPlayerId || wire.hide) continue
+      if (input.presentation.get(playerId)?.kind === 'settling') continue
       const prevWire = input.prevCursors.get(playerId)
       const wireGapMs = prevWire?.wireAtMs != null ? now - prevWire.wireAtMs : 0
       let smooth = input.cursorSmooth.get(playerId)

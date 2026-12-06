@@ -15,6 +15,7 @@ Examples:
   ./scripts/otel_investigate.py join BKVZ... --wall-s 18-22
   ./scripts/otel_investigate.py timeline BKVZ... --wall-s 18-22
   ./scripts/otel_investigate.py session BKVZ... --mover-tab J8QM... --overlay-s 10-20
+  ./scripts/otel_investigate.py release SESSION_ID --observer-tab TAB
 """
 
 from __future__ import annotations
@@ -41,14 +42,14 @@ def otel_sql_col(otlp_attr: str) -> str:
     return otlp_attr.replace(".", "_")
 
 
-# SQL column names (not OTLP dotted keys).
-SESSION_ID_SQL = otel_sql_col("jigsaw.session.id")
+# SQL column names (canonical snake_case OTLP keys; legacy dotted forms still map).
+SESSION_ID_SQL = "jigsaw_session_id"
 LEGACY_SESSION_ID_SQL = "game_id"
-PLAYER_ID_SQL = otel_sql_col("jigsaw.player.id")
+PLAYER_ID_SQL = "jigsaw_player_id"
 LEGACY_PLAYER_ID_SQL = "player_id"
-TAB_ID_SQL = otel_sql_col("jigsaw.tab.id")
-SESSION_ELAPSED_MS_SQL = otel_sql_col("jigsaw.session.elapsed_ms")
-TAB_HIDDEN_SQL = otel_sql_col("jigsaw.tab.hidden")
+TAB_ID_SQL = "jigsaw_tab_id"
+SESSION_ELAPSED_MS_SQL = "jigsaw_session_elapsed_ms"
+TAB_HIDDEN_SQL = "jigsaw_tab_hidden"
 
 PLAY_READY_OPS = frozenset(
     {
@@ -94,6 +95,10 @@ OP_ROLE: dict[str, str] = {
     "game.tab.visibility": "tab_vis",
     "game.tab.focus": "tab_vis",
     "game.otel.export_pulse": "otel_pulse",
+    "piece.remote": "observer_piece",
+    "game.presentation.phase": "presentation_phase",
+    "game.presentation.piece_pose_jump": "piece_jump",
+    "game.presentation.release_tick": "release_tick",
 }
 
 LIGHT_FETCH_EXTRA_OPS = (
@@ -1708,6 +1713,160 @@ def cmd_timeline(args: argparse.Namespace) -> None:
         print(json.dumps({"side": side, **payload}, separators=(",", ":")))
 
 
+def _raw_float(row: dict[str, Any], *keys: str) -> float | None:
+    for key in keys:
+        v = row.get(key)
+        if v is None or v == "":
+            continue
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def cmd_release(args: argparse.Namespace) -> None:
+    """Correlate server release with observer piece.remote / phase / jump spans."""
+    cfg = config_from_env()
+    t0, t1 = stream_time_bounds(cfg)
+    srv = fetch_server_rows(
+        cfg,
+        args.session_id,
+        start_time=t0,
+        end_time=t1,
+        operations=["release", "claim"],
+        max_rows=args.max_rows,
+    )
+    releases = [row_to_server(r) for r in srv if str(r.get("operation_name") or "") == "release"]
+    if not releases:
+        print(f"# No server release span for session {args.session_id}")
+        return
+    release = releases[-1] if args.release_index < 0 else releases[min(args.release_index, len(releases) - 1)]
+    window_us = int(args.window_ms * 1000)
+    win_start = max(t0, release.ts - window_us)
+    win_end = min(t1, release.ts + window_us)
+
+    client_ops = [
+        "piece.remote",
+        "game.presentation.phase",
+        "game.presentation.piece_pose_jump",
+        "game.presentation.release_tick",
+        "game.relay.observer_lag",
+    ]
+    rows = fetch_session_rows(
+        cfg,
+        args.session_id,
+        start_time=win_start,
+        end_time=win_end,
+        operations=client_ops,
+        tab_id=args.observer_tab,
+        max_rows=args.max_rows,
+    )
+    anchor_rows = fetch_session_rows(
+        cfg,
+        args.session_id,
+        start_time=t0,
+        end_time=t1,
+        operations=list(SESSION_ANCHOR_OPS),
+        max_rows=500,
+    )
+    anchor_us = wall_anchor_us(anchor_rows)
+    wall_s = (
+        round((release.ts - anchor_us) / 1_000_000, 3) if anchor_us is not None else None
+    )
+
+    print(f"# release session={args.session_id}")
+    print(
+        f"# server_release_ts={release.ts} player={release.player_id} "
+        f"wall_s={wall_s} window_ms=±{args.window_ms}"
+    )
+    if args.observer_tab:
+        print(f"# observer_tab={args.observer_tab}")
+    else:
+        spans = [row_to_span(r) for r in rows]
+        _, observer_tab, _ = guess_tab_roles(
+            [row_to_span(r) for r in fetch_session_rows(cfg, args.session_id, start_time=t0, end_time=t1, max_rows=5000)]
+        )
+        print(f"# observer_tab (guessed)={observer_tab}")
+        if observer_tab and not args.observer_tab:
+            rows = fetch_session_rows(
+                cfg,
+                args.session_id,
+                start_time=win_start,
+                end_time=win_end,
+                operations=client_ops,
+                tab_id=observer_tab,
+                max_rows=args.max_rows,
+            )
+
+    by_op: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        by_op[str(row.get("operation_name") or "")].append(row)
+
+    print(f"\n## Span counts in window")
+    for op in client_ops:
+        print(f"  {len(by_op.get(op, []))}\t{op}")
+
+    phases = sorted(by_op.get("game.presentation.phase", []), key=span_event_time_us)
+    if phases:
+        print("\n## game.presentation.phase")
+        print("wall_ms\tphase\tgap_px\tpiece\tremote_player")
+        for row in phases:
+            ts = span_event_time_us(row)
+            rel_ms = (ts - release.ts) / 1000.0
+            phase = row.get("phase") or row.get("presentationphase") or "?"
+            gap = _raw_float(row, "gappx", "gapPx")
+            piece = row.get("pieceid") or ""
+            rp = row.get("remoteplayerid") or ""
+            print(f"{rel_ms:+.1f}\t{phase}\t{gap}\t{piece}\t{rp}")
+
+    jumps = sorted(by_op.get("game.presentation.piece_pose_jump", []), key=span_event_time_us)
+    if jumps:
+        print("\n## game.presentation.piece_pose_jump")
+        print("wall_ms\tjump_px\tphase\tprev_phase\tpiece")
+        for row in jumps:
+            ts = span_event_time_us(row)
+            rel_ms = (ts - release.ts) / 1000.0
+            jump = _raw_float(row, "jumppx", "jumpPx")
+            phase = row.get("presentationphase") or row.get("presentationPhase") or ""
+            prev = row.get("prevpresentationphase") or row.get("prevPresentationPhase") or ""
+            piece = row.get("pieceid") or ""
+            print(f"{rel_ms:+.1f}\t{jump}\t{phase}\t{prev}\t{piece}")
+
+    pieces = sorted(by_op.get("piece.remote", []), key=span_event_time_us)
+    if pieces:
+        print("\n## piece.remote (ordered)")
+        print("wall_ms\tx\ty\trest_x\trest_y\tgap_px\tphase\tpiece")
+        prev_by_piece: dict[str, tuple[float, float]] = {}
+        max_jump = 0.0
+        max_jump_piece = ""
+        for row in pieces:
+            ts = span_event_time_us(row)
+            rel_ms = (ts - release.ts) / 1000.0
+            x = _raw_float(row, "x")
+            y = _raw_float(row, "y")
+            rx = _raw_float(row, "restx", "restX")
+            ry = _raw_float(row, "resty", "restY")
+            gap = _raw_float(row, "gappx", "gapPx")
+            phase = row.get("presentationphase") or row.get("presentationPhase") or ""
+            piece = str(row.get("pieceid") or "")
+            print(f"{rel_ms:+.1f}\t{x}\t{y}\t{rx}\t{ry}\t{gap}\t{phase}\t{piece}")
+            if piece and x is not None and y is not None:
+                prev = prev_by_piece.get(piece)
+                if prev is not None:
+                    j = math.hypot(x - prev[0], y - prev[1])
+                    if j > max_jump:
+                        max_jump = j
+                        max_jump_piece = piece
+                prev_by_piece[piece] = (x, y)
+        print(f"\n## max consecutive piece.remote step: {max_jump:.2f}px piece={max_jump_piece}")
+    else:
+        print(
+            "\n## No piece.remote in window — enable presentation in OTEL_ENABLED_FOR "
+            "on the tab that watches the remote drag."
+        )
+
+
 def cmd_pull(args: argparse.Namespace) -> None:
     """Raw SQL → JSON lines (for ad-hoc analysis)."""
     cfg = config_from_env()
@@ -1801,6 +1960,22 @@ def main() -> None:
     p_timeline.add_argument("--no-server", action="store_true")
     p_timeline.add_argument("--max-rows", type=int, default=50_000)
     p_timeline.set_defaults(func=cmd_timeline)
+
+    p_rel = sub.add_parser(
+        "release",
+        help="Server release ±window: piece.remote, phase edges, pose jumps",
+    )
+    p_rel.add_argument("session_id")
+    p_rel.add_argument("--observer-tab", default=None)
+    p_rel.add_argument("--window-ms", type=float, default=800.0)
+    p_rel.add_argument(
+        "--release-index",
+        type=int,
+        default=-1,
+        help="Which server release (default: last)",
+    )
+    p_rel.add_argument("--max-rows", type=int, default=20_000)
+    p_rel.set_defaults(func=cmd_release)
 
     p_pull = sub.add_parser("pull", help="Run SQL and emit JSONL")
     p_pull.add_argument("sql")

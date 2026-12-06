@@ -5,6 +5,7 @@ import type {
   RemoteHeld,
   RemotePresentationPhase,
 } from '../models.ts'
+import type { Placement } from '../placement.ts'
 import type { TickHolding, TickPlayerPose } from '../remoteFromTick.ts'
 
 /**
@@ -15,6 +16,7 @@ export function applyRelayRemoteTickMaps(input: {
   localPlayerId: string
   cols: number
   rows: number
+  resting: readonly Placement[]
   players: readonly TickPlayerPose[]
   holdings: readonly TickHolding[]
   prevCursors: ReadonlyMap<string, CursorTarget>
@@ -122,14 +124,25 @@ export function applyRelayRemoteTickMaps(input: {
     input.presentation.set(playerId, { kind: 'holding' })
   }
 
-  for (const [playerId] of input.prevHeld) {
+  for (const [playerId, prev] of input.prevHeld) {
     if (playerId === input.localPlayerId || nextHeld.has(playerId)) continue
-    input.presentation.delete(playerId)
+    if (!input.resting.find((p) => p.id === prev.anchorId)) {
+      input.presentation.delete(playerId)
+      continue
+    }
+    input.presentation.set(playerId, {
+      kind: 'settling',
+      anchorId: prev.anchorId,
+      members: [...prev.members],
+      offsetX: prev.offsetX,
+      offsetY: prev.offsetY,
+    })
   }
 
   for (const pose of input.players) {
     if (pose.playerId === input.localPlayerId) continue
     if (nextHeld.has(pose.playerId)) continue
+    if (input.presentation.get(pose.playerId)?.kind === 'settling') continue
     input.presentation.delete(pose.playerId)
   }
 

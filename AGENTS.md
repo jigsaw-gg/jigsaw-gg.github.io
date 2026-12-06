@@ -243,6 +243,16 @@ WHERE jigsaw_session_id = '<SESSION_ID>'
 ORDER BY _timestamp ASC
 ```
 
+**Release handshake (category `presentation`):**
+
+| `operation_name`                    | When                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `game.presentation.release_tick`    | First tick after remote hold clears (rest anchor + `presentationPhase`)       |
+| `game.presentation.phase`           | `settling_start`, `settling_complete`, `grab_committed` (`phase` column)      |
+| `game.presentation.piece_pose_jump` | Painted remote anchor moved ≥2.5px between samples (phase + rest gap on span) |
+
+Local helper: `./scripts/otel_investigate.py release <SESSION_ID> --observer-tab <TAB>` anchors on the server `release` span and prints `piece.remote` steps, phase rows, and `piece_pose_jump` hits in a ±800ms window.
+
 **Remote cursor vs wire target** (observer, same throttle as `piece.remote`):
 
 ```sql

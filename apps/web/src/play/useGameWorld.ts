@@ -81,6 +81,11 @@ import {
   sameStrings,
 } from '../world/paintState.ts'
 import {
+  emitPiecePoseJumpIfNeeded,
+  emitRemoteReleaseTickEdges,
+  type PaintedPieceOtelSample,
+} from '../world/presentationOtel.ts'
+import {
   recordWireTraceSamples,
   WireTraceBuffer,
   type WireTraceTrack,
@@ -253,6 +258,7 @@ export function useGameWorld(
       })
     }
     const lastParkingOtelAt = new Map<string, number>()
+    const lastPaintedPieceSample = new Map<string, PaintedPieceOtelSample>()
     const pieceRevByIndex = new Map<number, number>()
     const relayBoardGuard = createRelayBoardGuard()
     const relayBoardApply = (): RelayBoardApplyContext | undefined =>
@@ -336,6 +342,7 @@ export function useGameWorld(
       lastRelayTickReceivedAtMs = 0
       remoteCursorSmoothRef.current.clear()
       remotePresentationRef.current.clear()
+      lastPaintedPieceSample.clear()
       applyPresenceRef.current(welcome.players)
       holdingsRef.current = [...welcome.holdings]
       if (welcome.board && builtRef.current && !welcomeBoardApplied) {
@@ -532,6 +539,7 @@ export function useGameWorld(
         }
       }
 
+      const heldBeforeTick = remoteHeldRef.current
       const {
         nextCursors,
         nextHeld,
@@ -564,6 +572,16 @@ export function useGameWorld(
         presentation: remotePresentationRef.current,
         presentationDelayMs: presentationDelayMsRef.current,
         nowMs: tickNow,
+      })
+      emitRemoteReleaseTickEdges({
+        sessionId,
+        syncProfile: remoteSync.profile,
+        tickId: Number(tid),
+        boardRev: Number(boardRev),
+        prevHeld: heldBeforeTick,
+        nextHeld,
+        presentation: remotePresentationRef.current,
+        resting: boardResult.placements,
       })
 
       if (import.meta.env.DEV) {
@@ -850,6 +868,7 @@ export function useGameWorld(
         })
       }
 
+      const heldBeforeSnap = remoteHeldRef.current
       const { nextCursors, nextHeld } = remoteSync.applyTickMaps({
         localPlayerId: playerRef.current.id,
         cols: geo.cols,
@@ -877,6 +896,16 @@ export function useGameWorld(
         presentation: remotePresentationRef.current,
         presentationDelayMs: presentationDelayMsRef.current,
         nowMs: snapNow,
+      })
+      emitRemoteReleaseTickEdges({
+        sessionId,
+        syncProfile: remoteSync.profile,
+        tickId: Number(tid),
+        boardRev: Number(boardRev),
+        prevHeld: heldBeforeSnap,
+        nextHeld,
+        presentation: remotePresentationRef.current,
+        resting: boardResult.placements,
       })
       remoteCursorRef.current = nextCursors
       remoteHeldRef.current = nextHeld
@@ -1039,6 +1068,8 @@ export function useGameWorld(
       { x: number; y: number; sinceMs: number }
     >()
     const CURSOR_OTEL_MIN_MS = 50
+    const PIECE_SETTLE_OTEL_MIN_MS = 16
+    const PIECE_POSE_JUMP_MIN_PX = 2.5
     const CURSOR_STUCK_GAP_PX = 96
     const CURSOR_STUCK_MIN_MS = 450
     const GLUE_BREAK_MIN_PX = 24
@@ -1246,9 +1277,10 @@ export function useGameWorld(
       })
 
       for (const pe of frame.presentationEvents) {
-        event('input', 'game.presentation.phase', {
+        event('presentation', 'game.presentation.phase', {
           [SESSION_ID_ATTR]: sessionId,
           remotePlayerId: pe.playerId,
+          syncProfile: remoteSync.profile,
           phase: pe.name,
           gapPx: Math.round(pe.gapPx * 10) / 10,
         })
@@ -1350,12 +1382,31 @@ export function useGameWorld(
 
       for (const pose of frame.remotePiecePoses) {
         const key = `${pose.playerId}:${pose.anchorId}`
+        const prevSample = lastPaintedPieceSample.get(key)
+        emitPiecePoseJumpIfNeeded({
+          sessionId,
+          syncProfile: remoteSync.profile,
+          key,
+          pose,
+          prev: prevSample,
+          minJumpPx: PIECE_POSE_JUMP_MIN_PX,
+        })
+        const pieceOtelMinMs =
+          pose.presentationPhase === 'settling'
+            ? PIECE_SETTLE_OTEL_MIN_MS
+            : CURSOR_OTEL_MIN_MS
         const lastOtel = lastRemotePieceOtelAt.get(key) ?? 0
-        if (now - lastOtel >= CURSOR_OTEL_MIN_MS) {
+        if (now - lastOtel >= pieceOtelMinMs) {
           lastRemotePieceOtelAt.set(key, now)
+          lastPaintedPieceSample.set(key, {
+            x: pose.x,
+            y: pose.y,
+            presentationPhase: pose.presentationPhase,
+          })
           event('presentation', 'piece.remote', {
             [SESSION_ID_ATTR]: sessionId,
             remotePlayerId: pose.playerId,
+            syncProfile: remoteSync.profile,
             pieceid: pose.anchorId,
             presentationPhase: pose.presentationPhase,
             x: Math.round(pose.x * 10) / 10,

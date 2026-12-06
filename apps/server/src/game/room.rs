@@ -499,8 +499,7 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
 
 fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvelope) {
     let _guard = otel::input_span("client_envelope").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
 
     let Some(player) = st.players.get_mut(player_id) else {
         return;
@@ -577,8 +576,7 @@ fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvel
 
 fn handle_claim(st: &mut RoomState, player_id: &str, claim: crate::proto::game::v1::ClaimControl) {
     let _guard = otel::piece_logic_span("claim").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
     let mut granted = Vec::new();
     let mut denied = Vec::new();
     let mut holder = String::new();
@@ -644,8 +642,7 @@ fn handle_release(
     release: crate::proto::game::v1::ReleaseControl,
 ) {
     let _guard = otel::piece_logic_span("release").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
     let relay = st.sync_profile == SyncProfile::Relay;
     for pose in &release.final_poses {
         if st.holder_of_piece(pose.piece_index) != Some(player_id) {
@@ -692,17 +689,16 @@ fn handle_release(
 
 fn handle_move_held(st: &mut RoomState, player_id: &str, mv: crate::proto::game::v1::MoveHeld) {
     let _guard = otel::piece_logic_span("move_held").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
     let holds_ok = st.holdings.values().any(|h| {
         h.player_id == player_id
             && (h.group_id == mv.group_id || h.anchor_piece_index == mv.anchor_piece_index)
     });
     if !holds_ok {
-        tracing::Span::current().record("accepted", false);
+        otel::record_move_held_accepted(false);
         return;
     }
-    tracing::Span::current().record("accepted", true);
+    otel::record_move_held_accepted(true);
     if let Some(sample) = mv.motion {
         let now = now_ms() as f64;
         if let Some(p) = st.players.get_mut(player_id) {
@@ -727,8 +723,7 @@ fn handle_move_held(st: &mut RoomState, player_id: &str, mv: crate::proto::game:
 
 fn handle_rotate(st: &mut RoomState, player_id: &str, rotate: crate::proto::game::v1::RotateHeld) {
     let _guard = otel::piece_logic_span("rotate").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
     let turns = rotate.quarter_turns % 4;
     if !st.setup.rotation_enabled || turns == 0 {
         return;
@@ -760,8 +755,7 @@ fn handle_rotate(st: &mut RoomState, player_id: &str, rotate: crate::proto::game
 
 fn handle_merge(st: &mut RoomState, player_id: &str, merge: crate::proto::game::v1::MergeGroups) {
     let _guard = otel::piece_logic_span("merge").entered();
-    otel::record_game_id(&st.game_id);
-    otel::record_player_id(player_id);
+    otel::record_room_actor(&st.game_id, player_id);
     let moving_hold = st.holdings.get(&merge.moving_group_id);
     if moving_hold.map(|h| h.player_id.as_str()) != Some(player_id) {
         let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {

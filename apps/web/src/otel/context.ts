@@ -9,6 +9,7 @@ import {
   TAB_HAS_FOCUS_ATTR,
   TAB_HIDDEN_ATTR,
   TAB_ID_ATTR,
+  TAB_VISIBILITY_STATE_ATTR,
   TRANSPORT_ATTR,
 } from './attrs.ts'
 import { buildMetaAttributes } from './buildMeta.ts'
@@ -68,7 +69,7 @@ export function contextAttributes(): Record<string, string | number | boolean> {
     [TAB_ID_ATTR]: TAB_ID,
     [TAB_HIDDEN_ATTR]: tabIsHidden(),
     [TAB_HAS_FOCUS_ATTR]: documentHasFocus(),
-    'jigsaw.tab.visibility_state': tabVisibilityState(),
+    [TAB_VISIBILITY_STATE_ATTR]: tabVisibilityState(),
   }
   Object.assign(attrs, buildMetaAttributes())
   if (puzzleSessionId) attrs[SESSION_ID_ATTR] = puzzleSessionId
