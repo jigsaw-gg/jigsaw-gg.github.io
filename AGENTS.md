@@ -76,7 +76,7 @@ default can omit them while keeping `input` for drag/local pointer spans. Call s
 `apps/web/src/otel/` — they never branch on whether OTEL is on; the helpers no-op when
 the endpoint is missing or the category is filtered.
 
-Every span carries `jigsaw.tab.id` (new ULID-like id per document load). While
+Every span carries `jigsaw.tab.id` (5-char Crockford Base32 id per document load). While
 a play session is mounted, spans also carry `jigsaw.session.id`. A small
 bottom-left overlay shows those ids in local/dev when OTEL is configured; it
 is omitted from production / GitHub Pages builds.
@@ -115,7 +115,7 @@ Local client and `jigsaw-gg-server` both export into the same traces stream
 | --------------------- | ------------------- | ------------------------------------- |
 | Session / play `?id=` | `jigsaw_session_id` | `jigsaw_session_id` (also `game_id`)  |
 | Tab                   | `jigsaw_tab_id`     | _(none — server has no tab id)_       |
-| Player (NanoID)       | `jigsaw_player_id`  | `jigsaw_player_id` (also `player_id`) |
+| Player                | `jigsaw_player_id`  | `jigsaw_player_id` (also `player_id`) |
 
 Every browser span also carries build stamps from the active bundle (inlined at
 `vite` dev-server start / `npm run build`): `web_commit_sha` (full `HEAD`) and
@@ -376,7 +376,7 @@ A worktree may copy `.env` from the main checkout via `scripts/setup-worktree.sh
 
 ## Puzzle sessions
 
-The web invite path is `/play/?id=<id>` (a real `play/index.html` on Pages so Telegram and other crawlers get HTTP 200 and can read OG tags). Legacy `/play/<id>` redirects there. New ids are 26-character ULID-like Crockford strings (letter-first, fully random — no timestamp ordering); older 21-character NanoIDs and UUIDs still resolve. The host calls `CreateGame` with that id before navigating; every client (including the host) `JoinGame`s and opens play streams.
+The web invite path is `/play/?id=<id>` (a real `play/index.html` on Pages so Telegram and other crawlers get HTTP 200 and can read OG tags). Legacy `/play/<id>` redirects there. New session, tab, and player ids are 5-character Crockford Base32 strings; older 26-character ULID-like ids, 21-character NanoIDs, and UUID session ids still resolve. The host calls `CreateGame` with that id before navigating; every client (including the host) `JoinGame`s and opens play streams.
 
 Setup is also cached under `jigsaw-session:<id>` (and world under `jigsaw-world:…`) with a **24h inactivity** TTL. Server memory TTL matches. Cache is not a substitute for Create/Join.
 

@@ -1831,7 +1831,7 @@ export const WorldSyncProfileSchema: GenEnum<WorldSyncProfile> =
 export const GameSession: GenService<{
   /**
    * Creator-only. Registers puzzle setup under game_id; starts 24h inactivity TTL.
-   * If game_id is empty, server assigns a NanoID-compatible id.
+   * If game_id is empty, server assigns a 5-char Crockford Base32 id.
    * Fails if game_id already exists with different setup.
    *
    * @generated from rpc game.v1.GameSession.CreateGame

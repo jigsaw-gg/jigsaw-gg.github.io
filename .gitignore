@@ -37,3 +37,4 @@ target/
 *.sw?
 
 *.pyc
+.grok

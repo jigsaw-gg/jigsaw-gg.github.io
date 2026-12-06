@@ -1,4 +1,8 @@
-import { createUlidLikeId, ULID_LIKE } from '../core/id.ts'
+import {
+  CROCKFORD_BASE32_ID,
+  createCrockfordBase32Id,
+  ULID_LIKE,
+} from '../core/id.ts'
 import type { PuzzleSetup } from '../core/puzzleSetup.ts'
 import {
   isPuzzleStorageExpired,
@@ -25,7 +29,7 @@ const NANO_ID = /^[A-Za-z0-9_-]{21}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function createSessionId(): string {
-  return createUlidLikeId()
+  return createCrockfordBase32Id()
 }
 
 /** Shareable path. /play/ is a real file on Pages, so this URL returns 200. */
@@ -35,6 +39,7 @@ export function playInvitePath(sessionId: string): string {
 
 export function normalizeSessionId(value: string): string | null {
   const id = value.trim()
+  if (CROCKFORD_BASE32_ID.test(id)) return id
   if (ULID_LIKE.test(id)) return id
   if (NANO_ID.test(id)) return id
   if (UUID.test(id)) return id.toLowerCase()

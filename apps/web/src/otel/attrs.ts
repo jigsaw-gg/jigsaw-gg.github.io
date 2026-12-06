@@ -10,7 +10,7 @@ export const WEB_COMMIT_SHA_ATTR = 'web_commit_sha'
 export const WEB_FILES_SHA_ATTR = 'web_files_sha'
 /** Play room id (URL `/play/?id=…`; same string as server `game_id`). */
 export const SESSION_ID_ATTR = 'jigsaw_session_id'
-/** NanoID player id in the live room. */
+/** Crockford Base32 player id in the live room (legacy NanoIDs still accepted). */
 export const PLAYER_ID_ATTR = 'jigsaw_player_id'
 /** Live play transport while connected (`webtransport` / `websocket`). */
 export const TRANSPORT_ATTR = 'jigsaw_transport'

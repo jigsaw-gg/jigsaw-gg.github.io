@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+import { CROCKFORD_BASE32_ID, createCrockfordBase32Id } from './core/id.ts'
 import { nicknameFor } from './ui/i18n/nicknames.ts'
 import type { Locale } from './ui/i18n/locale.ts'
 
@@ -6,7 +6,8 @@ export const MAX_PLAYER_NAME_LENGTH = 40
 
 const NAME_KEY = 'jigsaw-player-name'
 const ID_KEY = 'jigsaw-player-id'
-const PLAYER_ID = /^[A-Za-z0-9_-]{21}$/
+/** Legacy 21-char NanoIDs in sessionStorage still work for this tab. */
+const LEGACY_PLAYER_ID = /^[A-Za-z0-9_-]{21}$/
 
 const PENDING_CONFIRM_KEY = 'jigsaw-player-name-pending'
 
@@ -68,16 +69,18 @@ function storePlayerId(id: string): string {
 export function readPlayerId(): string {
   try {
     const raw = sessionStorage.getItem(ID_KEY)
-    if (raw && PLAYER_ID.test(raw)) return raw
+    if (raw && (CROCKFORD_BASE32_ID.test(raw) || LEGACY_PLAYER_ID.test(raw))) {
+      return raw
+    }
   } catch {
     // Fall through and issue a new id for this page load.
   }
-  return storePlayerId(nanoid(21))
+  return storePlayerId(createCrockfordBase32Id())
 }
 
 /** New sessionStorage player id (e.g. auto-join as a second player in the same tab). */
 export function issueFreshPlayerId(): string {
-  return storePlayerId(nanoid(21))
+  return storePlayerId(createCrockfordBase32Id())
 }
 
 /** Skip the invite prompt once, for the session this browser just created. */

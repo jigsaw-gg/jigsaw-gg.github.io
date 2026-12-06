@@ -34,7 +34,7 @@ option java_multiple_files = true;
 // ---------------------------------------------------------------------------
 service GameSession {
   // Creator-only. Registers puzzle setup under game_id; starts 24h inactivity TTL.
-  // If game_id is empty, server assigns a NanoID-compatible id.
+  // If game_id is empty, server assigns a 5-char Crockford Base32 id.
   // Fails if game_id already exists with different setup.
   rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
 

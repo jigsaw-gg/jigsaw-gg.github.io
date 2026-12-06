@@ -1,4 +1,4 @@
-import { createUlidLikeId } from '../core/id.ts'
+import { createCrockfordBase32Id } from '../core/id.ts'
 import {
   documentHasFocus,
   tabIsHidden,
@@ -16,7 +16,7 @@ import { buildMetaAttributes } from './buildMeta.ts'
 import { sessionTimeAttributes } from './sessionTime.ts'
 
 /** Stable for this document load; new tab / hard refresh gets a new id. */
-export const TAB_ID = createUlidLikeId()
+export const TAB_ID = createCrockfordBase32Id()
 
 export type PlayTransportLabel = 'webtransport' | 'websocket'
 

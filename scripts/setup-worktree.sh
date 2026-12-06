@@ -11,6 +11,11 @@ if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e .env && -f "${ROOT_WORKTREE_PATH}/.en
   cp "${ROOT_WORKTREE_PATH}/.env" .env
 fi
 
+if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e .grok/config.toml && -f "${ROOT_WORKTREE_PATH}/.grok/config.toml" ]]; then
+  mkdir -p .grok
+  cp "${ROOT_WORKTREE_PATH}/.grok/config.toml" .grok/config.toml
+fi
+
 if [[ -f .worktree-port ]]; then
   echo "worktree dev port $(tr -d '[:space:]' < .worktree-port)"
 else

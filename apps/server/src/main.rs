@@ -3,6 +3,7 @@ mod config;
 mod game;
 mod glitch_egress;
 mod hub;
+mod id;
 mod network_glitch;
 mod otel;
 mod proto;

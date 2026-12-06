@@ -379,19 +379,7 @@ fn now_ms() -> i64 {
 }
 
 fn new_game_id() -> String {
-    // NanoID-compatible alphabet, 21 chars.
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
-    let uuid = uuid::Uuid::new_v4();
-    let bytes = uuid.as_bytes();
-    let mut out = String::with_capacity(21);
-    // Mix two UUIDs for enough entropy.
-    let uuid2 = uuid::Uuid::new_v4();
-    let bytes2 = uuid2.as_bytes();
-    for i in 0..21 {
-        let b = if i < 16 { bytes[i] } else { bytes2[i - 16] };
-        out.push(ALPHABET[(b as usize) % ALPHABET.len()] as char);
-    }
-    out
+    crate::id::new_crockford_base32_id()
 }
 
 fn urlencoding_lite(s: &str) -> String {
