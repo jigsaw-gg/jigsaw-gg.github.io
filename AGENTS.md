@@ -70,8 +70,8 @@ The browser exports traces directly to OpenObserve over OTLP/HTTP when
 
 `OTEL_ENABLED_FOR` is a semicolon-separated category list
 (`bootstrap`, `networking`, `piece-logic`, `input`, `presentation`). Empty or
-`all` enables every category. High-rate observer paints (`cursor.remote`,
-`piece.remote`, `game.wire.hold_offset_drift`) use `presentation` so local
+`all` enables every category. High-rate observer paints (`cursor_remote`,
+`piece_remote`, `game_wire_hold_offset_drift`) use `presentation` so local
 default can omit them while keeping `input` for drag/local pointer spans. Call sites always use `withSpan` / `event` / `startSpan` from
 `apps/web/src/otel/` — they never branch on whether OTEL is on; the helpers no-op when
 the endpoint is missing or the category is filtered.
@@ -104,7 +104,7 @@ Local client and `jigsaw-gg-server` both export into the same traces stream
 - Prefer a count / `GROUP BY` first
   (`jigsaw_session_id = '…' OR game_id = '…'`) to confirm the window, then
   aggregates (`histogram(_timestamp, '1 second')`, min/max/avg of `x`/`y`).
-  Do not dump raw `cursor.local` / `cursor.remote` rows unless aggregates are
+  Do not dump raw `cursor_local` / `cursor_remote` rows unless aggregates are
   not enough.
 - Session filter: `jigsaw_session_id = '<SESSION_ID>'` on both services (add
   `OR game_id = '…'` only for server spans ingested before canonical attrs).
@@ -131,7 +131,7 @@ full reload when the digest changes (no manual `npm run dev` restart). Editing
 (repo root). If a bug report’s `web_files_sha` does not match your tree, you are
 not reproducing their client build.
 
-`service_name`: browser = `jigsaw-gg`, server = `jigsaw-gg-server`.
+`service_name`: browser = `jigsaw_gg`, server = `jigsaw_gg_server`.
 
 When interpreting traces, follow [`.cursor/rules/003-telemetry.mdc`](.cursor/rules/003-telemetry.mdc):
 prefer evidence over guesses; say when confidence is low and what extra spans or
@@ -170,7 +170,7 @@ any client span; (3) map `jigsaw_tab_id` → `jigsaw_player_id` (step 3 below);
 
 **Time bounds:** `_timestamp`, `start_time`, and `end_time` in MCP queries are
 **microseconds** since epoch (`Date.now() * 1000` from JS). Anchor a tight
-window on mover `piece.drag_start` / `piece.drag_end` `_timestamp`s, then add
+window on mover `piece_drag_start` / `piece_drag_end` `_timestamp`s, then add
 slack for observer presentation lag.
 
 **Cross-service filter** (canonical `jigsaw.session.id`; see [`dev/otel-attrs.md`](dev/otel-attrs.md)):
@@ -192,7 +192,7 @@ WHERE jigsaw_session_id = '<SESSION_ID>'
   AND web_files_sha != ''
 ```
 
-**Observer remote piece** (`operation_name = 'piece.remote'`, ~20 Hz on observer
+**Observer remote piece** (`operation_name = 'piece_remote'`, ~20 Hz on observer
 only). SQL column names follow event fields; if a name 404s, check
 `StreamSchema` (camelCase fields often land as lowercase, e.g. `gapPx` →
 `gappx`):
@@ -207,29 +207,29 @@ SELECT
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_tab_id = '<OBSERVER_TAB_ID>'
-  AND operation_name = 'piece.remote'
+  AND operation_name = 'piece_remote'
   AND _timestamp BETWEEN <DRAG_START_US> AND <DRAG_END_US>
 GROUP BY t
 ORDER BY t ASC
 ```
 
 Flat `max_gap` with `presentationphase = 'settling'` for seconds after mover
-`piece.drag_end` → presentation smoother / wire handoff stall (compare `restx` /
+`piece_drag_end` → presentation smoother / wire handoff stall (compare `restx` /
 `resty` to painted `x`/`y` on the same rows).
 
-While `presentationphase = 'holding'`, `gluegappx` on `piece.remote` should stay
+While `presentationphase = 'holding'`, `gluegappx` on `piece_remote` should stay
 near **0** (piece glued to cursor + frozen offset). Spikes →
-`game.presentation.glue_break`; wire reorder during hold →
-`game.wire.cursor_jump_rejected` (includes `jumpPx`, `paintedX`/`Y`, `wireX`/`Y`,
-`presentationPhase`) / `game.wire.cursor_tracking_resync` (smoother reset while
-`tracking`) / `game.presentation.cursor_stuck` (painted flat, wire moved) /
-`game.wire.hold_offset_drift` (category `presentation`).
-Toggle `game.debug.wire_tracks` when using the dev **Wire tracks (1s)** overlay
+`game_presentation_glue_break`; wire reorder during hold →
+`game_wire_cursor_jump_rejected` (includes `jumpPx`, `paintedX`/`Y`, `wireX`/`Y`,
+`presentationPhase`) / `game_wire_cursor_tracking_resync` (smoother reset while
+`tracking`) / `game_presentation_cursor_stuck` (painted flat, wire moved) /
+`game_wire_hold_offset_drift` (category `presentation`).
+Toggle `game_debug_wire_tracks` when using the dev **Wire tracks (1s)** overlay
 (records post-ingress wire — same filter as presentation). Spike samples dropped
-on the tick → `game.wire.cursor_tick_rejected` (`networking`). Stale glitch
+on the tick → `game_wire_cursor_tick_rejected` (`networking`). Stale glitch
 traffic on the board stream →
-`game.tick.stale`, `game.tick.board_regressed`, `game.tick.piece_rev_stale`
-(category `networking`). Mover release is correlated via `game.release.send`
+`game_tick_stale`, `game_tick_board_regressed`, `game_tick_piece_rev_stale`
+(category `networking`). Mover release is correlated via `game_release_send`
 (`lastworldtickid`, `lastboardrev`). Server `move_held` spans carry `accepted`
 (false = client sent motion after hold ended).
 
@@ -239,7 +239,7 @@ traffic on the board stream →
 SELECT _timestamp, phase, gappx, remoteplayerid
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
-  AND operation_name = 'game.presentation.phase'
+  AND operation_name = 'game_presentation_phase'
 ORDER BY _timestamp ASC
 ```
 
@@ -247,35 +247,35 @@ ORDER BY _timestamp ASC
 
 | `operation_name`                    | When                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------- |
-| `game.presentation.release_tick`    | First tick after remote hold clears (rest anchor + `presentationPhase`)       |
-| `game.presentation.phase`           | `settling_start`, `settling_complete`, `grab_committed` (`phase` column)      |
-| `game.presentation.piece_pose_jump` | Painted remote anchor moved ≥2.5px between samples (phase + rest gap on span) |
+| `game_presentation_release_tick`    | First tick after remote hold clears (rest anchor + `presentationPhase`)       |
+| `game_presentation_phase`           | `settling_start`, `settling_complete`, `grab_committed` (`phase` column)      |
+| `game_presentation_piece_pose_jump` | Painted remote anchor moved ≥2.5px between samples (phase + rest gap on span) |
 
-Local helper: `./scripts/otel_investigate.py release <SESSION_ID> --observer-tab <TAB>` anchors on the server `release` span and prints `piece.remote` steps, phase rows, and `piece_pose_jump` hits in a ±800ms window.
+Local helper: `./scripts/otel_investigate.py release <SESSION_ID> --observer-tab <TAB>` anchors on the server `release` span and prints `piece_remote` steps, phase rows, and `piece_pose_jump` hits in a ±800ms window.
 
-**Remote cursor vs wire target** (observer, same throttle as `piece.remote`):
+**Remote cursor vs wire target** (observer, same throttle as `piece_remote`):
 
 ```sql
 SELECT _timestamp, x, y, targetx, targety, remoteplayerid
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_tab_id = '<OBSERVER_TAB_ID>'
-  AND operation_name = 'cursor.remote'
+  AND operation_name = 'cursor_remote'
   AND _timestamp BETWEEN <T0> AND <T1>
 ORDER BY _timestamp ASC
 ```
 
 Sane `targetx`/`targety` with jumping `x`/`y` → smoother presentation, not bad
-server poses. Mover tab should show `cursor.local` in the same interval; gaps
-in `cursor.local` with continuing `cursor.remote` are off-board / leave-window
+server poses. Mover tab should show `cursor_local` in the same interval; gaps
+in `cursor_local` with continuing `cursor_remote` are off-board / leave-window
 windows.
 
 | Symptom (observer)                       | What to compare                                                                                     |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Piece frozen mid-drag                    | Mover `cursor.local` + server `move_held` vs observer `piece.remote` `gappx` during `holding`       |
+| Piece frozen mid-drag                    | Mover `cursor_local` + server `move_held` vs observer `piece_remote` `gappx` during `holding`       |
 | Piece short of destination after release | `settling` + high flat `gappx`; `restx`/`resty` vs final server `release` / tick rest               |
-| Teleport on new drag                     | New `game.presentation.phase` `holding` while prior `settling` still shows large `gappx`            |
-| Cursor flies to corner                   | Mover `cursor.local` negative or huge `y` near `piece.drag_end`; observer `cursor.remote` `target*` |
+| Teleport on new drag                     | New `game_presentation_phase` `holding` while prior `settling` still shows large `gappx`            |
+| Cursor flies to corner                   | Mover `cursor_local` negative or huge `y` near `piece_drag_end`; observer `cursor_remote` `target*` |
 
 **Categories:** remote piece/cursor spans need `presentation` in
 `OTEL_ENABLED_FOR` (local default often includes `input` only; add
@@ -292,19 +292,19 @@ ORDER BY _timestamp ASC
 ```
 
 **2. One tab only:** add `AND jigsaw_tab_id = '<TAB_ID>'`. Useful operations:
-`piece.drag_start` / `piece.drag_end`, `game.claim.send` / `game.claim.result`,
-`game.play.connect`, `game.play.welcome`, `game.presence`.
+`piece_drag_start` / `piece_drag_end`, `game_claim_send` / `game_claim_result`,
+`game_play_connect`, `game_play_welcome`, `game_presence`.
 
-Cursor path (category `input`, ~20 Hz max): mover tab emits `cursor.local`
-(`x`/`y` human pointer). Observer tab emits `cursor.remote` (`x`/`y` after
+Cursor path (category `input`, ~20 Hz max): mover tab emits `cursor_local`
+(`x`/`y` human pointer). Observer tab emits `cursor_remote` (`x`/`y` after
 presentation smoother, `targetX`/`targetY` delayed chase point from
 `MousePathSmoother`, `remotePlayerId`). A sane `target*` with wild `x`/`y`
 points at the smoother, not the wire. Compare the same wall-clock window
-across both `jigsaw_tab_id`s; stationary mover gaps (no `cursor.local`) with
-continuing `cursor.remote` are the usual bounce/lag windows.
+across both `jigsaw_tab_id`s; stationary mover gaps (no `cursor_local`) with
+continuing `cursor_remote` are the usual bounce/lag windows.
 
-Observer tab also emits `piece.remote` (~20 Hz, same throttle as
-`cursor.remote`): painted hold **anchor** `x`/`y`, authoritative resting
+Observer tab also emits `piece_remote` (~20 Hz, same throttle as
+`cursor_remote`): painted hold **anchor** `x`/`y`, authoritative resting
 `restX`/`restY`, overlay `gapPx`, `presentationPhase`
 (`holding` / `settling` / `tracking`), plus `cursorX`/`cursorY` and
 `offsetX`/`offsetY`. Large `gapPx` on release pinpoints piece snap vs
@@ -320,23 +320,23 @@ WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_player_id != ''
 ```
 
-Prefer rows like `game.session.live`, `game.world.ready`, or `game.join`.
+Prefer rows like `game_session_live`, `game_world_ready`, or `game_join`.
 
 **4. Related server spans** (same game; optional player filter):
 
 ```sql
 SELECT _timestamp, operation_name, game_id, player_id
 FROM "default"
-WHERE service_name = 'jigsaw-gg-server'
+WHERE service_name = 'jigsaw_gg_server'
   AND game_id = '<SESSION_ID>'
 ORDER BY _timestamp ASC
 ```
 
 Narrow with `AND player_id = '<PLAYER_ID>'` from step 3. Typical names:
-`claim`, `release`, `move_held`, `client_envelope`, `rpc.game_session`,
-`rpc.unary`.
+`claim`, `release`, `move_held`, `client_envelope`, `rpc_game_session`,
+`rpc_unary`.
 
-**5. Side-by-side window:** take mover `piece.drag_start`…`piece.drag_end`
+**5. Side-by-side window:** take mover `piece_drag_start`…`piece_drag_end`
 `_timestamp`s from the client query, then re-run the server query with
 `_timestamp` between those bounds (and a little slack). Compare claim/move_held
 on the server with what the observer tab did or did not emit.

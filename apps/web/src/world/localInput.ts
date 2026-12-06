@@ -97,7 +97,7 @@ export function createLocalInputApi(
         send.sendCursor(packet)
         if (now - lastLocalCursorOtelAt >= CURSOR_OTEL_MIN_MS) {
           lastLocalCursorOtelAt = now
-          event('input', 'cursor.local', {
+          event('input', 'cursor_local', {
             [SESSION_ID_ATTR]: sessionId,
             [PLAYER_ID_ATTR]: refs.playerId(),
             x: Math.round(x * 10) / 10,
@@ -116,7 +116,7 @@ export function createLocalInputApi(
       const packet = cursorSender.conceal()
       if (cursorShown || !packet.hide) send.sendCursor(packet)
       cursorShown = false
-      event('input', 'cursor.local', {
+      event('input', 'cursor_local', {
         [SESSION_ID_ATTR]: sessionId,
         [PLAYER_ID_ATTR]: refs.playerId(),
         hide: true,

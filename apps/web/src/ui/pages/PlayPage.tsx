@@ -482,7 +482,7 @@ function PlaySession({
           onWireTracksPrefChange={(enabled) => {
             setShowWireTracks(enabled)
             writeWireTracksPref(enabled)
-            event('bootstrap', 'game.debug.wire_tracks', {
+            event('bootstrap', 'game_debug_wire_tracks', {
               [SESSION_ID_ATTR]: sessionId,
               enabled,
             })

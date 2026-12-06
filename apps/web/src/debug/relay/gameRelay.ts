@@ -503,7 +503,7 @@ async function connectWebSocket(gen: number): Promise<boolean> {
 }
 
 async function connect(gen: number): Promise<void> {
-  await withSpan('networking', 'relay.connect', async (span) => {
+  await withSpan('networking', 'relay_connect', async (span) => {
     setStatus('connecting')
     commit({ transportType: null, error: null, latencyMs: null })
 
@@ -573,7 +573,7 @@ export function setAutoPing(enabled: boolean): void {
 }
 
 export function startGameRelay(): void {
-  event('networking', 'relay.start')
+  event('networking', 'relay_start')
   generation += 1
   const gen = generation
   stopAutoPingTimer()
@@ -588,7 +588,7 @@ export function startGameRelay(): void {
 }
 
 export function stopGameRelay(): void {
-  event('networking', 'relay.stop')
+  event('networking', 'relay_stop')
   generation += 1
   stopAutoPingTimer()
   closeSockets()

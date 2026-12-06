@@ -106,7 +106,7 @@ export class GameSyncSession {
     if (this.closed) return
     await withSpan(
       'networking',
-      'game.play.connect',
+      'game_play_connect',
       async (span) => {
         span.setAttributes({
           [SESSION_ID_ATTR]: this.gameId,
@@ -119,7 +119,7 @@ export class GameSyncSession {
             this.stopHeartbeat()
             setServerSessionElapsedMs(null)
             clearServerTickIngressStats()
-            event('networking', 'game.play.close', {
+            event('networking', 'game_play_close', {
               [SESSION_ID_ATTR]: this.gameId,
               [PLAYER_ID_ATTR]: this.playerId,
               transport: this.transport?.kind ?? 'none',
@@ -147,7 +147,7 @@ export class GameSyncSession {
     this.transport?.close()
     this.transport = null
     clearServerTickIngressStats()
-    event('networking', 'game.play.close', {
+    event('networking', 'game_play_close', {
       [SESSION_ID_ATTR]: this.gameId,
       [PLAYER_ID_ATTR]: this.playerId,
       transport: kind,
@@ -174,7 +174,7 @@ export class GameSyncSession {
     anchorPieceIndex: number,
     clientClaimId: bigint,
   ): void {
-    event('networking', 'game.claim.send', {
+    event('networking', 'game_claim_send', {
       [SESSION_ID_ATTR]: this.gameId,
       pieceCount: pieceIndices.length,
       anchorPieceIndex,
@@ -249,7 +249,7 @@ export class GameSyncSession {
     movingAnchorYQ: number
     clientMergeId: bigint
   }): void {
-    event('networking', 'game.merge.send', {
+    event('networking', 'game_merge_send', {
       [SESSION_ID_ATTR]: this.gameId,
       movingGroupId: input.movingGroupId,
       targetGroupId: input.targetGroupId,
@@ -277,7 +277,7 @@ export class GameSyncSession {
   }
 
   sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
-    event('networking', 'game.resync.send', {
+    event('networking', 'game_resync_send', {
       [SESSION_ID_ATTR]: this.gameId,
       lastTickId: Number(lastTickId),
       lastBoardRev: Number(lastBoardRev),
@@ -406,7 +406,7 @@ export class GameSyncSession {
     if (Number.isFinite(sessionElapsedMs) && sessionElapsedMs >= 0) {
       const clock = setServerSessionElapsedMs(sessionElapsedMs)
       if (clock.status === 'regressed') {
-        event('networking', 'game.session.clock_regressed', {
+        event('networking', 'game_session_clock_regressed', {
           [SESSION_ID_ATTR]: this.gameId,
           previousMs: clock.previousMs,
           offeredMs: clock.offeredMs,
@@ -414,7 +414,7 @@ export class GameSyncSession {
           serverSeq: Number(envelope.seq),
         })
       } else if (clock.status === 'catch_up') {
-        event('networking', 'game.session.clock_catch_up', {
+        event('networking', 'game_session_clock_catch_up', {
           [SESSION_ID_ATTR]: this.gameId,
           previousMs: clock.previousMs,
           offeredMs: clock.offeredMs,
@@ -427,7 +427,7 @@ export class GameSyncSession {
       case 'welcome': {
         const welcome = envelope.body.value
         clearServerTickIngressStats()
-        event('networking', 'game.play.welcome', {
+        event('networking', 'game_play_welcome', {
           [SESSION_ID_ATTR]: this.gameId,
           [PLAYER_ID_ATTR]: this.playerId,
           transport: this.transport?.kind ?? 'none',
@@ -444,7 +444,7 @@ export class GameSyncSession {
         recordServerTickReceived()
         // Unfocused windows (side‑by‑side) may under‑export OTEL; prove wire delivery.
         if (playWindowInactive()) {
-          event('networking', 'game.relay.tick_envelope', {
+          event('networking', 'game_relay_tick_envelope', {
             [SESSION_ID_ATTR]: this.gameId,
             tickId: Number(tickBody.tickId),
             boardRev: Number(tickBody.boardRev),
@@ -477,7 +477,7 @@ export class GameSyncSession {
         break
       case 'claimResult': {
         const result = envelope.body.value
-        event('networking', 'game.claim.result', {
+        event('networking', 'game_claim_result', {
           [SESSION_ID_ATTR]: this.gameId,
           accepted: result.accepted,
           granted: result.grantedPieceIndices.length,
@@ -490,7 +490,7 @@ export class GameSyncSession {
       }
       case 'mergeResult': {
         const result = envelope.body.value
-        event('networking', 'game.merge.result', {
+        event('networking', 'game_merge_result', {
           [SESSION_ID_ATTR]: this.gameId,
           accepted: result.accepted,
           clientMergeId: Number(result.clientMergeId),
@@ -502,7 +502,7 @@ export class GameSyncSession {
       }
       case 'presence': {
         const presence = envelope.body.value
-        event('networking', 'game.presence', {
+        event('networking', 'game_presence', {
           [SESSION_ID_ATTR]: this.gameId,
           playerCount: presence.players.length,
           removed: presence.removedPlayerIds.length,
@@ -512,7 +512,7 @@ export class GameSyncSession {
       }
       case 'gameEvent': {
         const gameEvent = envelope.body.value
-        event('networking', 'game.event', {
+        event('networking', 'game_event', {
           [SESSION_ID_ATTR]: this.gameId,
           kind: gameEvent.kind,
           hasBoard: Boolean(gameEvent.board),
@@ -532,7 +532,7 @@ export class GameSyncSession {
           this.pendingHeartbeat = null
           // Only emit when RTT looks unhealthy — avoids 2.5s spam.
           if (rtt >= 200) {
-            event('networking', 'game.heartbeat.slow', {
+            event('networking', 'game_heartbeat_slow', {
               [SESSION_ID_ATTR]: this.gameId,
               rttMs: rtt,
             })

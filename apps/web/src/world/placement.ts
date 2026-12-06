@@ -195,7 +195,7 @@ export function scatterPieces(
 ): ScatteredBoard {
   return withSpan(
     'piece-logic',
-    'puzzle.scatter',
+    'puzzle_scatter',
     () => scatterPiecesBody(model, seed),
     {
       cols: model.cols,
@@ -545,7 +545,7 @@ export function pullToNeighbors(
     )
     activeGroup = targetGroup
     snapped = true
-    event('piece-logic', 'puzzle.group_merge', {
+    event('piece-logic', 'puzzle_group_merge', {
       group: targetGroup,
       neighborGroup: movingGroup,
     })

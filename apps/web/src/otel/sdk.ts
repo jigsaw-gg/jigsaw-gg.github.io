@@ -22,7 +22,7 @@ import { TAB_ID } from './context.ts'
 import { spanDetails } from './details.ts'
 import { toOtelAttributes } from './handle.ts'
 
-const SERVICE_NAME = 'jigsaw-gg'
+const SERVICE_NAME = 'jigsaw_gg'
 
 /**
  * Loaded only when an OTLP endpoint is configured (never in production /
@@ -62,9 +62,9 @@ export function startOtelSdk(config: OtelConfig): TracerProvider {
   const startupAttrs = { [TAB_ID_ATTR]: TAB_ID, ...buildMetaAttributes() }
   const attrs = toOtelAttributes({
     ...startupAttrs,
-    ...spanDetails('otel.startup', startupAttrs),
+    ...spanDetails('otel_startup', startupAttrs),
   })
-  const span = tracer.startSpan('otel.startup', { attributes: attrs })
+  const span = tracer.startSpan('otel_startup', { attributes: attrs })
   span.end()
   void provider.forceFlush().catch(() => {
     /* OTEL is optional — never fail the app on export errors. */

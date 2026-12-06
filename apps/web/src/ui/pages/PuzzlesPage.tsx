@@ -148,7 +148,7 @@ export function PuzzlesPage() {
         creatorDisplayName: name,
         setup,
       })
-      event('bootstrap', 'puzzle.create', {
+      event('bootstrap', 'puzzle_create', {
         [SESSION_ID_ATTR]: sessionId,
         sessionId,
         pieceCount: count,
@@ -170,7 +170,7 @@ export function PuzzlesPage() {
           : err instanceof Error
             ? err.message
             : text.createFailed
-      event('bootstrap', 'puzzle.create_failed', {
+      event('bootstrap', 'puzzle_create_failed', {
         [SESSION_ID_ATTR]: sessionId,
         message,
         status: err instanceof GameHttpError ? err.status : undefined,

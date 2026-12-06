@@ -110,7 +110,7 @@ function betterGrid(next: readonly number[], best: readonly number[]): boolean {
 }
 
 function buildPuzzle(setup: PuzzleSetup): PuzzleModel {
-  return withSpan('piece-logic', 'puzzle.build', () => buildPuzzleBody(setup), {
+  return withSpan('piece-logic', 'puzzle_build', () => buildPuzzleBody(setup), {
     pieceCount: setup.pieceCount,
     imageWidth: setup.imageWidth,
     imageHeight: setup.imageHeight,

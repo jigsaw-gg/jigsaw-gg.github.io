@@ -39,7 +39,7 @@ export function playBoardOwnsPad(): boolean {
 export function installGamepadUiNav(): void {
   if (installed || typeof window === 'undefined') return
   installed = true
-  event('input', 'gamepad_ui.install')
+  event('input', 'gamepad_ui_install')
   subscribe(onPad)
   document.addEventListener('focusin', onFocusIn)
 }
@@ -84,7 +84,7 @@ function onPad(): void {
           : null
 
   if (direction) {
-    event('input', 'gamepad_ui.move_focus', { direction })
+    event('input', 'gamepad_ui_move_focus', { direction })
     moveFocus(direction)
   }
   if (crossEdge) activateFocused()
@@ -171,7 +171,7 @@ function activateFocused(): void {
   }
   if (!el) return
   focusElement(el)
-  event('input', 'gamepad_ui.activate', {
+  event('input', 'gamepad_ui_activate', {
     tag: el.tagName.toLowerCase(),
     className: el.className,
   })

@@ -26,7 +26,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use uuid::Uuid;
 
-const SERVICE_NAME: &str = "jigsaw-gg-server";
+const SERVICE_NAME: &str = "jigsaw_gg_server";
 const OPENOBSERVE_STREAM_NAME: &str = "default";
 const USERNAME_ENV: &str = "OTEL_OTEL_EXPORTER_OTLP_USERNAME";
 const PASSWORD_ENV: &str = "OTEL_OTEL_EXPORTER_OTLP_PASSWORD";
@@ -199,7 +199,7 @@ pub fn server_id() -> &'static str {
 pub fn bootstrap_span(name: &'static str) -> Span {
     span_for(Category::Bootstrap, || {
         tracing::info_span!(
-            "otel.bootstrap",
+            "otel_bootstrap",
             otel_name = name,
             category = Category::Bootstrap.as_str(),
             server_id = %server_id(),
@@ -216,7 +216,7 @@ pub fn unary_span(rpc: &'static str) -> Span {
     span_for(Category::Networking, || {
         let request_id = Uuid::new_v4();
         tracing::info_span!(
-            "rpc.unary",
+            "rpc_unary",
             rpc,
             category = Category::Networking.as_str(),
             server_id = %server_id(),
@@ -236,7 +236,7 @@ pub fn game_session_span(rpc: &'static str, game_id: &str, player_id: &str) -> S
     span_for(Category::Networking, || {
         let details_2 = format!("session={game_id} player={player_id}");
         let span = tracing::info_span!(
-            "rpc.game_session",
+            "rpc_game_session",
             rpc,
             category = Category::Networking.as_str(),
             server_id = %server_id(),
@@ -254,24 +254,30 @@ pub fn game_session_span(rpc: &'static str, game_id: &str, player_id: &str) -> S
     })
 }
 
-/// Client input / envelope handling.
-pub fn input_span(name: &'static str) -> Span {
-    span_for(Category::Input, || {
-        let details_1 = input_details_summary(name);
+macro_rules! otel_room_span {
+    ($operation:literal, $category:expr, $details_1:expr) => {
         tracing::info_span!(
-            "game.input",
-            otel_name = name,
-            category = Category::Input.as_str(),
+            $operation,
+            category = $category.as_str(),
             server_id = %server_id(),
             jigsaw_session_id = tracing::field::Empty,
             jigsaw_player_id = tracing::field::Empty,
             jigsaw_session_elapsed_ms = tracing::field::Empty,
             game_id = tracing::field::Empty,
             player_id = tracing::field::Empty,
-            details_1 = %details_1,
+            details_1 = %$details_1,
             details_2 = tracing::field::Empty,
             details_3 = tracing::field::Empty,
         )
+    };
+}
+
+/// Client input / envelope handling.
+pub fn input_span(name: &'static str) -> Span {
+    debug_assert_eq!(name, "client_envelope");
+    span_for(Category::Input, || {
+        let details_1 = input_details_summary(name);
+        otel_room_span!("client_envelope", Category::Input, details_1)
     })
 }
 
@@ -279,20 +285,14 @@ pub fn input_span(name: &'static str) -> Span {
 pub fn piece_logic_span(name: &'static str) -> Span {
     span_for(Category::PieceLogic, || {
         let details_1 = piece_logic_details_summary(name, None);
-        tracing::info_span!(
-            "game.piece_logic",
-            otel_name = name,
-            category = Category::PieceLogic.as_str(),
-            server_id = %server_id(),
-            jigsaw_session_id = tracing::field::Empty,
-            jigsaw_player_id = tracing::field::Empty,
-            jigsaw_session_elapsed_ms = tracing::field::Empty,
-            game_id = tracing::field::Empty,
-            player_id = tracing::field::Empty,
-            details_1 = %details_1,
-            details_2 = tracing::field::Empty,
-            details_3 = tracing::field::Empty,
-        )
+        match name {
+            "claim" => otel_room_span!("claim", Category::PieceLogic, details_1),
+            "release" => otel_room_span!("release", Category::PieceLogic, details_1),
+            "move_held" => otel_room_span!("move_held", Category::PieceLogic, details_1),
+            "rotate" => otel_room_span!("rotate", Category::PieceLogic, details_1),
+            "merge" => otel_room_span!("merge", Category::PieceLogic, details_1),
+            _ => otel_room_span!("game_piece_logic", Category::PieceLogic, details_1),
+        }
     })
 }
 

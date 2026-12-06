@@ -4,7 +4,7 @@ export const OTEL_CATEGORIES = [
   'networking',
   'piece-logic',
   'input',
-  /** High-rate observer paints: `cursor.remote`, `piece.remote`, `game.relay.observer_lag`. */
+  /** High-rate observer paints: `cursor_remote`, `piece_remote`, `game_relay_observer_lag`. */
   'presentation',
 ] as const
 

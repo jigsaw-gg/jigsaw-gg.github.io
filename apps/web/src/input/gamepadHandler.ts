@@ -143,10 +143,10 @@ export function subscribe(
 /** Install once: start polling and restart when a pad connects. */
 export function install(): void {
   if (typeof navigator === 'undefined' || !navigator.getGamepads) return
-  event('input', 'gamepad.install')
+  event('input', 'gamepad_install')
   start()
   window.addEventListener('gamepadconnected', () => {
-    event('input', 'gamepad.connected')
+    event('input', 'gamepad_connected')
     start()
   })
 }

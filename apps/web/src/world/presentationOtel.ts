@@ -21,7 +21,7 @@ export function emitRemoteReleaseTickEdges(input: {
     const anchor = input.resting.find((p) => p.id === held.anchorId)
     const presentationKind =
       phase?.kind ?? ('tracking' as RemotePresentationPhase['kind'])
-    event('presentation', 'game.presentation.release_tick', {
+    event('presentation', 'game_presentation_release_tick', {
       [SESSION_ID_ATTR]: input.sessionId,
       remotePlayerId: playerId,
       syncProfile: input.syncProfile,
@@ -36,7 +36,7 @@ export function emitRemoteReleaseTickEdges(input: {
       memberCount: held.members.length,
     })
     if (phase?.kind === 'settling') {
-      event('presentation', 'game.presentation.phase', {
+      event('presentation', 'game_presentation_phase', {
         [SESSION_ID_ATTR]: input.sessionId,
         remotePlayerId: playerId,
         syncProfile: input.syncProfile,
@@ -83,7 +83,7 @@ export function emitPiecePoseJumpIfNeeded(input: {
     input.pose.y - input.prev.y,
   )
   if (jumpPx < input.minJumpPx) return
-  event('presentation', 'game.presentation.piece_pose_jump', {
+  event('presentation', 'game_presentation_piece_pose_jump', {
     [SESSION_ID_ATTR]: input.sessionId,
     remotePlayerId: input.pose.playerId,
     syncProfile: input.syncProfile,

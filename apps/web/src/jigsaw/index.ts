@@ -22,7 +22,7 @@ export function chooseGrid(
 /**
  * Builds piece polygon outlines from image dimensions, piece count, and cut seed.
  * @behavior Derives the grid via `chooseGrid`, generates interlocking edge cuts, and attaches padding from cut depth.
- * Emits an OTEL `piece-logic` span `puzzle.build` when telemetry is configured.
+ * Emits an OTEL `piece-logic` span `puzzle_build` when telemetry is configured.
  */
 export function buildPuzzle(setup: PuzzleSetup): PuzzleModel {
   return jigsawCutImpl.buildPuzzle(setup)

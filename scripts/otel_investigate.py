@@ -53,10 +53,10 @@ TAB_HIDDEN_SQL = "jigsaw_tab_hidden"
 
 PLAY_READY_OPS = frozenset(
     {
-        "game.play.connect",
-        "game.play.welcome",
-        "game.world.ready",
-        "game.join",
+        "game_play_connect",
+        "game_play_welcome",
+        "game_world_ready",
+        "game_join",
     }
 )
 
@@ -71,48 +71,48 @@ SERVER_JOIN_OPS = (
 )
 
 SESSION_ANCHOR_OPS = (
-    "game.session.live",
-    "game.world.ready",
-    "game.play.connect",
+    "game_session_live",
+    "game_world_ready",
+    "game_play_connect",
 )
 
 OP_ROLE: dict[str, str] = {
-    "cursor.local": "mover_local",
-    "game.relay.cursor_uplink": "mover_uplink",
-    "game.relay.held_uplink": "mover_held_uplink",
-    "game.relay.wire_cursor": "observer_wire",
-    "game.relay.tick_ingress": "observer_tick",
-    "cursor.remote": "observer_paint",
-    "game.relay.observer_lag": "observer_lag",
-    "game.session.clock_regressed": "clock",
-    "game.session.clock_catch_up": "clock",
-    "game.tick.stale": "tick_reject",
-    "game.wire.cursor_tick_rejected": "wire_reject",
-    "game.relay.tick_envelope": "tick_envelope",
-    "game.tick.drop_not_ready": "tick_reject",
-    "game.world.stream_stale": "stream_stale",
-    "game.resync.send": "resync",
-    "game.tab.visibility": "tab_vis",
-    "game.tab.focus": "tab_vis",
-    "game.otel.export_pulse": "otel_pulse",
-    "piece.remote": "observer_piece",
-    "game.presentation.phase": "presentation_phase",
-    "game.presentation.piece_pose_jump": "piece_jump",
-    "game.presentation.release_tick": "release_tick",
+    "cursor_local": "mover_local",
+    "game_relay_cursor_uplink": "mover_uplink",
+    "game_relay_held_uplink": "mover_held_uplink",
+    "game_relay_wire_cursor": "observer_wire",
+    "game_relay_tick_ingress": "observer_tick",
+    "cursor_remote": "observer_paint",
+    "game_relay_observer_lag": "observer_lag",
+    "game_session_clock_regressed": "clock",
+    "game_session_clock_catch_up": "clock",
+    "game_tick_stale": "tick_reject",
+    "game_wire_cursor_tick_rejected": "wire_reject",
+    "game_relay_tick_envelope": "tick_envelope",
+    "game_tick_drop_not_ready": "tick_reject",
+    "game_world_stream_stale": "stream_stale",
+    "game_resync_send": "resync",
+    "game_tab_visibility": "tab_vis",
+    "game_tab_focus": "tab_vis",
+    "game_otel_export_pulse": "otel_pulse",
+    "piece_remote": "observer_piece",
+    "game_presentation_phase": "presentation_phase",
+    "game_presentation_piece_pose_jump": "piece_jump",
+    "game_presentation_release_tick": "release_tick",
 }
 
 LIGHT_FETCH_EXTRA_OPS = (
-    "game.heartbeat.slow",
-    "game.play.connect",
-    "game.play.welcome",
-    "game.join",
-    "game.get",
-    "game.relay.tick_envelope",
-    "game.tab.visibility",
-    "game.world.stream_stale",
-    "game.resync.send",
-    "game.tick.drop_not_ready",
-    "game.pose_snapshot",
+    "game_heartbeat_slow",
+    "game_play_connect",
+    "game_play_welcome",
+    "game_join",
+    "game_get",
+    "game_relay_tick_envelope",
+    "game_tab_visibility",
+    "game_world_stream_stale",
+    "game_resync_send",
+    "game_tick_drop_not_ready",
+    "game_pose_snapshot",
 )
 
 
@@ -295,13 +295,13 @@ def play_ready_wall_s(
     first_ticks = [
         s
         for s in spans
-        if s.tab_id == tab_id and s.operation == "game.relay.tick_ingress"
+        if s.tab_id == tab_id and s.operation == "game_relay_tick_ingress"
     ]
     if first_ticks and anchor_us is not None:
         first_ticks.sort(key=lambda t: t.ts)
         w = wall_ms_from_anchor(first_ticks[0].ts, anchor_us)
         if w is not None:
-            return w / 1000.0, "game.relay.tick_ingress (first)"
+            return w / 1000.0, "game_relay_tick_ingress (first)"
     return best_s, best_op
 
 
@@ -315,7 +315,7 @@ def tick_ingress_overlay_band(
         s
         for s in spans
         if s.tab_id == tab_id
-        and s.operation == "game.relay.tick_ingress"
+        and s.operation == "game_relay_tick_ingress"
         and s.session_elapsed_ms is not None
         and sess_lo <= s.session_elapsed_ms <= sess_hi
     ]
@@ -349,7 +349,7 @@ def print_overlay_window_report(
     """Correlate mover overlay clock band to wall time and observer play health."""
     print(
         f"\n## Overlay window {sess_lo // 1000}–{sess_hi // 1000} s "
-        f"(envelope on `{anchor_tab}` `game.relay.tick_ingress`)"
+        f"(envelope on `{anchor_tab}` `game_relay_tick_ingress`)"
     )
     anchor_ticks = tick_ingress_overlay_band(spans, anchor_tab, sess_lo, sess_hi)
     if not anchor_ticks:
@@ -413,7 +413,7 @@ def print_overlay_window_report(
         tick_hid = [
             s
             for s in in_wall
-            if s.operation == "game.relay.tick_ingress"
+            if s.operation == "game_relay_tick_ingress"
         ]
         if tick_hid:
             print(
@@ -421,9 +421,9 @@ def print_overlay_window_report(
                 f"(jigsaw_tab_hidden)"
             )
         envelopes = sum(
-            1 for s in in_wall if s.operation == "game.relay.tick_envelope"
+            1 for s in in_wall if s.operation == "game_relay_tick_envelope"
         )
-        ingress = sum(1 for s in in_wall if s.operation == "game.relay.tick_ingress")
+        ingress = sum(1 for s in in_wall if s.operation == "game_relay_tick_ingress")
         if envelopes or ingress:
             print(
                 f"  tick path: envelope={envelopes}  ingress={ingress}  "
@@ -446,7 +446,7 @@ def print_overlay_window_report(
         obs_ready, _ = play_ready_wall_s(spans, observer_tab, anchor_us)
         obs_wall = spans_in_wall_us(spans, observer_tab, t0, t1)
         obs_ingress = [
-            s for s in obs_wall if s.operation == "game.relay.tick_ingress"
+            s for s in obs_wall if s.operation == "game_relay_tick_ingress"
         ]
         if obs_ready is None:
             print("    OBSERVER_NOT_IN_PLAY — no play stream spans for observer tab.")
@@ -459,7 +459,7 @@ def print_overlay_window_report(
             obs_ingest = [
                 s
                 for s in spans_in_ingest_wall_us(spans, observer_tab, t0, t1)
-                if s.operation == "game.relay.tick_ingress"
+                if s.operation == "game_relay_tick_ingress"
             ]
             if obs_ingest:
                 lags = [s.export_lag_us for s in obs_ingest if s.export_lag_us]
@@ -482,7 +482,7 @@ def print_overlay_window_report(
                         s.ts
                         for s in spans
                         if s.tab_id == observer_tab
-                        and s.operation == "game.relay.tick_ingress"
+                        and s.operation == "game_relay_tick_ingress"
                         and s.ts < t0
                     ),
                     default=None,
@@ -492,7 +492,7 @@ def print_overlay_window_report(
                         s.ts
                         for s in spans
                         if s.tab_id == observer_tab
-                        and s.operation == "game.relay.tick_ingress"
+                        and s.operation == "game_relay_tick_ingress"
                         and s.ts > t1
                     ),
                     default=None,
@@ -512,7 +512,7 @@ def print_overlay_window_report(
             lag = [
                 s
                 for s in obs_wall
-                if s.operation == "game.relay.observer_lag"
+                if s.operation == "game_relay_observer_lag"
             ]
             if lag:
                 ms_apply = [
@@ -567,12 +567,12 @@ def print_overlay_window_report(
         uplink_w = [
             s
             for s in spans_in_wall_us(spans, mover_tab, t0, t1)
-            if s.operation in ("cursor.local", "game.relay.cursor_uplink")
+            if s.operation in ("cursor_local", "game_relay_cursor_uplink")
         ]
         wire_w = [
             s
             for s in spans_in_wall_us(spans, observer_tab, t0, t1)
-            if s.operation == "game.relay.wire_cursor"
+            if s.operation == "game_relay_wire_cursor"
         ]
         remote = next(
             (s.player_id for s in spans if s.tab_id == mover_tab and s.player_id),
@@ -789,7 +789,7 @@ def fetch_server_rows(
     max_rows: int | None = 100_000,
 ) -> list[dict[str, Any]]:
     where = [
-        "service_name = 'jigsaw-gg-server'",
+        "service_name = 'jigsaw_gg_server'",
         session_id_where(session_id),
     ]
     if operations:
@@ -846,11 +846,11 @@ def guess_tab_roles(rows: Iterable[SpanRow]) -> tuple[str | None, str | None, di
     best_mover = -1
     best_observer = -1
     for tab, ops in by_tab.items():
-        mover_score = ops.get("cursor.local", 0) + ops.get("game.relay.cursor_uplink", 0)
+        mover_score = ops.get("cursor_local", 0) + ops.get("game_relay_cursor_uplink", 0)
         observer_score = (
-            ops.get("game.relay.wire_cursor", 0)
-            + ops.get("cursor.remote", 0)
-            + ops.get("game.relay.observer_lag", 0)
+            ops.get("game_relay_wire_cursor", 0)
+            + ops.get("cursor_remote", 0)
+            + ops.get("game_relay_observer_lag", 0)
         )
         if mover_score > best_mover:
             best_mover = mover_score
@@ -882,7 +882,7 @@ class TickGap:
 def find_tick_gaps(spans: Iterable[SpanRow], *, min_gap_ms: float) -> list[TickGap]:
     by_tab: dict[str, list[SpanRow]] = defaultdict(list)
     for s in spans:
-        if s.operation != "game.relay.tick_ingress":
+        if s.operation != "game_relay_tick_ingress":
             continue
         by_tab[s.tab_id].append(s)
     gaps: list[TickGap] = []
@@ -1090,13 +1090,13 @@ def print_export_lag_section(
 ) -> None:
     """Quantify OTLP start_time vs OpenObserve `_timestamp` (export / ingest delay)."""
     focus_ops = (
-        "game.relay.tick_ingress",
-        "game.relay.tick_envelope",
-        "game.relay.observer_lag",
-        "game.heartbeat.slow",
-    "game.tab.visibility",
-    "game.tab.focus",
-    "game.otel.export_pulse",
+        "game_relay_tick_ingress",
+        "game_relay_tick_envelope",
+        "game_relay_observer_lag",
+        "game_heartbeat_slow",
+    "game_tab_visibility",
+    "game_tab_focus",
+    "game_otel_export_pulse",
 )
     by_tab: dict[str, list[int]] = defaultdict(list)
     ingest_gaps: dict[str, int] = defaultdict(int)
@@ -1255,7 +1255,7 @@ def print_session_report(
         spans, mover_tab=mover_tab, observer_tab=observer_tab
     )
 
-    clock = [s for s in spans if s.operation in ("game.session.clock_regressed", "game.session.clock_catch_up")]
+    clock = [s for s in spans if s.operation in ("game_session_clock_regressed", "game_session_clock_catch_up")]
     by_tab_clock: dict[str, int] = defaultdict(int)
     max_reg = 0
     for s in clock:
@@ -1287,20 +1287,20 @@ def print_session_report(
     uplink = [
         s
         for s in spans
-        if s.tab_id == mover_tab and s.operation in ("game.relay.cursor_uplink", "cursor.local")
+        if s.tab_id == mover_tab and s.operation in ("game_relay_cursor_uplink", "cursor_local")
     ]
     wire = [
         s
         for s in spans
         if s.tab_id == observer_tab
-        and s.operation == "game.relay.wire_cursor"
+        and s.operation == "game_relay_wire_cursor"
         and (not remote or s.remote_player_id == remote)
     ]
     paint = [
         s
         for s in spans
         if s.tab_id == observer_tab
-        and s.operation in ("cursor.remote", "game.relay.observer_lag")
+        and s.operation in ("cursor_remote", "game_relay_observer_lag")
         and (not remote or s.remote_player_id == remote)
     ]
     servers: list[ServerRow] = []
@@ -1310,8 +1310,8 @@ def print_session_report(
     if uplink:
         print("\n## Mover live pointer vs observer wire")
         print(
-            "  Compares mover `cursor.local` / `game.relay.cursor_uplink` to observer "
-            "`game.relay.wire_cursor` (authoritative pose on observer ticks). "
+            "  Compares mover `cursor_local` / `game_relay_cursor_uplink` to observer "
+            "`game_relay_wire_cursor` (authoritative pose on observer ticks). "
             "Not painted cursor on observer."
         )
         mismatches = coord_mismatch_report(uplink, wire, paint, remote_player_id=remote)
@@ -1358,7 +1358,7 @@ def print_session_report(
     if uplink and servers:
         print("\n## Pipeline join (mover uplink → server → observer wire)")
         joined = pipeline_join_report(
-            [s for s in uplink if s.operation == "game.relay.cursor_uplink"],
+            [s for s in uplink if s.operation == "game_relay_cursor_uplink"],
             servers,
             wire,
             player_id=remote,
@@ -1459,7 +1459,7 @@ def cmd_tick_gaps(args: argparse.Namespace) -> None:
         args.session_id,
         start_time=t0,
         end_time=t1,
-        operations=["game.relay.tick_ingress"],
+        operations=["game_relay_tick_ingress"],
         tab_id=args.tab,
         max_rows=args.max_rows,
     )
@@ -1487,12 +1487,12 @@ def cmd_coords(args: argparse.Namespace) -> None:
     cfg = config_from_env()
     t0, t1 = stream_time_bounds(cfg)
     ops = [
-        "cursor.local",
-        "game.relay.cursor_uplink",
-        "game.relay.held_uplink",
-        "game.relay.wire_cursor",
-        "cursor.remote",
-        "game.relay.observer_lag",
+        "cursor_local",
+        "game_relay_cursor_uplink",
+        "game_relay_held_uplink",
+        "game_relay_wire_cursor",
+        "cursor_remote",
+        "game_relay_observer_lag",
     ]
     rows = fetch_session_rows(
         cfg,
@@ -1514,13 +1514,13 @@ def cmd_coords(args: argparse.Namespace) -> None:
                 remote = s.player_id
                 break
 
-    uplink = [s for s in spans if s.tab_id == mover_tab and s.operation == "game.relay.cursor_uplink"]
+    uplink = [s for s in spans if s.tab_id == mover_tab and s.operation == "game_relay_cursor_uplink"]
     wire = [
         s
         for s in spans
-        if s.tab_id == observer_tab and s.operation == "game.relay.wire_cursor"
+        if s.tab_id == observer_tab and s.operation == "game_relay_wire_cursor"
     ]
-    paint = [s for s in spans if s.tab_id == observer_tab and s.operation == "cursor.remote"]
+    paint = [s for s in spans if s.tab_id == observer_tab and s.operation == "cursor_remote"]
     report = coord_mismatch_report(
         uplink, wire, paint, remote_player_id=remote, match_radius_px=args.match_radius
     )
@@ -1549,9 +1549,9 @@ def cmd_join(args: argparse.Namespace) -> None:
     cfg = config_from_env()
     t0, t1 = stream_time_bounds(cfg)
     client_ops = [
-        "game.relay.cursor_uplink",
-        "game.relay.held_uplink",
-        "game.relay.wire_cursor",
+        "game_relay_cursor_uplink",
+        "game_relay_held_uplink",
+        "game_relay_wire_cursor",
         *SESSION_ANCHOR_OPS,
     ]
     rows = fetch_session_rows(
@@ -1581,12 +1581,12 @@ def cmd_join(args: argparse.Namespace) -> None:
     uplink = [
         s
         for s in spans
-        if s.tab_id == mover_tab and s.operation == "game.relay.cursor_uplink"
+        if s.tab_id == mover_tab and s.operation == "game_relay_cursor_uplink"
     ]
     wire = [
         s
         for s in spans
-        if s.tab_id == observer_tab and s.operation == "game.relay.wire_cursor"
+        if s.tab_id == observer_tab and s.operation == "game_relay_wire_cursor"
     ]
     joined = pipeline_join_report(
         uplink,
@@ -1653,7 +1653,7 @@ def cmd_timeline(args: argparse.Namespace) -> None:
     events: list[tuple[int, str, dict[str, Any]]] = []
     for r in rows:
         s = row_to_span(r)
-        if s.operation.startswith("game.session.clock"):
+        if s.operation.startswith("game_session_clock"):
             continue
         events.append(
             (
@@ -1747,11 +1747,11 @@ def cmd_release(args: argparse.Namespace) -> None:
     win_end = min(t1, release.ts + window_us)
 
     client_ops = [
-        "piece.remote",
-        "game.presentation.phase",
-        "game.presentation.piece_pose_jump",
-        "game.presentation.release_tick",
-        "game.relay.observer_lag",
+        "piece_remote",
+        "game_presentation_phase",
+        "game_presentation_piece_pose_jump",
+        "game_presentation_release_tick",
+        "game_relay_observer_lag",
     ]
     rows = fetch_session_rows(
         cfg,
@@ -1807,9 +1807,9 @@ def cmd_release(args: argparse.Namespace) -> None:
     for op in client_ops:
         print(f"  {len(by_op.get(op, []))}\t{op}")
 
-    phases = sorted(by_op.get("game.presentation.phase", []), key=span_event_time_us)
+    phases = sorted(by_op.get("game_presentation_phase", []), key=span_event_time_us)
     if phases:
-        print("\n## game.presentation.phase")
+        print("\n## game_presentation_phase")
         print("wall_ms\tphase\tgap_px\tpiece\tremote_player")
         for row in phases:
             ts = span_event_time_us(row)
@@ -1820,9 +1820,9 @@ def cmd_release(args: argparse.Namespace) -> None:
             rp = row.get("remoteplayerid") or ""
             print(f"{rel_ms:+.1f}\t{phase}\t{gap}\t{piece}\t{rp}")
 
-    jumps = sorted(by_op.get("game.presentation.piece_pose_jump", []), key=span_event_time_us)
+    jumps = sorted(by_op.get("game_presentation_piece_pose_jump", []), key=span_event_time_us)
     if jumps:
-        print("\n## game.presentation.piece_pose_jump")
+        print("\n## game_presentation_piece_pose_jump")
         print("wall_ms\tjump_px\tphase\tprev_phase\tpiece")
         for row in jumps:
             ts = span_event_time_us(row)
@@ -1833,9 +1833,9 @@ def cmd_release(args: argparse.Namespace) -> None:
             piece = row.get("pieceid") or ""
             print(f"{rel_ms:+.1f}\t{jump}\t{phase}\t{prev}\t{piece}")
 
-    pieces = sorted(by_op.get("piece.remote", []), key=span_event_time_us)
+    pieces = sorted(by_op.get("piece_remote", []), key=span_event_time_us)
     if pieces:
-        print("\n## piece.remote (ordered)")
+        print("\n## piece_remote (ordered)")
         print("wall_ms\tx\ty\trest_x\trest_y\tgap_px\tphase\tpiece")
         prev_by_piece: dict[str, tuple[float, float]] = {}
         max_jump = 0.0
@@ -1859,10 +1859,10 @@ def cmd_release(args: argparse.Namespace) -> None:
                         max_jump = j
                         max_jump_piece = piece
                 prev_by_piece[piece] = (x, y)
-        print(f"\n## max consecutive piece.remote step: {max_jump:.2f}px piece={max_jump_piece}")
+        print(f"\n## max consecutive piece_remote step: {max_jump:.2f}px piece={max_jump_piece}")
     else:
         print(
-            "\n## No piece.remote in window — enable presentation in OTEL_ENABLED_FOR "
+            "\n## No piece_remote in window — enable presentation in OTEL_ENABLED_FOR "
             "on the tab that watches the remote drag."
         )
 
@@ -1963,7 +1963,7 @@ def main() -> None:
 
     p_rel = sub.add_parser(
         "release",
-        help="Server release ±window: piece.remote, phase edges, pose jumps",
+        help="Server release ±window: piece_remote, phase edges, pose jumps",
     )
     p_rel.add_argument("session_id")
     p_rel.add_argument("--observer-tab", default=None)

@@ -2,6 +2,11 @@
  * OTLP / OpenObserve span attribute keys — snake_case, no dots.
  * See `dev/otel-attrs.md`.
  */
+/** OpenObserve `operation_name` — dots → underscores. */
+export function normalizeOtelOperationName(name: string): string {
+  return name.replaceAll('.', '_')
+}
+
 export function normalizeOtelAttrKey(key: string): string {
   const noDots = key.replaceAll('.', '_')
   return noDots

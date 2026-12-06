@@ -149,7 +149,7 @@ export async function createGame(input: {
 }): Promise<CreateGameResult> {
   return withSpan(
     'networking',
-    'game.create',
+    'game_create',
     async (span) => {
       span.setAttributes({
         [SESSION_ID_ATTR]: input.gameId,
@@ -197,7 +197,7 @@ export async function joinGame(input: {
 }): Promise<JoinGameResult> {
   return withSpan(
     'networking',
-    'game.join',
+    'game_join',
     async (span) => {
       span.setAttributes({
         [SESSION_ID_ATTR]: input.gameId,
@@ -256,7 +256,7 @@ export async function leaveGame(
 ): Promise<void> {
   await withSpan(
     'networking',
-    'game.leave',
+    'game_leave',
     async () => {
       try {
         await postJson('/v1/game/leave', { gameId, playerId })
@@ -276,7 +276,7 @@ export async function getGame(gameId: string): Promise<{
 } | null> {
   return withSpan(
     'networking',
-    'game.get',
+    'game_get',
     async (span) => {
       try {
         const raw = await postJson<{
