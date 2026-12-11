@@ -48,6 +48,12 @@ service GameSession {
 
   // Explicit leave. Heartbeat timeout also removes the player.
   rpc LeaveGame(LeaveGameRequest) returns (LeaveGameResponse);
+
+  // Dev save. Any player who has joined the live room may call this.
+  // The document is the resting board: in-progress grabs are omitted, and
+  // piece poses are the last committed rest. The client downloads `save_json`
+  // as a file. See SaveGameResponse for the document shape.
+  rpc SaveGame(SaveGameRequest) returns (SaveGameResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +113,30 @@ message CreateGameRequest {
   string creator_player_id = 2;
   string creator_display_name = 3;
   PuzzleSetup setup = 4;
+  // Dev save document (JSON). Empty means a fresh scatter.
+  //
+  // When set on a game_id that does not exist yet, the server creates the
+  // game from this document and restores connected groups and piece poses
+  // when the live room starts (instead of scattering). `setup`, when
+  // present, must match the document. A repeat CreateGame for an existing
+  // game_id does not apply a new document; the first create wins.
+  //
+  // Document (version 1, camelCase). Positions are pixels; the server
+  // stores them as quanta (pixel * 32, same scale as PieceState.x_q).
+  // Group `id` is the representative piece index. Group x/y/rotation are
+  // that piece's pose. Every piece is listed, including single-piece groups.
+  //
+  //   {
+  //     "version": 1,
+  //     "setup": {
+  //       "imageUrl", "imageWidth", "imageHeight",
+  //       "pieceCount", "seed", "rotationEnabled"
+  //     },
+  //     "cols", "rows",
+  //     "groups": [{ "id", "x", "y", "rotation", "pieceIndices": [uint] }],
+  //     "pieces": [{ "index", "x", "y", "rotation", "groupId" }]
+  //   }
+  string save_json = 5;
 }
 
 message CreateGameResponse {
@@ -186,6 +216,18 @@ message LeaveGameRequest {
 }
 
 message LeaveGameResponse {}
+
+message SaveGameRequest {
+  string game_id = 1;
+  string player_id = 2;
+}
+
+message SaveGameResponse {
+  // Pretty-printed save document. The client writes this string to a file.
+  string save_json = 1;
+  // Suggested download name, e.g. jigsaw-<game_id>.json.
+  string filename = 2;
+}
 
 message PlayerInfo {
   string player_id = 1;

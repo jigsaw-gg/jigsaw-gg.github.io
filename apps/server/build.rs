@@ -16,6 +16,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ".game.v1.JoinGameResponse",
         ".game.v1.LeaveGameRequest",
         ".game.v1.LeaveGameResponse",
+        ".game.v1.SaveGameRequest",
+        ".game.v1.SaveGameResponse",
         ".game.v1.PlayEndpoints",
         ".game.v1.PlayerInfo",
         ".game.v1.BoardSnapshot",

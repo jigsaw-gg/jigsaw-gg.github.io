@@ -23,6 +23,7 @@ import {
 } from '../../play/session.ts'
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
+import { parseGameSave, type LoadedGameSave } from '../../debug/gameSave.ts'
 import {
   publishAutoCreatedSession,
   readAutoCreateEnabled,
@@ -62,7 +63,12 @@ export function PuzzlesPage() {
   const [playerName, setPlayerName] = useState(() => initialForm.playerName)
   const [imageUrl, setImageUrl] = useState(() => initialForm.imageUrl)
   const [pieceCount, setPieceCount] = useState(() => initialForm.pieceCount)
-  const [seed] = useState(() => initialForm.seed)
+  const [seed, setSeed] = useState(() => initialForm.seed)
+  const [loadedSave, setLoadedSave] = useState<{
+    name: string
+    save: LoadedGameSave
+  } | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const autoCreate = useSyncExternalStore(
     subscribePreparedTestPrefs,
     readAutoCreateEnabled,
@@ -104,7 +110,17 @@ export function PuzzlesPage() {
   const count = Number(pieceCount)
   const countOk = Number.isInteger(count) && count >= 1 && count <= 200
   const name = normalizePlayerName(playerName)
-  const canStart = imageSize !== null && countOk && name !== null && !starting
+  const saveSizeMismatch =
+    loadedSave !== null &&
+    imageSize !== null &&
+    (imageSize.width !== loadedSave.save.imageWidth ||
+      imageSize.height !== loadedSave.save.imageHeight)
+  const canStart =
+    imageSize !== null &&
+    countOk &&
+    name !== null &&
+    !starting &&
+    !saveSizeMismatch
 
   useEffect(() => {
     if (!autoCreate || !imageSize || !countOk || !name) return
@@ -128,17 +144,26 @@ export function PuzzlesPage() {
   const actualPieces = grid ? grid.cols * grid.rows : null
 
   async function start() {
-    if (!imageSize || !countOk || !name || starting) return
+    if (!imageSize || !countOk || !name || starting || saveSizeMismatch) return
     writePlayerName(name)
     rememberConfirmedPlayerName(name)
     const sessionId = createSessionId()
-    const setup: PuzzleSetup = {
-      imageUrl: imageUrl.trim(),
-      imageWidth: imageSize.width,
-      imageHeight: imageSize.height,
-      pieceCount: count,
-      seed,
-    }
+    const usingSave = loadedSave?.save
+    const setup: PuzzleSetup = usingSave
+      ? {
+          imageUrl: usingSave.imageUrl,
+          imageWidth: usingSave.imageWidth,
+          imageHeight: usingSave.imageHeight,
+          pieceCount: usingSave.pieceCount,
+          seed: usingSave.seed,
+        }
+      : {
+          imageUrl: imageUrl.trim(),
+          imageWidth: imageSize.width,
+          imageHeight: imageSize.height,
+          pieceCount: count,
+          seed,
+        }
     setStarting(true)
     setStartError(null)
     try {
@@ -147,6 +172,8 @@ export function PuzzlesPage() {
         creatorPlayerId: readPlayerId(),
         creatorDisplayName: name,
         setup,
+        rotationEnabled: usingSave?.rotationEnabled ?? false,
+        saveJson: usingSave?.raw,
       })
       event('bootstrap', 'puzzle_create', {
         [SESSION_ID_ATTR]: sessionId,
@@ -192,8 +219,24 @@ export function PuzzlesPage() {
 
   function pickGalleryImage(url: string) {
     setImageUrl(url)
+    setLoadedSave(null)
     setGalleryOpen(false)
     galleryButtonRef.current?.focus()
+  }
+
+  async function onSaveFile(file: File) {
+    const text = await file.text()
+    const save = parseGameSave(text)
+    if (!save) {
+      setLoadedSave(null)
+      setSaveError('That file is not a version 1 game save.')
+      return
+    }
+    setSaveError(null)
+    setLoadedSave({ name: file.name, save })
+    setImageUrl(save.imageUrl)
+    setPieceCount(String(save.pieceCount))
+    setSeed(save.seed)
   }
 
   return (
@@ -218,7 +261,10 @@ export function PuzzlesPage() {
               <span>{text.imageUrl}</span>
               <input
                 value={imageUrl}
-                onChange={(event) => setImageUrl(event.target.value)}
+                onChange={(event) => {
+                  setImageUrl(event.target.value)
+                  setLoadedSave(null)
+                }}
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
@@ -263,7 +309,10 @@ export function PuzzlesPage() {
               <span>{text.pieces}</span>
               <input
                 value={pieceCount}
-                onChange={(event) => setPieceCount(event.target.value)}
+                onChange={(event) => {
+                  setPieceCount(event.target.value)
+                  setLoadedSave(null)
+                }}
                 inputMode="numeric"
               />
             </label>
@@ -295,6 +344,39 @@ export function PuzzlesPage() {
                 <dd>{seed}</dd>
               </div>
             </dl>
+            {import.meta.env.DEV ? (
+              <div className="dev-load">
+                <label className="button">
+                  Load save
+                  <input
+                    className="dev-load__file"
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      event.target.value = ''
+                      if (file) void onSaveFile(file)
+                    }}
+                  />
+                </label>
+                {loadedSave ? (
+                  <p className="muted">
+                    {loadedSave.name} — groups and piece positions will be
+                    restored.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {saveSizeMismatch && (
+              <p className="banner banner--error" role="alert">
+                Image size does not match the save file.
+              </p>
+            )}
+            {saveError && (
+              <p className="banner banner--error" role="alert">
+                {saveError}
+              </p>
+            )}
             {imageFailed && (
               <p className="banner banner--error" role="alert">
                 {text.imageError}

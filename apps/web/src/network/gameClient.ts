@@ -146,6 +146,10 @@ export async function createGame(input: {
   creatorPlayerId: string
   creatorDisplayName: string
   setup: PuzzleSetup
+  /** From a dev save document. Omitted on a fresh puzzle. */
+  rotationEnabled?: boolean
+  /** Original save file. The server restores groups and poses from it. */
+  saveJson?: string
 }): Promise<CreateGameResult> {
   return withSpan(
     'networking',
@@ -173,7 +177,9 @@ export async function createGame(input: {
           imageHeight: input.setup.imageHeight,
           pieceCount: input.setup.pieceCount,
           seed: input.setup.seed,
+          rotationEnabled: input.rotationEnabled ?? false,
         },
+        ...(input.saveJson ? { saveJson: input.saveJson } : {}),
       })
       const result = {
         gameId: raw.gameId,
@@ -184,6 +190,38 @@ export async function createGame(input: {
       }
       span.setAttributes({ cols: result.cols, rows: result.rows })
       return result
+    },
+    { [SESSION_ID_ATTR]: input.gameId },
+  )
+}
+
+export async function saveGame(input: {
+  gameId: string
+  playerId: string
+}): Promise<{ saveJson: string; filename: string }> {
+  return withSpan(
+    'networking',
+    'game_save',
+    async (span) => {
+      span.setAttributes({
+        [SESSION_ID_ATTR]: input.gameId,
+        [PLAYER_ID_ATTR]: input.playerId,
+      })
+      const raw = await postJson<{ saveJson?: string; filename?: string }>(
+        '/v1/game/save',
+        { gameId: input.gameId, playerId: input.playerId },
+      )
+      if (typeof raw.saveJson !== 'string' || raw.saveJson === '') {
+        throw new GameHttpError(
+          502,
+          'bad_response',
+          'Save response missing document',
+        )
+      }
+      return {
+        saveJson: raw.saveJson,
+        filename: raw.filename || `jigsaw-${input.gameId}.json`,
+      }
     },
     { [SESSION_ID_ATTR]: input.gameId },
   )

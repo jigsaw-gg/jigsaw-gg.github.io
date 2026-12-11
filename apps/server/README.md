@@ -111,6 +111,7 @@ Unary RPCs for browsers. `POST` with JSON (`Content-Type: application/json`, cam
 | `POST /game.v1.GameSession/GetGame`    | `POST /v1/game/get`, `GET /v1/game/{game_id}` |
 | `POST /game.v1.GameSession/JoinGame`   | `POST /v1/game/join`                          |
 | `POST /game.v1.GameSession/LeaveGame`  | `POST /v1/game/leave`                         |
+| `POST /game.v1.GameSession/SaveGame`   | `POST /v1/game/save`                          |
 | `POST /relay.v1.RelayControl/Ping`     | `POST /v1/relay/ping`                         |
 
 Play stays on WS `/game` or WT `/game` (not these unary paths).

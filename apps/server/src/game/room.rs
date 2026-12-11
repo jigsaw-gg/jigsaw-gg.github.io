@@ -56,7 +56,6 @@ pub struct RoomState {
     pub game_id: String,
     setup: PuzzleSetup,
     cols: u32,
-    #[allow(dead_code)]
     rows: u32,
     cell_w: f32,
     cell_h: f32,
@@ -190,6 +189,16 @@ impl RoomState {
     fn bump_board_rev(&mut self) {
         self.board.board_rev = self.board.board_rev.wrapping_add(1);
     }
+
+    pub fn has_player(&self, player_id: &str) -> bool {
+        self.players.contains_key(player_id)
+    }
+
+    /// Resting board only. In-progress grabs stay on the hold trajectory and
+    /// are not part of the document.
+    pub fn save_document(&self) -> Result<String, String> {
+        crate::game::save::document_from_board(&self.setup, self.cols, self.rows, &self.board)
+    }
 }
 
 pub enum RoomCommand {
@@ -227,6 +236,7 @@ pub struct RoomHandle {
 }
 
 impl RoomHandle {
+    #[allow(clippy::too_many_arguments)]
     pub fn spawn(
         game_id: String,
         setup: PuzzleSetup,
@@ -235,8 +245,9 @@ impl RoomHandle {
         presentation_delay_ms: u32,
         sync_profile: SyncProfile,
         relay_extra_pose_ticks: bool,
+        saved_board: Option<BoardSnapshot>,
     ) -> Arc<Self> {
-        let state = Arc::new(Mutex::new(RoomState::new(
+        let mut state = RoomState::new(
             game_id.clone(),
             setup,
             cols,
@@ -244,7 +255,11 @@ impl RoomHandle {
             presentation_delay_ms,
             sync_profile,
             relay_extra_pose_ticks,
-        )));
+        );
+        if let Some(board) = saved_board {
+            state.board = board;
+        }
+        let state = Arc::new(Mutex::new(state));
         let (cmd_tx, cmd_rx) = mpsc::channel(512);
         let handle = Arc::new(Self {
             state: state.clone(),

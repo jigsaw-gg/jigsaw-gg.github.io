@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import type { Placement } from '../../../world/placement.ts'
@@ -20,6 +21,7 @@ export function PuzzleBoard({
   showWireTracks,
   wireTracks,
   onWireTracksPrefChange,
+  devSave,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -36,6 +38,7 @@ export function PuzzleBoard({
   showWireTracks?: boolean
   wireTracks?: readonly WireTraceTrack[]
   onWireTracksPrefChange?: (enabled: boolean) => void
+  devSave?: ReactNode
 }) {
   return (
     <PuzzleTable
@@ -55,6 +58,7 @@ export function PuzzleBoard({
       showWireTracks={showWireTracks}
       wireTracks={wireTracks}
       onWireTracksPrefChange={onWireTracksPrefChange}
+      devSave={devSave}
     />
   )
 }

@@ -12,10 +12,11 @@ use tracing::{info, warn};
 use crate::game::constants::GAME_TTL;
 use crate::game::grid::{choose_grid, setups_equivalent, validate_setup};
 use crate::game::room::{PlayerOut, RoomHandle};
+use crate::game::save::parse_document;
 use crate::proto::game::v1::{
     BoardSnapshot, CreateGameRequest, CreateGameResponse, GetGameResponse, JoinGameRequest,
-    JoinGameResponse, LeaveGameResponse, PlayEndpoints, PlayerInfo, PuzzleSetup, TransportKind,
-    TransportPreference,
+    JoinGameResponse, LeaveGameResponse, PlayEndpoints, PlayerInfo, PuzzleSetup, SaveGameResponse,
+    TransportKind, TransportPreference,
 };
 
 #[derive(Debug, Clone)]
@@ -28,6 +29,8 @@ pub struct GameDefinition {
     pub created_at_ms: i64,
     pub last_activity_at: Instant,
     pub expires_at: Instant,
+    /// Resting board applied when the live room is first created.
+    pub saved_board: Option<BoardSnapshot>,
 }
 
 impl GameDefinition {
@@ -128,11 +131,7 @@ impl GameStore {
     }
 
     pub fn create_game(&self, req: CreateGameRequest) -> Result<CreateGameResponse, StoreError> {
-        let setup = req
-            .setup
-            .ok_or(StoreError::Invalid("setup required".into()))?;
-        validate_setup(&setup).map_err(StoreError::Invalid)?;
-
+        let (setup, saved_board) = resolve_create(&req).map_err(StoreError::Invalid)?;
         let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
         let game_id = if req.game_id.is_empty() {
             new_game_id()
@@ -172,6 +171,7 @@ impl GameStore {
             created_at_ms: now_ms(),
             last_activity_at: now,
             expires_at: now + GAME_TTL,
+            saved_board,
         };
 
         self.inner.definitions.insert(game_id.clone(), def.clone());
@@ -211,7 +211,7 @@ impl GameStore {
             return Err(StoreError::Invalid("game_id and player_id required".into()));
         }
 
-        let (setup, cols, rows, expires_at_ms) = {
+        let (setup, cols, rows, expires_at_ms, saved_board) = {
             let mut def = self
                 .inner
                 .definitions
@@ -221,10 +221,16 @@ impl GameStore {
                 return Err(StoreError::Expired);
             }
             def.touch();
-            (def.setup.clone(), def.cols, def.rows, def.expires_at_ms())
+            (
+                def.setup.clone(),
+                def.cols,
+                def.rows,
+                def.expires_at_ms(),
+                def.saved_board.clone(),
+            )
         };
 
-        let room = self.ensure_room(&req.game_id, setup.clone(), cols, rows);
+        let room = self.ensure_room(&req.game_id, setup.clone(), cols, rows, saved_board);
         room.register_player(req.player_id.clone(), req.display_name.clone())
             .await
             .map_err(StoreError::Invalid)?;
@@ -261,12 +267,33 @@ impl GameStore {
         Ok(LeaveGameResponse {})
     }
 
+    pub async fn save_game(
+        &self,
+        game_id: &str,
+        player_id: &str,
+    ) -> Result<SaveGameResponse, StoreError> {
+        if game_id.is_empty() || player_id.is_empty() {
+            return Err(StoreError::Invalid("game_id and player_id required".into()));
+        }
+        let room = self.room(game_id).ok_or(StoreError::NotFound)?;
+        let state = room.state.lock().await;
+        if !state.has_player(player_id) {
+            return Err(StoreError::Invalid("player is not in this game".into()));
+        }
+        let save_json = state.save_document().map_err(StoreError::Invalid)?;
+        Ok(SaveGameResponse {
+            save_json,
+            filename: format!("jigsaw-{game_id}.json"),
+        })
+    }
+
     fn ensure_room(
         &self,
         game_id: &str,
         setup: PuzzleSetup,
         cols: u32,
         rows: u32,
+        saved_board: Option<BoardSnapshot>,
     ) -> Arc<RoomHandle> {
         if let Some(existing) = self.inner.rooms.get(game_id) {
             return existing.clone();
@@ -279,6 +306,7 @@ impl GameStore {
             self.inner.presentation_delay_ms,
             self.inner.sync_profile,
             self.inner.relay_extra_pose_ticks,
+            saved_board,
         );
         self.inner.rooms.insert(game_id.to_string(), room.clone());
         info!(%game_id, "live room created");
@@ -314,10 +342,11 @@ impl GameStore {
         let setup = def.setup.clone();
         let cols = def.cols;
         let rows = def.rows;
+        let saved_board = def.saved_board.clone();
         drop(def);
 
         self.touch_activity(game_id);
-        let room = self.ensure_room(game_id, setup, cols, rows);
+        let room = self.ensure_room(game_id, setup, cols, rows, saved_board);
         let attached = room
             .attach(player_id.to_string(), display_name.to_string(), out)
             .await
@@ -403,6 +432,28 @@ fn nibble(n: u8) -> u8 {
     if n < 10 { b'0' + n } else { b'A' + (n - 10) }
 }
 
+/// A save document supplies setup and the resting board. A request setup, when
+/// its image URL is set, must describe the same puzzle.
+fn resolve_create(req: &CreateGameRequest) -> Result<(PuzzleSetup, Option<BoardSnapshot>), String> {
+    let save_json = req.save_json.trim();
+    if save_json.is_empty() {
+        let setup = req
+            .setup
+            .clone()
+            .ok_or_else(|| "setup required".to_string())?;
+        validate_setup(&setup)?;
+        return Ok((setup, None));
+    }
+    let parsed = parse_document(save_json)?;
+    if let Some(requested) = req.setup.as_ref()
+        && !requested.image_url.is_empty()
+        && !setups_equivalent(requested, &parsed.setup)
+    {
+        return Err("setup does not match the save document".into());
+    }
+    Ok((parsed.setup, Some(parsed.board)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -420,6 +471,7 @@ mod tests {
                 seed: 5,
                 rotation_enabled,
             }),
+            save_json: String::new(),
         }
     }
 
@@ -441,5 +493,96 @@ mod tests {
                 .unwrap()
                 .rotation_enabled
         );
+    }
+
+    #[tokio::test]
+    async fn save_round_trip_restores_groups_and_positions() {
+        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
+        let created = store.create_game(request(false)).unwrap();
+        let join = JoinGameRequest {
+            game_id: created.game_id.clone(),
+            player_id: "p1".into(),
+            display_name: "P1".into(),
+            preferred_transport: TransportPreference::Websocket as i32,
+        };
+        let joined = store.join_game(join).await.unwrap();
+        let live = joined.board.unwrap();
+        let saved = store.save_game(&created.game_id, "p1").await.unwrap();
+        assert!(saved.filename.ends_with(".json"));
+
+        let loaded_id = "loaded";
+        store
+            .create_game(CreateGameRequest {
+                game_id: loaded_id.into(),
+                creator_player_id: "p2".into(),
+                creator_display_name: "P2".into(),
+                setup: created.setup.clone(),
+                save_json: saved.save_json,
+            })
+            .unwrap();
+        let restored = store
+            .join_game(JoinGameRequest {
+                game_id: loaded_id.into(),
+                player_id: "p2".into(),
+                display_name: "P2".into(),
+                preferred_transport: TransportPreference::Websocket as i32,
+            })
+            .await
+            .unwrap()
+            .board
+            .unwrap();
+        assert_eq!(restored.pieces.len(), live.pieces.len());
+        for (got, want) in restored.pieces.iter().zip(&live.pieces) {
+            assert_eq!(got.piece_index, want.piece_index);
+            assert_eq!(
+                (got.x_q, got.y_q, got.group_id),
+                (want.x_q, want.y_q, want.group_id)
+            );
+            assert_eq!(got.rotation, want.rotation);
+        }
+    }
+
+    #[tokio::test]
+    async fn save_rejects_a_player_who_has_not_joined() {
+        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
+        let created = store.create_game(request(false)).unwrap();
+        assert!(matches!(
+            store.save_game(&created.game_id, "p1").await,
+            Err(StoreError::NotFound)
+        ));
+        store
+            .join_game(JoinGameRequest {
+                game_id: created.game_id.clone(),
+                player_id: "p1".into(),
+                display_name: "P1".into(),
+                preferred_transport: 0,
+            })
+            .await
+            .unwrap();
+        assert!(matches!(
+            store.save_game(&created.game_id, "other").await,
+            Err(StoreError::Invalid(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn create_rejects_a_save_whose_setup_disagrees() {
+        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
+        let created = store.create_game(request(false)).unwrap();
+        let setup = created.setup.unwrap();
+        let board = crate::game::grid::initial_board(&setup, created.cols, created.rows);
+        let save_json =
+            crate::game::save::document_from_board(&setup, created.cols, created.rows, &board)
+                .unwrap();
+        let mut other = setup.clone();
+        other.seed = other.seed.wrapping_add(1);
+        let err = store.create_game(CreateGameRequest {
+            game_id: "other".into(),
+            creator_player_id: "p1".into(),
+            creator_display_name: "P1".into(),
+            setup: Some(other),
+            save_json,
+        });
+        assert!(matches!(err, Err(StoreError::Invalid(_))));
     }
 }

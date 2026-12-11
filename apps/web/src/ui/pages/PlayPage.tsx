@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { PuzzleBoard } from '../board/puzzleTable/index.ts'
+import { DevGameSaveButton } from '../components/DevGameSaveButton.tsx'
 import { localizeError } from '../i18n/errors.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import type { Messages } from '../i18n/types.ts'
@@ -405,6 +406,9 @@ function PlaySession({
           >
             {text.play}
           </button>
+          {import.meta.env.DEV && phase === 'live' ? (
+            <DevGameSaveButton gameId={sessionId} playerId={playerId} />
+          ) : null}
         </section>
         <dl className="facts">
           <div>
@@ -487,6 +491,15 @@ function PlaySession({
               enabled,
             })
           }}
+          devSave={
+            import.meta.env.DEV ? (
+              <DevGameSaveButton
+                gameId={sessionId}
+                playerId={playerId}
+                className="play-mode__save"
+              />
+            ) : undefined
+          }
         />
       )}
     </>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
 import { FullscreenButton } from '../../components/FullscreenButton.tsx'
 import { WinCelebration } from '../../components/WinCelebration.tsx'
@@ -65,6 +65,7 @@ export function PuzzleTable({
   showWireTracks,
   wireTracks,
   onWireTracksPrefChange,
+  devSave,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -81,6 +82,7 @@ export function PuzzleTable({
   showWireTracks?: boolean
   wireTracks?: readonly WireTraceTrack[]
   onWireTracksPrefChange?: (enabled: boolean) => void
+  devSave?: ReactNode
 }) {
   const { messages } = useI18n()
   const model = useMemo(() => buildPuzzle(setup), [setup])
@@ -935,6 +937,7 @@ export function PuzzleTable({
         >
           {messages.play.back}
         </button>
+        {devSave}
         <FullscreenButton className="play-mode__fullscreen" />
         {panStick ? <ThumbStick stick={panStick} /> : null}
         {cruiseStick ? <ThumbStick stick={cruiseStick} /> : null}

@@ -4,6 +4,7 @@ export {
   getGame,
   joinGame,
   leaveGame,
+  saveGame,
   GameHttpError,
   type BoardSnapshotJson,
   type CreateGameResult,
