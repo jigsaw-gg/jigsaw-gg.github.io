@@ -10,7 +10,7 @@ apps/server/   jigsaw-gg-server (Rust)
 proto/         wire contracts (game + relay)
 ```
 
-Contributor and agent documentation: **[`AGENTS.md`](AGENTS.md)**. Server API and ports: **[`apps/server/README.md`](apps/server/README.md)**. On-site LLM summary (not the repo guide): `apps/web/public/agents.md` → `/agents.md` when deployed.
+Contributor and agent documentation: **[`AGENTS.md`](AGENTS.md)**. Server API and ports: **[`apps/server/README.md`](apps/server/README.md)**. World sync profiles (`repaired` / `relay`): **[`docs/world-sync-profiles.md`](docs/world-sync-profiles.md)**. On-site LLM summary (not the repo guide): `apps/web/public/agents.md` → `/agents.md` when deployed.
 
 ## Prerequisites
 

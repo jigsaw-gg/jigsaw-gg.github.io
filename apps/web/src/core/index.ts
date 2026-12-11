@@ -1,5 +1,13 @@
 /** Shared constants and pure helpers. See `dev/architecture.md`. */
-export { createUlidLikeId, ULID_LIKE, ULID_LIKE_LENGTH } from './id.ts'
+export {
+  CROCKFORD_BASE32_ALPHABET,
+  CROCKFORD_BASE32_ID,
+  CROCKFORD_BASE32_ID_LENGTH,
+  createCrockfordBase32Id,
+  createUlidLikeId,
+  ULID_LIKE,
+  ULID_LIKE_LENGTH,
+} from './id.ts'
 export {
   GAME_HTTP_BASE,
   GAME_WEBSOCKET_BASE,

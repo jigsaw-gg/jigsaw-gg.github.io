@@ -44,13 +44,17 @@ Target layout under `apps/web/src/`: `core`, `otel`, `network`, `jigsaw`, `world
 
 ## Dev server port
 
-A git worktree does not use Vite's default port. Setup (`.cursor/worktrees.json` → `scripts/setup-worktree.sh`) picks a free port in 20000–49999 and writes it to `.worktree-port`, then runs `npm ci` when `node_modules/.bin/vite` is missing. `.worktree-port` is gitignored and stays with the worktree. Vite reads it and binds `127.0.0.1` with `strictPort`, so the server will not move to another port if this one is busy.
+A git worktree does not use Vite's default port. Setup (`.cursor/worktrees.json` → `scripts/setup-worktree.sh`) picks a free port in 20000–49999 and writes it to `.worktree-port`, then ensures `node_modules/.bin/vite` exists. `.worktree-port` is gitignored and stays with the worktree. Vite reads it and binds `127.0.0.1` with `strictPort`, so the server will not move to another port if this one is busy.
+
+When Vite is missing, setup first tries to **symlink** `node_modules` from the main checkout (`ROOT_WORKTREE_PATH` when set, otherwise `dirname` of `git rev-parse --git-common-dir`) if that tree has Vite and `package-lock.json` matches the worktree. Otherwise it runs `npm ci` (~40s locally). Set `WORKTREE_NODE_MODULES=install` in the worktree to force `npm ci`. Do not run `npm install` in a worktree that uses a shared symlink — it mutates the main checkout's `node_modules`.
+
+When the donor checkout has a debug build under `apps/server/target/` and `apps/server/Cargo.lock` matches this worktree, setup **symlinks** that `target/` from the donor (same idea as `node_modules`). The next `./manage.sh run-rust-server-local` reuses compiled dependencies and only rebuilds crates whose sources changed. Set `WORKTREE_CARGO_TARGET=local` to keep a private `target/` per worktree. Concurrent `cargo` in the donor and a linked worktree shares one target dir (Cargo file locks serialize builds).
 
 The main checkout has no `.worktree-port`. There, `npm run dev` binds **5174** on `127.0.0.1` (`strictPort`).
 
 When working in a worktree:
 
-- Run `bash scripts/setup-worktree.sh` from the worktree root after `git worktree add` (or rely on `.cursor/worktrees.json`). It keeps an existing `.worktree-port` and installs deps when Vite is absent. Do not expect the main checkout's `node_modules` to be available.
+- Run `bash scripts/setup-worktree.sh` from the worktree root after `git worktree add` (or rely on `.cursor/worktrees.json`). It keeps an existing `.worktree-port` and links or installs deps when Vite is absent. Keep `npm ci` current in the main checkout so worktrees can symlink; after lockfile changes on a feature branch, setup falls back to `npm ci` in that worktree.
 - Read `.worktree-port` before starting the dev server or opening the app. The URL is `http://127.0.0.1:<port>/`.
 - Run `npm run dev` or `vite` with no `--port` flag, so the worktree port is the one that is used.
 
@@ -69,12 +73,14 @@ The browser exports traces directly to OpenObserve over OTLP/HTTP when
 `OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`).
 
 `OTEL_ENABLED_FOR` is a semicolon-separated category list
-(`bootstrap`, `networking`, `piece-logic`, `input`). Empty or `all` enables
-every category. Call sites always use `withSpan` / `event` / `startSpan` from
+(`bootstrap`, `networking`, `piece-logic`, `input`, `presentation`). Empty or
+`all` enables every category. High-rate observer paints (`cursor_remote`,
+`piece_remote`, `game_wire_hold_offset_drift`) use `presentation` so local
+default can omit them while keeping `input` for drag/local pointer spans. Call sites always use `withSpan` / `event` / `startSpan` from
 `apps/web/src/otel/` — they never branch on whether OTEL is on; the helpers no-op when
 the endpoint is missing or the category is filtered.
 
-Every span carries `jigsaw.tab.id` (new ULID-like id per document load). While
+Every span carries `jigsaw.tab.id` (5-char Crockford Base32 id per document load). While
 a play session is mounted, spans also carry `jigsaw.session.id`. A small
 bottom-left overlay shows those ids in local/dev when OTEL is configured; it
 is omitted from production / GitHub Pages builds.
@@ -87,7 +93,8 @@ the published bundle. OpenObserve must allow browser CORS for local ingest.
 
 Local client and `jigsaw-gg-server` both export into the same traces stream
 (`default`, org `default`). Use the `user-openobserve` MCP (`SearchSQL` with
-`type: "traces"`). Attribute dots flatten to underscores in SQL columns.
+`type: "traces"`). **SQL uses underscores, not dots:** OTLP `my.attr` → column
+`my_attr` (see [`dev/otel-attrs.md`](dev/otel-attrs.md)).
 `start_time` / `end_time` are **microseconds**; prefer the last 1–2 hours (or
 `StreamSchema` → `doc_time_min` / `doc_time_max` when unsure).
 
@@ -101,18 +108,18 @@ Local client and `jigsaw-gg-server` both export into the same traces stream
 - Prefer a count / `GROUP BY` first
   (`jigsaw_session_id = '…' OR game_id = '…'`) to confirm the window, then
   aggregates (`histogram(_timestamp, '1 second')`, min/max/avg of `x`/`y`).
-  Do not dump raw `cursor.local` / `cursor.remote` rows unless aggregates are
+  Do not dump raw `cursor_local` / `cursor_remote` rows unless aggregates are
   not enough.
-- Client session filter: `jigsaw_session_id`. Server: `game_id`. Same string;
-  OR them when scanning both services in one query.
+- Session filter: `jigsaw_session_id = '<SESSION_ID>'` on both services (add
+  `OR game_id = '…'` only for server spans ingested before canonical attrs).
 
 **Ids (from the bottom-left OTEL overlay or a bug report):**
 
-| Overlay / URL         | Client column                                             | Server column                   |
-| --------------------- | --------------------------------------------------------- | ------------------------------- |
-| Session / play `?id=` | `jigsaw_session_id` (also `jigsaw_game_id` on some spans) | `game_id` — same string         |
-| Tab                   | `jigsaw_tab_id`                                           | _(none — server has no tab id)_ |
-| Player (NanoID)       | `jigsaw_player_id`                                        | `player_id`                     |
+| Overlay / URL         | Client column       | Server column                         |
+| --------------------- | ------------------- | ------------------------------------- |
+| Session / play `?id=` | `jigsaw_session_id` | `jigsaw_session_id` (also `game_id`)  |
+| Tab                   | `jigsaw_tab_id`     | _(none — server has no tab id)_       |
+| Player                | `jigsaw_player_id`  | `jigsaw_player_id` (also `player_id`) |
 
 Every browser span also carries build stamps from the active bundle (inlined at
 `vite` dev-server start / `npm run build`): `web_commit_sha` (full `HEAD`) and
@@ -128,13 +135,37 @@ full reload when the digest changes (no manual `npm run dev` restart). Editing
 (repo root). If a bug report’s `web_files_sha` does not match your tree, you are
 not reproducing their client build.
 
-`service_name`: browser = `jigsaw-gg`, server = `jigsaw-gg-server`.
+`service_name`: browser = `jigsaw_gg`, server = `jigsaw_gg_server`.
 
 When interpreting traces, follow [`.cursor/rules/003-telemetry.mdc`](.cursor/rules/003-telemetry.mdc):
 prefer evidence over guesses; say when confidence is low and what extra spans or
 a repeat session would clarify.
 
 ### OTEL search hints
+
+**Local session report (no MCP):** `./scripts/otel_investigate.py session <SESSION_ID>`
+with optional `--mover-tab` / `--observer-tab` — pulls OpenObserve via repo `.env`,
+lists tick gaps, clock regressions, and mover→server→observer pipeline join.
+**Wall / export time:** `otel_investigate.py` prefers OTLP **`start_time`** (when the
+span was created in the tab) for timelines and tick gaps. OpenObserve **`_timestamp`**
+is **ingest / index** time and can lag **`start_time`** by seconds on a background
+observer tab (browser `BatchSpanProcessor` ~1s batch + throttled timers). A window
+that looks empty by ingest time can still mean **delayed export**, not zero ticks.
+**Overlay band (mover 10–20 s):** `--overlay-s 10-20` maps mover envelope
+`jigsaw_session_elapsed_ms` on `tick_ingress` to a **wall window**, compares observer
+**event vs ingest** counts, and prints a diagnosis (`OBSERVER_LATE_JOIN`,
+`OBSERVER_TICK_STARVATION`, `OBSERVER_EXPORT_BACKLOG`, `OBSERVER_NOT_IN_PLAY`, etc.).
+Optional `--overlay-tab`.
+**Wall filter:** `--wall-s 18-22` filters on **event** wall time (not overlay clock).
+Subcommands: `join`, `timeline`, `coords`, `tick-gaps`, `pull`.
+Server join needs `jigsaw-gg-server` spans with `jigsaw_session_id` (local server
+OTEL on with repo `.env`).
+
+**Dev `tmp/browser.log`:** Vite `browserLogPlugin` appends hooked `console.*` from
+each dev tab (`:port` prefix). Unfocused play logs `otel.diag` lines
+(`tick_rx`, `export_pulse`, `flush_ok` / `flush_fail`) via `fetch` with
+`keepalive` — use this to verify the unfocused window still runs JS and attempts
+OTLP flush even when OpenObserve looks empty. `rg 'otel\\.diag' tmp/browser.log`
 
 **Investigation order:** (1) `COUNT(*)` / `GROUP BY jigsaw_tab_id` for the
 session window — fix `end_time` if zero rows; (2) `DISTINCT web_files_sha` on
@@ -143,15 +174,17 @@ any client span; (3) map `jigsaw_tab_id` → `jigsaw_player_id` (step 3 below);
 
 **Time bounds:** `_timestamp`, `start_time`, and `end_time` in MCP queries are
 **microseconds** since epoch (`Date.now() * 1000` from JS). Anchor a tight
-window on mover `piece.drag_start` / `piece.drag_end` `_timestamp`s, then add
+window on mover `piece_drag_start` / `piece_drag_end` `_timestamp`s, then add
 slack for observer presentation lag.
 
-**Cross-service OR** (one game id):
+**Cross-service filter** (canonical `jigsaw.session.id`; see [`dev/otel-attrs.md`](dev/otel-attrs.md)):
 
 ```sql
-WHERE (service_name = 'jigsaw-gg' AND jigsaw_session_id = '<SESSION_ID>')
-   OR (service_name = 'jigsaw-gg-server' AND game_id = '<SESSION_ID>')
+WHERE jigsaw_session_id = '<SESSION_ID>'
+   OR game_id = '<SESSION_ID>'
 ```
+
+(`game_id` / `player_id` on server are legacy duplicates of `jigsaw.session.id` / `jigsaw.player.id`.)
 
 **Stamps on a session** (which tabs saw which bundle):
 
@@ -163,7 +196,7 @@ WHERE jigsaw_session_id = '<SESSION_ID>'
   AND web_files_sha != ''
 ```
 
-**Observer remote piece** (`operation_name = 'piece.remote'`, ~20 Hz on observer
+**Observer remote piece** (`operation_name = 'piece_remote'`, ~20 Hz on observer
 only). SQL column names follow event fields; if a name 404s, check
 `StreamSchema` (camelCase fields often land as lowercase, e.g. `gapPx` →
 `gappx`):
@@ -178,15 +211,31 @@ SELECT
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_tab_id = '<OBSERVER_TAB_ID>'
-  AND operation_name = 'piece.remote'
+  AND operation_name = 'piece_remote'
   AND _timestamp BETWEEN <DRAG_START_US> AND <DRAG_END_US>
 GROUP BY t
 ORDER BY t ASC
 ```
 
 Flat `max_gap` with `presentationphase = 'settling'` for seconds after mover
-`piece.drag_end` → presentation smoother / wire handoff stall (compare `restx` /
+`piece_drag_end` → presentation smoother / wire handoff stall (compare `restx` /
 `resty` to painted `x`/`y` on the same rows).
+
+While `presentationphase = 'holding'`, `gluegappx` on `piece_remote` should stay
+near **0** (piece glued to cursor + frozen offset). Spikes →
+`game_presentation_glue_break`; wire reorder during hold →
+`game_wire_cursor_jump_rejected` (includes `jumpPx`, `paintedX`/`Y`, `wireX`/`Y`,
+`presentationPhase`) / `game_wire_cursor_tracking_resync` (smoother reset while
+`tracking`) / `game_presentation_cursor_stuck` (painted flat, wire moved) /
+`game_wire_hold_offset_drift` (category `presentation`).
+Toggle `game_debug_wire_tracks` when using the dev **Wire tracks (1s)** overlay
+(records post-ingress wire — same filter as presentation). Spike samples dropped
+on the tick → `game_wire_cursor_tick_rejected` (`networking`). Stale glitch
+traffic on the board stream →
+`game_tick_stale`, `game_tick_board_regressed`, `game_tick_piece_rev_stale`
+(category `networking`). Mover release is correlated via `game_release_send`
+(`lastworldtickid`, `lastboardrev`). Server `move_held` spans carry `accepted`
+(false = client sent motion after hold ended).
 
 **Presentation phase edges** (sparse, good for hold/release boundaries):
 
@@ -194,36 +243,47 @@ Flat `max_gap` with `presentationphase = 'settling'` for seconds after mover
 SELECT _timestamp, phase, gappx, remoteplayerid
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
-  AND operation_name = 'game.presentation.phase'
+  AND operation_name = 'game_presentation_phase'
 ORDER BY _timestamp ASC
 ```
 
-**Remote cursor vs wire target** (observer, same throttle as `piece.remote`):
+**Release handshake (category `presentation`):**
+
+| `operation_name`                    | When                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `game_presentation_release_tick`    | First tick after remote hold clears (rest anchor + `presentationPhase`)       |
+| `game_presentation_phase`           | `settling_start`, `settling_complete`, `grab_committed` (`phase` column)      |
+| `game_presentation_piece_pose_jump` | Painted remote anchor moved ≥2.5px between samples (phase + rest gap on span) |
+
+Local helper: `./scripts/otel_investigate.py release <SESSION_ID> --observer-tab <TAB>` anchors on the server `release` span and prints `piece_remote` steps, phase rows, and `piece_pose_jump` hits in a ±800ms window.
+
+**Remote cursor vs wire target** (observer, same throttle as `piece_remote`):
 
 ```sql
 SELECT _timestamp, x, y, targetx, targety, remoteplayerid
 FROM "default"
 WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_tab_id = '<OBSERVER_TAB_ID>'
-  AND operation_name = 'cursor.remote'
+  AND operation_name = 'cursor_remote'
   AND _timestamp BETWEEN <T0> AND <T1>
 ORDER BY _timestamp ASC
 ```
 
 Sane `targetx`/`targety` with jumping `x`/`y` → smoother presentation, not bad
-server poses. Mover tab should show `cursor.local` in the same interval; gaps
-in `cursor.local` with continuing `cursor.remote` are off-board / leave-window
+server poses. Mover tab should show `cursor_local` in the same interval; gaps
+in `cursor_local` with continuing `cursor_remote` are off-board / leave-window
 windows.
 
 | Symptom (observer)                       | What to compare                                                                                     |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Piece frozen mid-drag                    | Mover `cursor.local` + server `move_held` vs observer `piece.remote` `gappx` during `holding`       |
+| Piece frozen mid-drag                    | Mover `cursor_local` + server `move_held` vs observer `piece_remote` `gappx` during `holding`       |
 | Piece short of destination after release | `settling` + high flat `gappx`; `restx`/`resty` vs final server `release` / tick rest               |
-| Teleport on new drag                     | New `game.presentation.phase` `holding` while prior `settling` still shows large `gappx`            |
-| Cursor flies to corner                   | Mover `cursor.local` negative or huge `y` near `piece.drag_end`; observer `cursor.remote` `target*` |
+| Teleport on new drag                     | New `game_presentation_phase` `holding` while prior `settling` still shows large `gappx`            |
+| Cursor flies to corner                   | Mover `cursor_local` negative or huge `y` near `piece_drag_end`; observer `cursor_remote` `target*` |
 
-**Categories:** remote piece/cursor spans need `input` in `OTEL_ENABLED_FOR`
-(local default often includes `input`; empty / `all` enables everything).
+**Categories:** remote piece/cursor spans need `presentation` in
+`OTEL_ENABLED_FOR` (local default often includes `input` only; add
+`presentation` when debugging observer paints under glitch).
 
 **1. Client spans for a session (all tabs):**
 
@@ -236,19 +296,19 @@ ORDER BY _timestamp ASC
 ```
 
 **2. One tab only:** add `AND jigsaw_tab_id = '<TAB_ID>'`. Useful operations:
-`piece.drag_start` / `piece.drag_end`, `game.claim.send` / `game.claim.result`,
-`game.play.connect`, `game.play.welcome`, `game.presence`.
+`piece_drag_start` / `piece_drag_end`, `game_claim_send` / `game_claim_result`,
+`game_play_connect`, `game_play_welcome`, `game_presence`.
 
-Cursor path (category `input`, ~20 Hz max): mover tab emits `cursor.local`
-(`x`/`y` human pointer). Observer tab emits `cursor.remote` (`x`/`y` after
+Cursor path (category `input`, ~20 Hz max): mover tab emits `cursor_local`
+(`x`/`y` human pointer). Observer tab emits `cursor_remote` (`x`/`y` after
 presentation smoother, `targetX`/`targetY` delayed chase point from
 `MousePathSmoother`, `remotePlayerId`). A sane `target*` with wild `x`/`y`
 points at the smoother, not the wire. Compare the same wall-clock window
-across both `jigsaw_tab_id`s; stationary mover gaps (no `cursor.local`) with
-continuing `cursor.remote` are the usual bounce/lag windows.
+across both `jigsaw_tab_id`s; stationary mover gaps (no `cursor_local`) with
+continuing `cursor_remote` are the usual bounce/lag windows.
 
-Observer tab also emits `piece.remote` (~20 Hz, same throttle as
-`cursor.remote`): painted hold **anchor** `x`/`y`, authoritative resting
+Observer tab also emits `piece_remote` (~20 Hz, same throttle as
+`cursor_remote`): painted hold **anchor** `x`/`y`, authoritative resting
 `restX`/`restY`, overlay `gapPx`, `presentationPhase`
 (`holding` / `settling` / `tracking`), plus `cursorX`/`cursorY` and
 `offsetX`/`offsetY`. Large `gapPx` on release pinpoints piece snap vs
@@ -264,23 +324,23 @@ WHERE jigsaw_session_id = '<SESSION_ID>'
   AND jigsaw_player_id != ''
 ```
 
-Prefer rows like `game.session.live`, `game.world.ready`, or `game.join`.
+Prefer rows like `game_session_live`, `game_world_ready`, or `game_join`.
 
 **4. Related server spans** (same game; optional player filter):
 
 ```sql
 SELECT _timestamp, operation_name, game_id, player_id
 FROM "default"
-WHERE service_name = 'jigsaw-gg-server'
+WHERE service_name = 'jigsaw_gg_server'
   AND game_id = '<SESSION_ID>'
 ORDER BY _timestamp ASC
 ```
 
 Narrow with `AND player_id = '<PLAYER_ID>'` from step 3. Typical names:
-`claim`, `release`, `move_held`, `client_envelope`, `rpc.game_session`,
-`rpc.unary`.
+`claim`, `release`, `move_held`, `client_envelope`, `rpc_game_session`,
+`rpc_unary`.
 
-**5. Side-by-side window:** take mover `piece.drag_start`…`piece.drag_end`
+**5. Side-by-side window:** take mover `piece_drag_start`…`piece_drag_end`
 `_timestamp`s from the client query, then re-run the server query with
 `_timestamp` between those bounds (and a little slack). Compare claim/move_held
 on the server with what the observer tab did or did not emit.
@@ -320,7 +380,7 @@ A worktree may copy `.env` from the main checkout via `scripts/setup-worktree.sh
 
 ## Puzzle sessions
 
-The web invite path is `/play/?id=<id>` (a real `play/index.html` on Pages so Telegram and other crawlers get HTTP 200 and can read OG tags). Legacy `/play/<id>` redirects there. New ids are 26-character ULID-like Crockford strings (letter-first, fully random — no timestamp ordering); older 21-character NanoIDs and UUIDs still resolve. The host calls `CreateGame` with that id before navigating; every client (including the host) `JoinGame`s and opens play streams.
+The web invite path is `/play/?id=<id>` (a real `play/index.html` on Pages so Telegram and other crawlers get HTTP 200 and can read OG tags). Legacy `/play/<id>` redirects there. New session, tab, and player ids are 5-character Crockford Base32 strings; older 26-character ULID-like ids, 21-character NanoIDs, and UUID session ids still resolve. The host calls `CreateGame` with that id before navigating; every client (including the host) `JoinGame`s and opens play streams.
 
 Setup is also cached under `jigsaw-session:<id>` (and world under `jigsaw-world:…`) with a **24h inactivity** TTL. Server memory TTL matches. Cache is not a substitute for Create/Join.
 

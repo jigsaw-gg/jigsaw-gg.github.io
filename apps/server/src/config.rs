@@ -1,6 +1,7 @@
 use clap::Parser;
+use serde::Deserialize;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Parser)]
 #[command(
@@ -60,4 +61,74 @@ pub struct Config {
     /// Remote cursor/held presentation lag reported in Welcome (milliseconds).
     #[arg(long, env = "PRESENTATION_DELAY_MS", default_value_t = 100)]
     pub presentation_delay_ms: u32,
+
+    /// Downlink motion policy: `repaired` (default) or `relay` (raw last-sample relay).
+    /// When `WORLD_SYNC_PROFILE` is unset, repo-root `config.json` `world_sync_profile` is used.
+    #[arg(long, env = "WORLD_SYNC_PROFILE", default_value = "repaired")]
+    pub world_sync_profile: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RootConfigJson {
+    world_sync_profile: Option<String>,
+}
+
+impl Config {
+    /// `WORLD_SYNC_PROFILE` env, else `config.json` `world_sync_profile`, else CLI/default.
+    pub fn effective_world_sync_profile(&self) -> String {
+        if std::env::var_os("WORLD_SYNC_PROFILE").is_some() {
+            return self.world_sync_profile.clone();
+        }
+        world_sync_profile_from_config_json().unwrap_or_else(|| self.world_sync_profile.clone())
+    }
+}
+
+fn config_json_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    if let Ok(manifest) = manifest.canonicalize()
+        && let Some(repo_root) = manifest.parent().and_then(|p| p.parent())
+    {
+        paths.push(repo_root.join("config.json"));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        let cwd_config = cwd.join("config.json");
+        if !paths.iter().any(|p| p == &cwd_config) {
+            paths.push(cwd_config);
+        }
+    }
+    paths
+}
+
+fn world_sync_profile_from_config_json() -> Option<String> {
+    for path in config_json_paths() {
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(parsed) = serde_json::from_str::<RootConfigJson>(&raw) else {
+            continue;
+        };
+        let Some(value) = parsed.world_sync_profile else {
+            continue;
+        };
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        tracing::debug!(path = %path.display(), world_sync_profile = %trimmed, "config.json world sync profile");
+        return Some(trimmed.to_string());
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_world_sync_profile_from_json() {
+        let parsed: RootConfigJson =
+            serde_json::from_str(r#"{"world_sync_profile":"relay"}"#).unwrap();
+        assert_eq!(parsed.world_sync_profile.as_deref(), Some("relay"));
+    }
 }

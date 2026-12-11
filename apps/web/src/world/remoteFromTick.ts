@@ -1,15 +1,22 @@
 import { grabOffsetTrustworthy } from './grabPresentation.ts'
+import {
+  acceptWireCursorSample,
+  WIRE_TICK_CURSOR_JUMP_HOLDING_PX,
+  WIRE_TICK_CURSOR_JUMP_PX,
+  type WireTickIngressReject,
+} from './wireIngress.ts'
 import { idFromIndex, pieceIndex } from './groups.ts'
 import type { MotionPacket } from './motion.ts'
-import { MousePathSmoother } from './mousePathSmoother.ts'
+import {
+  MousePathSmoother,
+  type MousePathSmootherOptions,
+} from './mousePathSmoother.ts'
 import type { Placement } from './placement.ts'
 import type {
   CursorTarget,
   RemoteHeld,
   RemotePresentationPhase,
 } from './models.ts'
-
-const WIRE_HANDOFF_PX = 96
 
 export type TickPlayerPose = {
   playerId: string
@@ -18,6 +25,8 @@ export type TickPlayerPose = {
   heldMemberIndices: readonly number[]
   heldAnchorPieceIndex: number
   heldGroupId: number
+  cursorMotionStale?: boolean
+  heldMotionStale?: boolean
 }
 
 export type TickHolding = {
@@ -31,6 +40,7 @@ function ensureSmoother(
   smoothers: Map<string, MousePathSmoother>,
   playerId: string,
   presentationDelayMs: number,
+  options: Partial<MousePathSmootherOptions> = {},
 ): MousePathSmoother {
   let smooth = smoothers.get(playerId)
   if (!smooth) {
@@ -39,32 +49,80 @@ function ensureSmoother(
       cruiseSpeed: 1200,
       catchUpSec: 0.12,
       catchUpAccel: 14_000,
+      ...options,
     })
     smoothers.set(playerId, smooth)
   }
   return smooth
 }
 
+/** Reject one glitch-reordered cursor sample; keeps held piece glued to pointer. */
+const HOLD_CURSOR_WIRE_JUMP_PX = 260
+
+export type WireCursorReject = {
+  playerId: string
+  phase: RemotePresentationPhase['kind']
+  jumpPx: number
+  paintedX: number
+  paintedY: number
+  wireX: number
+  wireY: number
+  /** Smoothing was reset to chase wire (`tracking` only). */
+  resync?: boolean
+}
+
+/** Painted cursor diverged too far from wire — snap chase target. */
+const TRACKING_RESYNC_GAP_PX = 384
+
 function feedCursorTarget(
   smooth: MousePathSmoother,
   phase: RemotePresentationPhase | undefined,
   wire: CursorTarget,
   nowMs: number,
-): void {
-  if (phase?.kind === 'settling' || phase?.kind === 'approaching_grab') {
-    return
+  playerId: string,
+): WireCursorReject | null {
+  if (
+    phase?.kind === 'settling' ||
+    phase?.kind === 'approaching_grab' ||
+    phase?.kind === 'parking'
+  ) {
+    return null
   }
-  if (wire.hide) return
+  if (wire.hide) return null
   const painted = smooth.paintedPose()
-  // Defer chasing far-ahead wire only after release (tracking). During a hold,
-  // painted can legitimately lag wire by more than WIRE_HANDOFF_PX — still feed.
+  if (painted && phase?.kind === 'holding') {
+    const jump = Math.hypot(wire.x - painted.x, wire.y - painted.y)
+    if (jump > HOLD_CURSOR_WIRE_JUMP_PX) {
+      return {
+        playerId,
+        phase: 'holding',
+        jumpPx: jump,
+        paintedX: painted.x,
+        paintedY: painted.y,
+        wireX: wire.x,
+        wireY: wire.y,
+      }
+    }
+  }
   if (painted && phase?.kind === 'tracking') {
     const wireGap = Math.hypot(wire.x - painted.x, wire.y - painted.y)
-    if (wireGap > WIRE_HANDOFF_PX) {
-      return
+    if (wireGap > TRACKING_RESYNC_GAP_PX) {
+      smooth.commitPresentedPose(nowMs)
+      smooth.setTarget(wire.x, wire.y, nowMs)
+      return {
+        playerId,
+        phase: 'tracking',
+        jumpPx: wireGap,
+        paintedX: painted.x,
+        paintedY: painted.y,
+        wireX: wire.x,
+        wireY: wire.y,
+        resync: true,
+      }
     }
   }
   smooth.setTarget(wire.x, wire.y, nowMs)
+  return null
 }
 
 /**
@@ -88,7 +146,11 @@ export function applyRemoteTickMaps(input: {
 }): {
   nextCursors: Map<string, CursorTarget>
   nextHeld: Map<string, RemoteHeld>
+  rejectedWireCursors: WireCursorReject[]
+  rejectedWireIngress: WireTickIngressReject[]
 } {
+  const rejectedWireCursors: WireCursorReject[] = []
+  const rejectedWireIngress: WireTickIngressReject[] = []
   const now = input.nowMs ?? performance.now()
   const holdingsByPlayer = new Map(
     input.holdings.map((h) => [h.playerId, h] as const),
@@ -103,11 +165,23 @@ export function applyRemoteTickMaps(input: {
     if (pose.playerId === input.localPlayerId) continue
     if (!pose.cursor) continue
     const packet = pose.cursor
-    const wire: CursorTarget = {
+    const raw: CursorTarget = {
       x: packet.x,
       y: packet.y,
       hide: packet.hide,
     }
+    const phase = input.presentation.get(pose.playerId)?.kind
+    const maxJump =
+      phase === 'holding'
+        ? WIRE_TICK_CURSOR_JUMP_HOLDING_PX
+        : WIRE_TICK_CURSOR_JUMP_PX
+    const { wire, rejected } = acceptWireCursorSample(
+      pose.playerId,
+      nextCursors.get(pose.playerId),
+      raw,
+      maxJump,
+    )
+    if (rejected) rejectedWireIngress.push(rejected)
     nextCursors.set(pose.playerId, wire)
   }
 
@@ -165,7 +239,14 @@ export function applyRemoteTickMaps(input: {
       cursorPacket &&
       grabOffsetTrustworthy(heldPacket, cursorPacket)
 
-    if (trustOffset) {
+    const holdingPhase =
+      existingPhase?.kind === 'holding' ||
+      input.presentation.get(playerId)?.kind === 'holding'
+
+    if (holdingPhase && prev) {
+      offsetX = prev.offsetX
+      offsetY = prev.offsetY
+    } else if (trustOffset) {
       offsetX = heldPacket.x - cursorPacket.x
       offsetY = heldPacket.y - cursorPacket.y
       offsetReady = true
@@ -251,28 +332,45 @@ export function applyRemoteTickMaps(input: {
       }
     } else if (
       phase?.kind === 'settling' ||
-      phase?.kind === 'approaching_grab'
+      phase?.kind === 'approaching_grab' ||
+      phase?.kind === 'parking'
     ) {
-      // paint frame owns completion / commit
+      // paint frame owns completion / commit; parking is stale-wire fallback
     } else {
       phase = { kind: 'tracking' }
       input.presentation.set(playerId, phase)
     }
 
-    if (phase?.kind === 'settling' || phase?.kind === 'approaching_grab') {
+    if (
+      phase?.kind === 'settling' ||
+      phase?.kind === 'approaching_grab' ||
+      phase?.kind === 'parking'
+    ) {
       liveWireCursorIds.add(playerId)
       ensureSmoother(input.cursorSmooth, playerId, input.presentationDelayMs)
       continue
     }
 
     if (wire.hide) continue
+    const tickPose = posesByPlayer.get(playerId)
+    if (tickPose?.cursorMotionStale) {
+      liveWireCursorIds.add(playerId)
+      ensureSmoother(input.cursorSmooth, playerId, input.presentationDelayMs)
+      continue
+    }
     liveWireCursorIds.add(playerId)
     const smooth = ensureSmoother(
       input.cursorSmooth,
       playerId,
       input.presentationDelayMs,
+      phase?.kind === 'holding'
+        ? { maxIngressJumpPx: 220, maxIngressJumpMs: 400 }
+        : phase?.kind === 'tracking'
+          ? { maxIngressJumpPx: 520, maxIngressJumpMs: 280 }
+          : {},
     )
-    feedCursorTarget(smooth, phase, wire, now)
+    const reject = feedCursorTarget(smooth, phase, wire, now, playerId)
+    if (reject) rejectedWireCursors.push(reject)
   }
 
   for (const id of [...input.cursorSmooth.keys()]) {
@@ -283,5 +381,27 @@ export function applyRemoteTickMaps(input: {
     }
   }
 
-  return { nextCursors, nextHeld }
+  return { nextCursors, nextHeld, rejectedWireCursors, rejectedWireIngress }
+}
+
+/** Absolute wire cursors from PoseSnapshot (authoritative, not extrapolated). */
+export function applyPoseSnapshotWire(input: {
+  localPlayerId: string
+  players: readonly TickPlayerPose[]
+  prevCursors: Map<string, CursorTarget>
+  authoritativeWire: Map<string, CursorTarget>
+}): Map<string, CursorTarget> {
+  const next = new Map(input.prevCursors)
+  for (const pose of input.players) {
+    if (pose.playerId === input.localPlayerId) continue
+    const cursor = pose.cursor
+    if (!cursor || cursor.hide) {
+      input.authoritativeWire.set(pose.playerId, { x: 0, y: 0, hide: true })
+      continue
+    }
+    const wire: CursorTarget = { x: cursor.x, y: cursor.y, hide: false }
+    input.authoritativeWire.set(pose.playerId, wire)
+    next.set(pose.playerId, wire)
+  }
+  return next
 }

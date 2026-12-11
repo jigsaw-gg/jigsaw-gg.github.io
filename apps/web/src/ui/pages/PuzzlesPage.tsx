@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { createGame, GameHttpError } from '../../play/lobby.ts'
 import { useI18n } from '../i18n/useI18n.ts'
-import { event } from '../../otel/index.ts'
+import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
 import {
   normalizePlayerName,
   readPlayerId,
@@ -23,17 +23,51 @@ import {
 } from '../../play/session.ts'
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
+import {
+  publishAutoCreatedSession,
+  readAutoCreateEnabled,
+  readPreparedSettings,
+  subscribePreparedTestPrefs,
+  writePreparedSettings,
+} from '../../debug/preparedTest.ts'
+
+function initialPuzzleFormState(): {
+  playerName: string
+  imageUrl: string
+  pieceCount: string
+  seed: number
+} {
+  const prepared = readPreparedSettings()
+  if (prepared) {
+    return {
+      playerName: prepared.playerName,
+      imageUrl: prepared.setup.imageUrl,
+      pieceCount: String(prepared.setup.pieceCount),
+      seed: prepared.setup.seed,
+    }
+  }
+  return {
+    playerName: readPlayerName() || telegramSuggestedPlayerName(),
+    imageUrl: DEFAULT_IMAGE_URL,
+    pieceCount: String(DEFAULT_PIECE_COUNT),
+    seed: crypto.getRandomValues(new Uint32Array(1))[0],
+  }
+}
 
 export function PuzzlesPage() {
   const navigate = useNavigate()
   const { messages } = useI18n()
   const text = messages.puzzles
-  const [playerName, setPlayerName] = useState(
-    () => readPlayerName() || telegramSuggestedPlayerName(),
+  const [initialForm] = useState(() => initialPuzzleFormState())
+  const [playerName, setPlayerName] = useState(() => initialForm.playerName)
+  const [imageUrl, setImageUrl] = useState(() => initialForm.imageUrl)
+  const [pieceCount, setPieceCount] = useState(() => initialForm.pieceCount)
+  const [seed] = useState(() => initialForm.seed)
+  const autoCreate = useSyncExternalStore(
+    subscribePreparedTestPrefs,
+    readAutoCreateEnabled,
+    () => false,
   )
-  const [imageUrl, setImageUrl] = useState(DEFAULT_IMAGE_URL)
-  const [pieceCount, setPieceCount] = useState(String(DEFAULT_PIECE_COUNT))
-  const [seed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0])
   const [imageSize, setImageSize] = useState<{
     width: number
     height: number
@@ -71,6 +105,20 @@ export function PuzzlesPage() {
   const countOk = Number.isInteger(count) && count >= 1 && count <= 200
   const name = normalizePlayerName(playerName)
   const canStart = imageSize !== null && countOk && name !== null && !starting
+
+  useEffect(() => {
+    if (!autoCreate || !imageSize || !countOk || !name) return
+    writePreparedSettings({
+      playerName: name,
+      setup: {
+        imageUrl: imageUrl.trim(),
+        imageWidth: imageSize.width,
+        imageHeight: imageSize.height,
+        pieceCount: count,
+        seed,
+      },
+    })
+  }, [autoCreate, imageUrl, imageSize, countOk, name, count, seed])
   const showPreview =
     loadedPreviewUrl === imageUrl.trim() && loadedPreviewUrl !== ''
   const grid =
@@ -100,13 +148,20 @@ export function PuzzlesPage() {
         creatorDisplayName: name,
         setup,
       })
-      event('bootstrap', 'puzzle.create', {
-        'jigsaw.game.id': sessionId,
+      event('bootstrap', 'puzzle_create', {
+        [SESSION_ID_ATTR]: sessionId,
         sessionId,
         pieceCount: count,
         seed,
       })
       writeSession(sessionId, setup)
+      if (autoCreate) {
+        writePreparedSettings({ playerName: name, setup })
+        publishAutoCreatedSession({
+          sessionId,
+          createdAtMs: Date.now(),
+        })
+      }
       navigate(playInvitePath(sessionId))
     } catch (err) {
       const message =
@@ -115,8 +170,8 @@ export function PuzzlesPage() {
           : err instanceof Error
             ? err.message
             : text.createFailed
-      event('bootstrap', 'puzzle.create_failed', {
-        'jigsaw.game.id': sessionId,
+      event('bootstrap', 'puzzle_create_failed', {
+        [SESSION_ID_ATTR]: sessionId,
         message,
         status: err instanceof GameHttpError ? err.status : undefined,
         code: err instanceof GameHttpError ? err.code : undefined,

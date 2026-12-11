@@ -1,6 +1,7 @@
 import type { PuzzleSetup } from '../../../play/session.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import type { Placement } from '../../../world/placement.ts'
+import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { PuzzleTable } from './PuzzleTable.tsx'
 
 export function PuzzleBoard({
@@ -16,6 +17,9 @@ export function PuzzleBoard({
   onDrag,
   onDragEnd,
   onDragCancel,
+  showWireTracks,
+  wireTracks,
+  onWireTracksPrefChange,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -29,6 +33,9 @@ export function PuzzleBoard({
   onDrag: (placements: Placement[], anchorId: string) => void
   onDragEnd: (placements: Placement[]) => void
   onDragCancel: () => void
+  showWireTracks?: boolean
+  wireTracks?: readonly WireTraceTrack[]
+  onWireTracksPrefChange?: (enabled: boolean) => void
 }) {
   return (
     <PuzzleTable
@@ -45,6 +52,9 @@ export function PuzzleBoard({
       onDrag={onDrag}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
+      showWireTracks={showWireTracks}
+      wireTracks={wireTracks}
+      onWireTracksPrefChange={onWireTracksPrefChange}
     />
   )
 }

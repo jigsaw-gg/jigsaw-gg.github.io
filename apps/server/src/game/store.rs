@@ -57,15 +57,23 @@ struct GameStoreInner {
     definitions: DashMap<String, GameDefinition>,
     rooms: DashMap<String, Arc<RoomHandle>>,
     presentation_delay_ms: u32,
+    sync_profile: crate::game::sync_profile::SyncProfile,
+    relay_extra_pose_ticks: bool,
 }
 
 impl GameStore {
-    pub fn new(presentation_delay_ms: u32) -> Self {
+    pub fn new(
+        presentation_delay_ms: u32,
+        sync_profile: crate::game::sync_profile::SyncProfile,
+        relay_extra_pose_ticks: bool,
+    ) -> Self {
         let store = Self {
             inner: Arc::new(GameStoreInner {
                 definitions: DashMap::new(),
                 rooms: DashMap::new(),
                 presentation_delay_ms,
+                sync_profile,
+                relay_extra_pose_ticks,
             }),
         };
         store.spawn_janitor();
@@ -269,6 +277,8 @@ impl GameStore {
             cols,
             rows,
             self.inner.presentation_delay_ms,
+            self.inner.sync_profile,
+            self.inner.relay_extra_pose_ticks,
         );
         self.inner.rooms.insert(game_id.to_string(), room.clone());
         info!(%game_id, "live room created");
@@ -369,19 +379,7 @@ fn now_ms() -> i64 {
 }
 
 fn new_game_id() -> String {
-    // NanoID-compatible alphabet, 21 chars.
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
-    let uuid = uuid::Uuid::new_v4();
-    let bytes = uuid.as_bytes();
-    let mut out = String::with_capacity(21);
-    // Mix two UUIDs for enough entropy.
-    let uuid2 = uuid::Uuid::new_v4();
-    let bytes2 = uuid2.as_bytes();
-    for i in 0..21 {
-        let b = if i < 16 { bytes[i] } else { bytes2[i - 16] };
-        out.push(ALPHABET[(b as usize) % ALPHABET.len()] as char);
-    }
-    out
+    crate::id::new_crockford_base32_id()
 }
 
 fn urlencoding_lite(s: &str) -> String {
@@ -427,7 +425,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_with_different_rotation_mode_conflicts() {
-        let store = GameStore::new(100);
+        let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
         let created = store.create_game(request(true)).unwrap();
         assert!(created.setup.unwrap().rotation_enabled);
         assert!(store.create_game(request(true)).is_ok());

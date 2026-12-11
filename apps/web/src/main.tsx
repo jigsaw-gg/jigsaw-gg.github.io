@@ -3,7 +3,7 @@ import './index.css'
 
 // OTEL first so networking / input modules that load with App already export.
 await initOtel()
-event('bootstrap', 'app.document_ready')
+event('bootstrap', 'app_document_ready')
 
 const [
   { StrictMode },
@@ -27,7 +27,7 @@ const [
   import('./play/storageTtl.ts'),
 ])
 
-withSpan('bootstrap', 'app.bootstrap', () => {
+withSpan('bootstrap', 'app_bootstrap', () => {
   purgeExpiredPuzzleStorage()
   telegram.bootstrapTelegramWebApp()
   if (theme.readThemePreference() === 'system') {

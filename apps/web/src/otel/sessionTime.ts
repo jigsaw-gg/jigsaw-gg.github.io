@@ -15,18 +15,68 @@ export type ServerSessionClock = {
   receivedAt: number
 }
 
+export type ServerSessionClockOutcome =
+  | { status: 'unchanged' }
+  | { status: 'cleared' }
+  | { status: 'applied' }
+  | {
+      status: 'regressed'
+      previousMs: number
+      offeredMs: number
+      regressionMs: number
+    }
+  | {
+      status: 'catch_up'
+      previousMs: number
+      offeredMs: number
+      jumpMs: number
+    }
+
 let serverSessionClock: ServerSessionClock | null = null
 const clockListeners = new Set<() => void>()
 
+/** Cached for `useSyncExternalStore` — must be stable between store notifications. */
+let sessionTimeDisplaySnapshot: string | null = null
+
+const CLOCK_CATCH_UP_MS = 2500
+
+function refreshSessionTimeDisplaySnapshot(): boolean {
+  const ms = getServerSessionElapsedMs()
+  const next = ms === null ? null : formatServerSessionTime(ms)
+  if (next === sessionTimeDisplaySnapshot) return false
+  sessionTimeDisplaySnapshot = next
+  return true
+}
+
 /** Update from `ServerEnvelope.session_elapsed_ms` (authoritative). */
-export function setServerSessionElapsedMs(elapsedMs: number | null): void {
+export function setServerSessionElapsedMs(
+  elapsedMs: number | null,
+): ServerSessionClockOutcome {
   if (elapsedMs === null || !Number.isFinite(elapsedMs) || elapsedMs < 0) {
-    if (serverSessionClock === null) return
+    if (serverSessionClock === null) return { status: 'unchanged' }
     serverSessionClock = null
+    sessionTimeDisplaySnapshot = null
     for (const listener of clockListeners) listener()
-    return
+    return { status: 'cleared' }
   }
   const rounded = Math.floor(elapsedMs)
+  if (serverSessionClock && rounded < serverSessionClock.elapsedMs) {
+    return {
+      status: 'regressed',
+      previousMs: serverSessionClock.elapsedMs,
+      offeredMs: rounded,
+      regressionMs: serverSessionClock.elapsedMs - rounded,
+    }
+  }
+  const catchUp =
+    serverSessionClock &&
+    rounded - serverSessionClock.elapsedMs > CLOCK_CATCH_UP_MS
+      ? {
+          previousMs: serverSessionClock.elapsedMs,
+          offeredMs: rounded,
+          jumpMs: rounded - serverSessionClock.elapsedMs,
+        }
+      : null
   const next: ServerSessionClock = {
     elapsedMs: rounded,
     receivedAt: performance.now(),
@@ -36,10 +86,15 @@ export function setServerSessionElapsedMs(elapsedMs: number | null): void {
     serverSessionClock.elapsedMs === next.elapsedMs &&
     Math.abs(serverSessionClock.receivedAt - next.receivedAt) < 0.5
   ) {
-    return
+    return { status: 'unchanged' }
   }
   serverSessionClock = next
+  refreshSessionTimeDisplaySnapshot()
   for (const listener of clockListeners) listener()
+  if (catchUp) {
+    return { status: 'catch_up', ...catchUp }
+  }
+  return { status: 'applied' }
 }
 
 export function getServerSessionElapsedMs(
@@ -71,7 +126,7 @@ export function subscribeSessionTimeDisplay(listener: () => void): () => void {
     stopFrame()
     if (!serverSessionClock) return
     const tick = () => {
-      listener()
+      if (refreshSessionTimeDisplaySnapshot()) listener()
       if (serverSessionClock) {
         frame = window.requestAnimationFrame(tick)
       }
@@ -79,11 +134,15 @@ export function subscribeSessionTimeDisplay(listener: () => void): () => void {
     frame = window.requestAnimationFrame(tick)
   }
   const unsubClock = subscribeServerSessionClock(() => {
+    refreshSessionTimeDisplaySnapshot()
     listener()
     if (serverSessionClock) startFrame()
     else stopFrame()
   })
-  if (serverSessionClock) startFrame()
+  if (serverSessionClock) {
+    refreshSessionTimeDisplaySnapshot()
+    startFrame()
+  }
   return () => {
     unsubClock()
     stopFrame()
@@ -91,9 +150,7 @@ export function subscribeSessionTimeDisplay(listener: () => void): () => void {
 }
 
 export function getSessionTimeDisplay(): string | null {
-  const ms = getServerSessionElapsedMs()
-  if (ms === null) return null
-  return formatServerSessionTime(ms)
+  return sessionTimeDisplaySnapshot
 }
 
 /** Scalar attribute for OTEL spans (last wire value at span creation). */

@@ -1,3 +1,6 @@
+import { spanDetails } from './details.ts'
+import { normalizeOtelAttrKey } from './keys.ts'
+
 export type OtelAttributes = Record<
   string,
   string | number | boolean | undefined
@@ -21,7 +24,7 @@ function cleanAttrs(
   const out: Record<string, string | number | boolean> = {}
   for (const [key, value] of Object.entries(attributes)) {
     if (value === undefined) continue
-    out[key] = value
+    out[normalizeOtelAttrKey(key)] = value
   }
   return Object.keys(out).length > 0 ? out : undefined
 }
@@ -49,16 +52,33 @@ type ApiSpan = {
   end(): void
 }
 
-export function wrapSpan(span: ApiSpan): OtelSpan {
+export function wrapSpan(
+  span: ApiSpan,
+  operationName?: string,
+  seedAttributes?: Record<string, string | number | boolean>,
+): OtelSpan {
   let ended = false
+  const accumulated: Record<string, string | number | boolean> = {
+    ...(seedAttributes ?? {}),
+  }
+  const track = (attributes: Record<string, string | number | boolean>) => {
+    Object.assign(accumulated, attributes)
+  }
   return {
     recording: true,
     setAttribute(key, value) {
-      if (!ended) span.setAttribute(key, value)
+      if (!ended) {
+        const normalized = normalizeOtelAttrKey(key)
+        accumulated[normalized] = value
+        span.setAttribute(normalized, value)
+      }
     },
     setAttributes(attributes) {
       const cleaned = cleanAttrs(attributes)
-      if (!ended && cleaned) span.setAttributes(cleaned)
+      if (!ended && cleaned) {
+        track(cleaned)
+        span.setAttributes(cleaned)
+      }
     },
     addEvent(name, attributes) {
       if (!ended) span.addEvent(name, cleanAttrs(attributes))
@@ -73,6 +93,11 @@ export function wrapSpan(span: ApiSpan): OtelSpan {
     },
     end() {
       if (ended) return
+      if (operationName) {
+        const details = spanDetails(operationName, accumulated)
+        const detailAttrs = cleanAttrs(details)
+        if (detailAttrs) span.setAttributes(detailAttrs)
+      }
       ended = true
       span.end()
     },

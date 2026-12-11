@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { playError } from './errorCodes.ts'
-import { event } from '../otel/index.ts'
+import { event, PLAYER_ID_ATTR, SESSION_ID_ATTR } from '../otel/index.ts'
 import { writeSession, type PuzzleSetup } from './session.ts'
 import { SESSION_STORAGE_PREFIX, WORLD_STORAGE_PREFIX } from './storageTtl.ts'
 import { isWebTransportEnabled } from '../core/transportPrefs.ts'
@@ -106,9 +106,9 @@ export function useGameSession(
         applyPresence(result.players)
         setPhase('live')
         setJoinGeneration((n) => n + 1)
-        event('networking', 'game.session.live', {
-          'jigsaw.game.id': sessionId,
-          'jigsaw.player.id': player.id,
+        event('networking', 'game_session_live', {
+          [SESSION_ID_ATTR]: sessionId,
+          [PLAYER_ID_ATTR]: player.id,
           cols: result.cols,
           rows: result.rows,
           boardPieces: result.board?.pieces.length ?? 0,
@@ -127,8 +127,8 @@ export function useGameSession(
             setPhase('expired')
             setChannelError(err.message || playError('channelJoin'))
             setSetup(null)
-            event('networking', 'game.session.expired', {
-              'jigsaw.game.id': sessionId,
+            event('networking', 'game_session_expired', {
+              [SESSION_ID_ATTR]: sessionId,
               status: err.status,
               code: err.code,
             })
@@ -136,8 +136,8 @@ export function useGameSession(
           }
           setPhase('error')
           setChannelError(err.message || playError('channelJoin'))
-          event('networking', 'game.session.error', {
-            'jigsaw.game.id': sessionId,
+          event('networking', 'game_session_error', {
+            [SESSION_ID_ATTR]: sessionId,
             status: err.status,
             code: err.code,
             message: err.message,
@@ -148,8 +148,8 @@ export function useGameSession(
         const message =
           err instanceof Error ? err.message : playError('connection')
         setChannelError(message)
-        event('networking', 'game.session.error', {
-          'jigsaw.game.id': sessionId,
+        event('networking', 'game_session_error', {
+          [SESSION_ID_ATTR]: sessionId,
           message,
         })
       }

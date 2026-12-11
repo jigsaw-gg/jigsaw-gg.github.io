@@ -4,6 +4,8 @@ export const OTEL_CATEGORIES = [
   'networking',
   'piece-logic',
   'input',
+  /** High-rate observer paints: `cursor_remote`, `piece_remote`, `game_relay_observer_lag`. */
+  'presentation',
 ] as const
 
 export type OtelCategory = (typeof OTEL_CATEGORIES)[number]

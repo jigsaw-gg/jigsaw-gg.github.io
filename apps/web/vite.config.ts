@@ -8,6 +8,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { browserLogPlugin } from '../../dev/browserLogPlugin.ts'
 import { lanHttpsOptions } from '../../dev/devHttps.ts'
 import { viteBuildMetaPlugin } from './build/viteBuildMetaPlugin.ts'
+import { viteConfigJsonRestartPlugin } from './build/viteConfigJsonRestartPlugin.ts'
 
 const webRoot = fileURLToPath(new URL('.', import.meta.url))
 const repoRoot = resolve(webRoot, '../..')
@@ -179,6 +180,8 @@ type LocalConfig = {
   telegram_bot_username?: string
   telegram_mini_app_short_name?: string
   telegram_mini_app_title?: string
+  /** `repaired` | `relay` — must match server `WORLD_SYNC_PROFILE`. */
+  world_sync_profile?: string
 }
 
 function readLocalConfig(): LocalConfig {
@@ -232,6 +235,19 @@ function resolveTelegramIdentity(mode: string): {
   return { bot, app, title }
 }
 
+function resolveWorldSyncProfile(mode: string): string {
+  const fileEnv = loadEnv(mode, repoRoot, '')
+  const local = readLocalConfig()
+  const raw =
+    process.env.VITE_WORLD_SYNC_PROFILE ||
+    process.env.WORLD_SYNC_PROFILE ||
+    fileEnv.VITE_WORLD_SYNC_PROFILE ||
+    fileEnv.WORLD_SYNC_PROFILE ||
+    local.world_sync_profile ||
+    'repaired'
+  return raw.trim().toLowerCase() === 'relay' ? 'relay' : 'repaired'
+}
+
 const DEFAULT_DEV_PORT = 5174
 
 function worktreeDevPort(): number | undefined {
@@ -251,6 +267,7 @@ export default defineConfig(({ mode }) => {
   const build = resolveBuildInfo()
   const telegram = resolveTelegramIdentity(mode)
   const otel = resolveOtel(mode)
+  const worldSyncProfile = resolveWorldSyncProfile(mode)
   const https = lanHttpsOptions()
   const server = {
     host: '127.0.0.1' as const,
@@ -266,6 +283,7 @@ export default defineConfig(({ mode }) => {
     server,
     plugins: [
       viteBuildMetaPlugin(repoRoot),
+      viteConfigJsonRestartPlugin(repoRoot),
       react(),
       shareImageCacheBust(),
       githubPagesSpaFallback(),
@@ -296,6 +314,8 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION':
         JSON.stringify(otel.organization),
       'import.meta.env.VITE_OTEL_ENABLED_FOR': JSON.stringify(otel.enabledFor),
+      'import.meta.env.VITE_WORLD_SYNC_PROFILE':
+        JSON.stringify(worldSyncProfile),
     },
   }
 })

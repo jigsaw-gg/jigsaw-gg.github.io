@@ -158,7 +158,7 @@ export function createPuzzleTableDragPan(
   function finishDrag(commit: boolean) {
     const drag = s().dragRef.current
     if (!drag) return
-    otelEvent('input', 'piece.drag_end', {
+    otelEvent('input', 'piece_drag_end', {
       pieceId: drag.id,
       group: drag.group,
       commit,
@@ -580,7 +580,7 @@ export function createPuzzleTableDragPan(
       thumb,
       handoverSince: null,
     }
-    otelEvent('input', 'piece.drag_start', {
+    otelEvent('input', 'piece_drag_start', {
       pieceId: id,
       group: placement.group,
       pointerType: event.pointerType,
@@ -602,6 +602,7 @@ export function createPuzzleTableDragPan(
     }
     drag.clientX = event.clientX
     drag.clientY = event.clientY
+    publishPointer(event.clientX, event.clientY)
     const snapped = moveDragTo(event.clientX, event.clientY)
     if (snapped && event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
@@ -687,7 +688,7 @@ export function createPuzzleTableDragPan(
       : result.placements
     const anchor = placements.find((piece) => piece.id === drag.id)
     if (result.snapped && anchor) {
-      otelEvent('piece-logic', 'puzzle.snap', {
+      otelEvent('piece-logic', 'puzzle_snap', {
         pieceId: drag.id,
         group: anchor.group,
       })

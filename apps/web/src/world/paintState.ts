@@ -1,3 +1,4 @@
+import { extrapolateRelayWireCursor } from './motion.ts'
 import { grabPickAtRest } from './grabPresentation.ts'
 import { cursorColor } from './groups.ts'
 import type { MousePathSmoother } from './mousePathSmoother.ts'
@@ -12,6 +13,8 @@ import type {
 /* placeholder 1 */
 /** Resting anchor matches painted hold — drop release overlay. */
 const SETTLE_PX = 6
+/** While wire `resting` lags the painted hold, freeze cursor chase (relay release handoff). */
+const settlingCursorFrozen = new Set<string>()
 /** Painted cursor at the rest pick point — attach hold overlay. */
 const GRAB_COMMIT_PX = 28
 /** After settle, only chase wire when it is already near the painted cursor. */
@@ -31,6 +34,8 @@ export type RemotePiecePoseOtel = {
   restX: number
   restY: number
   gapPx: number
+  /** How far painted anchor is from cursor+offset (0 when glued). */
+  glueGapPx: number
 }
 
 export function cursorsEqual(
@@ -131,19 +136,40 @@ export function composePaintFrame(input: {
     if (
       wire.hide &&
       phase?.kind !== 'settling' &&
-      phase?.kind !== 'approaching_grab'
+      phase?.kind !== 'approaching_grab' &&
+      phase?.kind !== 'parking'
     )
       continue
 
     if (phase?.kind === 'settling' && smooth) {
       const restingAnchor = input.resting.find((p) => p.id === phase.anchorId)
       if (restingAnchor) {
-        smooth.setTarget(
-          restingAnchor.x - phase.offsetX,
-          restingAnchor.y - phase.offsetY,
-          input.now,
-        )
+        const boardTargetX = restingAnchor.x - phase.offsetX
+        const boardTargetY = restingAnchor.y - phase.offsetY
+        const painted = smooth.paintedPose()
+        const restGapPx =
+          painted == null
+            ? 0
+            : Math.hypot(
+                painted.x + phase.offsetX - restingAnchor.x,
+                painted.y + phase.offsetY - restingAnchor.y,
+              )
+        let targetX = boardTargetX
+        let targetY = boardTargetY
+        if (painted != null && restGapPx > SETTLE_PX) {
+          if (!settlingCursorFrozen.has(id)) {
+            smooth.commitPresentedPose(input.now)
+            settlingCursorFrozen.add(id)
+          }
+          targetX = painted.x
+          targetY = painted.y
+        } else {
+          settlingCursorFrozen.delete(id)
+        }
+        smooth.setTarget(targetX, targetY, input.now)
       }
+    } else if (settlingCursorFrozen.has(id)) {
+      settlingCursorFrozen.delete(id)
     }
 
     if (phase?.kind === 'approaching_grab' && smooth) {
@@ -156,18 +182,28 @@ export function composePaintFrame(input: {
       }
     }
 
-    const pose = smooth?.step(input.dtSec, input.now) ?? {
-      x: wire.x,
-      y: wire.y,
+    if (phase?.kind === 'parking' && smooth) {
+      smooth.setTarget(phase.parkX, phase.parkY, input.now)
     }
 
+    const relayWire =
+      smooth == null && !wire.hide && wire.wireAtMs !== undefined
+        ? extrapolateRelayWireCursor(wire, input.now)
+        : null
+    const pose = smooth?.step(input.dtSec, input.now) ??
+      relayWire ?? { x: wire.x, y: wire.y }
+
     const delayed = smooth?.delayedTarget()
+    const wireTarget =
+      smooth != null && !wire.hide && wire.wireAtMs !== undefined
+        ? extrapolateRelayWireCursor(wire, input.now)
+        : (relayWire ?? { x: wire.x, y: wire.y })
     remoteCursorPoses.push({
       id,
       x: pose.x,
       y: pose.y,
-      targetX: delayed?.x ?? wire.x,
-      targetY: delayed?.y ?? wire.y,
+      targetX: delayed?.x ?? wireTarget.x,
+      targetY: delayed?.y ?? wireTarget.y,
     })
     paintedByPlayer.set(id, pose)
     nextCursors.push({
@@ -304,6 +340,10 @@ export function composePaintFrame(input: {
       paintedAnchor.x - restingAnchor.x,
       paintedAnchor.y - restingAnchor.y,
     )
+    const glueGapPx = Math.hypot(
+      paintedAnchor.x - (cursor.x + offsetX),
+      paintedAnchor.y - (cursor.y + offsetY),
+    )
     remotePiecePoses.push({
       playerId,
       anchorId,
@@ -317,6 +357,7 @@ export function composePaintFrame(input: {
       restX: restingAnchor.x,
       restY: restingAnchor.y,
       gapPx,
+      glueGapPx,
     })
   }
 

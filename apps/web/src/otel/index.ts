@@ -1,4 +1,5 @@
 export {
+  PLAYER_ID_ATTR,
   SESSION_ELAPSED_MS_ATTR,
   SESSION_ID_ATTR,
   TAB_ID_ATTR,
@@ -17,7 +18,7 @@ export {
   TAB_ID,
 } from './context.ts'
 export type { OtelAttributes, OtelSpan } from './handle.ts'
-export { initOtel } from './init.ts'
+export { flushOtelTraces, initOtel } from './init.ts'
 export { event, otelConfigured, startSpan, withSpan } from './runtime.ts'
 export {
   formatServerSessionTime,

@@ -1,6 +1,8 @@
+import { OTEL_CATEGORY_ATTR } from './attrs.ts'
 import { categoryEnabled, type OtelCategory } from './categories.ts'
 import { readOtelConfig, type OtelConfig } from './config.ts'
 import { contextAttributes } from './context.ts'
+import { mergeSpanDetails } from './details.ts'
 import {
   NOOP_SPAN,
   toOtelAttributes,
@@ -52,11 +54,12 @@ export function startSpan(
   attributes?: OtelAttributes,
 ): OtelSpan {
   if (!activeFor(category) || !active) return NOOP_SPAN
-  return active.startSpan(category, name, {
+  const merged = mergeSpanDetails(name, {
     ...contextAttributes(),
-    'jigsaw.otel.category': category,
+    [OTEL_CATEGORY_ATTR]: category,
     ...toOtelAttributes(attributes),
   })
+  return active.startSpan(category, name, merged)
 }
 
 /**
@@ -70,11 +73,12 @@ export function withSpan<T>(
   attributes?: OtelAttributes,
 ): T {
   if (!activeFor(category) || !active) return fn(NOOP_SPAN)
-  return active.withSpan(category, name, fn, {
+  const merged = mergeSpanDetails(name, {
     ...contextAttributes(),
-    'jigsaw.otel.category': category,
+    [OTEL_CATEGORY_ATTR]: category,
     ...toOtelAttributes(attributes),
   })
+  return active.withSpan(category, name, fn, merged)
 }
 
 /** Instant marker span (open + end). */

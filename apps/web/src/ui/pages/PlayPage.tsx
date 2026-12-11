@@ -6,9 +6,19 @@ import { localizeError } from '../i18n/errors.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import type { Messages } from '../i18n/types.ts'
 import {
+  event,
+  SESSION_ID_ATTR,
   setPuzzleSessionId,
   setServerSessionElapsedMs,
 } from '../../otel/index.ts'
+import {
+  clearPreparedSkipLobby,
+  peekPreparedSkipLobby,
+} from '../../debug/preparedTest.ts'
+import {
+  readWireTracksPref,
+  writeWireTracksPref,
+} from '../../debug/wireTracksPref.ts'
 import {
   clearConfirmedPlayerName,
   normalizePlayerName,
@@ -49,7 +59,7 @@ export function PlayPage() {
       </main>
     )
   }
-  return <PlayEntry sessionId={sessionId} />
+  return <PlayEntry key={sessionId} sessionId={sessionId} />
 }
 
 function PlayEntry({ sessionId }: { sessionId: string }) {
@@ -221,11 +231,27 @@ function PlaySession({
   const [copied, setCopied] = useState<'web' | 'telegram' | null>(null)
   const [playing, setPlaying] = useState(false)
   const [keepBoard, setKeepBoard] = useState(false)
+  const [showWireTracks, setShowWireTracks] = useState(() =>
+    readWireTracksPref(),
+  )
   const playRef = useRef<HTMLButtonElement>(null)
+  const skipLobby = useRef(peekPreparedSkipLobby(sessionId))
   const grid = setup
     ? chooseGrid(setup.pieceCount, setup.imageWidth, setup.imageHeight)
     : null
   const others = players.filter((player) => !player.self)
+
+  useEffect(() => {
+    if (!skipLobby.current) return
+    if (phase !== 'live' || !setup) return
+    skipLobby.current = false
+    clearPreparedSkipLobby()
+    const enter = () => {
+      setKeepBoard(true)
+      setPlaying(true)
+    }
+    queueMicrotask(enter)
+  }, [phase, setup])
 
   function enterPlay() {
     setKeepBoard(true)
@@ -451,6 +477,16 @@ function PlaySession({
           onDrag={world.reportDrag}
           onDragEnd={world.reportDragEnd}
           onDragCancel={world.reportDragCancel}
+          showWireTracks={showWireTracks}
+          wireTracks={world.wireTracks}
+          onWireTracksPrefChange={(enabled) => {
+            setShowWireTracks(enabled)
+            writeWireTracksPref(enabled)
+            event('bootstrap', 'game_debug_wire_tracks', {
+              [SESSION_ID_ATTR]: sessionId,
+              enabled,
+            })
+          }}
         />
       )}
     </>

@@ -24,6 +24,8 @@ interface ImportMetaEnv {
   readonly VITE_OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION?: string
   /** Semicolon-separated categories, or empty/`all` for every category. */
   readonly VITE_OTEL_ENABLED_FOR?: string
+  /** `repaired` | `relay` — match server `WORLD_SYNC_PROFILE` / Welcome.sync_profile. */
+  readonly VITE_WORLD_SYNC_PROFILE?: string
 }
 
 declare module 'virtual:web-build-meta' {

@@ -7,7 +7,7 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { EmbeddedSafariWarning } from './ui/components/EmbeddedSafariWarning.tsx'
-import { OtelDebugOverlay } from './ui/components/OtelDebugOverlay.tsx'
+import { OtelDebugDock } from './ui/components/OtelDebugDock.tsx'
 import { SiteHeader } from './ui/components/SiteHeader.tsx'
 import { AboutPage } from './ui/pages/AboutPage.tsx'
 import { NetworkStatusPage } from './ui/pages/NetworkStatusPage.tsx'
@@ -49,7 +49,7 @@ export default function App() {
             </Routes>
           </div>
           <EmbeddedSafariWarning />
-          <OtelDebugOverlay />
+          <OtelDebugDock />
         </div>
       </TelegramUi>
     </BrowserRouter>

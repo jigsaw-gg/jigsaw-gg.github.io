@@ -27,6 +27,10 @@ export type MousePathSmootherOptions = {
   brake: number
   /** Stronger accel when far behind the delayed pose. */
   catchUpAccel: number
+  /** Reject bursty wire poses (glitch reorder) when jump exceeds this (px). */
+  maxIngressJumpPx?: number
+  /** Pair with `maxIngressJumpPx` — only reject when `now - last.t` is below this. */
+  maxIngressJumpMs?: number
 }
 
 const DEFAULTS: MousePathSmootherOptions = {
@@ -101,6 +105,22 @@ export class MousePathSmoother {
     this.lastStepAt = nowMs
   }
 
+  /** After sparse wire, align paint to the newest absolute target (no chase). */
+  jumpToTarget(x: number, y: number, nowMs = performance.now()): void {
+    this.history.length = 0
+    this.history.push({ t: nowMs, x, y })
+    this.x = x
+    this.y = y
+    this.tx = x
+    this.ty = y
+    this.vx = 0
+    this.vy = 0
+    this.hasPose = true
+    this.brakingForTurn = false
+    this.targetSpeed = 0
+    this.lastStepAt = nowMs
+  }
+
   /** Latest absolute world target from a Tick pose (buffered, not painted yet). */
   setTarget(x: number, y: number, nowMs = performance.now()): void {
     const last = this.history[this.history.length - 1]
@@ -109,6 +129,17 @@ export class MousePathSmoother {
       last.x = x
       last.y = y
     } else {
+      const maxJump = this.options.maxIngressJumpPx
+      const maxJumpMs = this.options.maxIngressJumpMs ?? 500
+      if (
+        last &&
+        maxJump !== undefined &&
+        maxJump > 0 &&
+        nowMs - last.t < maxJumpMs &&
+        Math.hypot(x - last.x, y - last.y) > maxJump
+      ) {
+        return
+      }
       this.history.push({ t: nowMs, x, y })
     }
     const keepAfter = nowMs - this.options.renderDelayMs - HISTORY_PAD_MS

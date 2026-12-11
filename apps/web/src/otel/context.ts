@@ -1,10 +1,22 @@
-import { createUlidLikeId } from '../core/id.ts'
-import { SESSION_ID_ATTR, TAB_ID_ATTR, TRANSPORT_ATTR } from './attrs.ts'
+import { createCrockfordBase32Id } from '../core/id.ts'
+import {
+  documentHasFocus,
+  tabIsHidden,
+  tabVisibilityState,
+} from '../core/tabVisibility.ts'
+import {
+  SESSION_ID_ATTR,
+  TAB_HAS_FOCUS_ATTR,
+  TAB_HIDDEN_ATTR,
+  TAB_ID_ATTR,
+  TAB_VISIBILITY_STATE_ATTR,
+  TRANSPORT_ATTR,
+} from './attrs.ts'
 import { buildMetaAttributes } from './buildMeta.ts'
 import { sessionTimeAttributes } from './sessionTime.ts'
 
 /** Stable for this document load; new tab / hard refresh gets a new id. */
-export const TAB_ID = createUlidLikeId()
+export const TAB_ID = createCrockfordBase32Id()
 
 export type PlayTransportLabel = 'webtransport' | 'websocket'
 
@@ -52,8 +64,13 @@ export function subscribePlayTransport(listener: () => void): () => void {
   }
 }
 
-export function contextAttributes(): Record<string, string | number> {
-  const attrs: Record<string, string | number> = { [TAB_ID_ATTR]: TAB_ID }
+export function contextAttributes(): Record<string, string | number | boolean> {
+  const attrs: Record<string, string | number | boolean> = {
+    [TAB_ID_ATTR]: TAB_ID,
+    [TAB_HIDDEN_ATTR]: tabIsHidden(),
+    [TAB_HAS_FOCUS_ATTR]: documentHasFocus(),
+    [TAB_VISIBILITY_STATE_ATTR]: tabVisibilityState(),
+  }
   Object.assign(attrs, buildMetaAttributes())
   if (puzzleSessionId) attrs[SESSION_ID_ATTR] = puzzleSessionId
   if (playTransport) attrs[TRANSPORT_ATTR] = playTransport

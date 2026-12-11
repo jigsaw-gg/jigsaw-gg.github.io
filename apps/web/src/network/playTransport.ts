@@ -263,7 +263,7 @@ export async function dialPlayTransport(
   endpoints: PlayEndpoints,
   handlers: PlayTransportHandlers,
 ): Promise<PlayTransport> {
-  return withSpan('networking', 'game.play.dial', async (span) => {
+  return withSpan('networking', 'game_play_dial', async (span) => {
     const wtSupported = supportsWebTransport()
     const wtEnabled = isWebTransportEnabled()
     span.setAttributes({
@@ -282,7 +282,7 @@ export async function dialPlayTransport(
         return transport
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
-        event('networking', 'game.play.webtransport_failed', {
+        event('networking', 'game_play_webtransport_failed', {
           reason: message,
           urlHost: (() => {
             try {

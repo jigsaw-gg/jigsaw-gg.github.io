@@ -1,6 +1,11 @@
 import { context, SpanStatusCode, trace, type Tracer } from '@opentelemetry/api'
 import type { OtelCategory } from './categories.ts'
-import { wrapSpan, type OtelAttributes, type OtelSpan } from './handle.ts'
+import {
+  toOtelAttributes,
+  wrapSpan,
+  type OtelAttributes,
+  type OtelSpan,
+} from './handle.ts'
 
 /** Bound after the SDK loads — keeps `@opentelemetry/api` out of the Pages chunk. */
 export function createActiveRuntime(tracer: Tracer) {
@@ -9,7 +14,12 @@ export function createActiveRuntime(tracer: Tracer) {
     name: string,
     attributes?: OtelAttributes,
   ): OtelSpan {
-    return wrapSpan(tracer.startSpan(name, { attributes }))
+    const cleaned = attributes ?? {}
+    return wrapSpan(
+      tracer.startSpan(name, { attributes: toOtelAttributes(cleaned) }),
+      name,
+      toOtelAttributes(cleaned) ?? {},
+    )
   }
 
   function withSpan<T>(
@@ -18,8 +28,10 @@ export function createActiveRuntime(tracer: Tracer) {
     fn: (span: OtelSpan) => T,
     attributes?: OtelAttributes,
   ): T {
-    const nested = tracer.startSpan(name, { attributes })
-    const handle = wrapSpan(nested)
+    const nested = tracer.startSpan(name, {
+      attributes: toOtelAttributes(attributes),
+    })
+    const handle = wrapSpan(nested, name, toOtelAttributes(attributes) ?? {})
     return context.with(trace.setSpan(context.active(), nested), () => {
       try {
         const result = fn(handle)
