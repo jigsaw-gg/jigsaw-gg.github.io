@@ -1217,12 +1217,19 @@ textarea.gamepad-focused,
   background-image: url('./assets/neural-table-dark.svg');
 }
 
-.play-dev-wire-tracks {
+.play-dev-toggles {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.play-dev-toggle {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -1235,10 +1242,19 @@ textarea.gamepad-focused,
   border: 1px solid var(--board-edge);
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
   user-select: none;
+  white-space: nowrap;
 }
 
-.play-dev-wire-tracks input {
+.play-dev-toggle input {
   accent-color: var(--accent);
+}
+
+.cheat-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
 }
 
 .wire-tracks {

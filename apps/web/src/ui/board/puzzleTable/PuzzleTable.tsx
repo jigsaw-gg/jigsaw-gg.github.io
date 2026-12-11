@@ -26,6 +26,10 @@ import {
   type HandoverView,
   type ThumbStickView,
 } from './boardChrome.tsx'
+import { readCheatPref, writeCheatPref } from '../../../debug/cheatPref.ts'
+import { pieceId } from '../../../world/placement.ts'
+import { CheatNeighborArrows } from './CheatNeighborArrows.tsx'
+import { buildPieceShapes, pieceAtPoint } from './cheatNeighbors.ts'
 import { PadGroupHighlight } from './PadGroupHighlight.tsx'
 import { PieceCanvas } from './PieceCanvas.tsx'
 import { RemotePointer } from './RemotePointer.tsx'
@@ -108,6 +112,16 @@ export function PuzzleTable({
   const [gamepadBlink, setGamepadBlink] = useState(false)
   const [gamepadConnected, setGamepadConnected] = useState(false)
   const [gamepadHelpOpen, setGamepadHelpOpen] = useState(false)
+  const [cheat, setCheat] = useState(() => readCheatPref())
+  const [cheatHoverId, setCheatHoverId] = useState<string | null>(null)
+  const cheatShapes = useMemo(
+    () => buildPieceShapes(model.pieces, layout.cellW, layout.cellH),
+    [model.pieces, layout.cellW, layout.cellH],
+  )
+  const cheatPaintOrder = useMemo(
+    () => model.pieces.map((piece) => pieceId(piece.col, piece.row)),
+    [model.pieces],
+  )
   const [boardActive, setBoardActive] = useState(active)
   if (boardActive !== active) {
     setBoardActive(active)
@@ -722,6 +736,52 @@ export function PuzzleTable({
     finishDrag(true)
   }
 
+  function onCheatPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!import.meta.env.DEV || !cheat) return
+    if (!cheatPointerOverBoard(event.clientX, event.clientY)) {
+      setCheatHoverId(null)
+      return
+    }
+    const viewport = viewportRef.current
+    const camera = viewRef.current
+    if (!viewport || !camera || camera.zoom === 0) {
+      setCheatHoverId(null)
+      return
+    }
+    const rect = viewport.getBoundingClientRect()
+    const worldX = (event.clientX - rect.left - camera.x) / camera.zoom
+    const worldY = (event.clientY - rect.top - camera.y) / camera.zoom
+    const dragging = dragRef.current?.group
+    const next = pieceAtPoint(
+      worldX,
+      worldY,
+      placementsRef.current,
+      offsetsRef.current,
+      cheatShapes,
+      (id) => {
+        const placement = placementsRef.current.find((piece) => piece.id === id)
+        if (!placement) return 0
+        if (
+          placement.group === dragging ||
+          placement.group === frontGroup ||
+          raisedGroups.includes(placement.group)
+        ) {
+          return 3
+        }
+        if (
+          near &&
+          (placement.group === near.group ||
+            placement.group === near.neighborGroup)
+        ) {
+          return 2
+        }
+        return 1
+      },
+      cheatPaintOrder,
+    )
+    setCheatHoverId(next)
+  }
+
   const viewportClass = [
     'play-viewport',
     panning ? 'play-viewport--panning' : '',
@@ -740,9 +800,13 @@ export function PuzzleTable({
         data-zoom={view.zoom}
         onPointerDown={onViewportPointerDown}
         onPointerMoveCapture={onViewportPointerMoveCapture}
+        onPointerMove={onCheatPointerMove}
         onPointerUp={endPan}
         onPointerCancel={endPan}
-        onPointerLeave={() => onPointerGone()}
+        onPointerLeave={() => {
+          onPointerGone()
+          setCheatHoverId(null)
+        }}
         onAuxClick={(event) => event.preventDefault()}
       >
         {failed ? (
@@ -836,6 +900,18 @@ export function PuzzleTable({
                 zoom={view.zoom}
               />
             ) : null}
+            {import.meta.env.DEV && cheat && cheatHoverId ? (
+              <CheatNeighborArrows
+                hoverId={cheatHoverId}
+                placements={placements}
+                offsets={offsets}
+                shapes={cheatShapes}
+                cellW={layout.cellW}
+                cellH={layout.cellH}
+                playW={layout.playW}
+                playH={layout.playH}
+              />
+            ) : null}
             {cursors.map((cursor) => (
               <RemotePointer key={cursor.id} cursor={cursor} zoom={view.zoom} />
             ))}
@@ -916,18 +992,37 @@ export function PuzzleTable({
             </div>
           </div>
         ) : null}
-        {import.meta.env.DEV && onWireTracksPrefChange ? (
-          <label
-            className="play-dev-wire-tracks"
+        {import.meta.env.DEV ? (
+          <div
+            className="play-dev-toggles"
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <input
-              type="checkbox"
-              checked={Boolean(showWireTracks)}
-              onChange={(event) => onWireTracksPrefChange(event.target.checked)}
-            />
-            <span>Wire tracks (1s)</span>
-          </label>
+            {onWireTracksPrefChange ? (
+              <label className="play-dev-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(showWireTracks)}
+                  onChange={(event) =>
+                    onWireTracksPrefChange(event.target.checked)
+                  }
+                />
+                <span>Wire tracks (1s)</span>
+              </label>
+            ) : null}
+            <label className="play-dev-toggle">
+              <input
+                type="checkbox"
+                checked={cheat}
+                onChange={(event) => {
+                  const enabled = event.target.checked
+                  setCheat(enabled)
+                  writeCheatPref(enabled)
+                  if (!enabled) setCheatHoverId(null)
+                }}
+              />
+              <span>Cheat</span>
+            </label>
+          </div>
         ) : null}
         <button
           type="button"
@@ -958,4 +1053,18 @@ export function PuzzleTable({
       </div>
     </div>
   )
+}
+
+const CHEAT_CHROME =
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help'
+
+/** True when the pointer is over the board, including through a piece canvas. */
+function cheatPointerOverBoard(clientX: number, clientY: number): boolean {
+  const stack = document.elementsFromPoint(clientX, clientY)
+  for (const el of stack) {
+    if (!(el instanceof Element)) continue
+    if (el.closest(CHEAT_CHROME)) return false
+    if (el.closest('.play-world')) return true
+  }
+  return false
 }
