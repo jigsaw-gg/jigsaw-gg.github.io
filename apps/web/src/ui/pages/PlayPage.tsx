@@ -41,6 +41,7 @@ import { normalizeSessionId, playInvitePath } from '../../play/session.ts'
 import { playTelegramInviteUrl } from '../../telegram/config.ts'
 import { useTelegramBackHandler } from '../../telegram/useTelegramBackHandler.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
+import { useDevModeEnabled } from '../useDevMode.ts'
 import {
   hapticNotification,
   telegramSuggestedPlayerName,
@@ -182,6 +183,7 @@ function PlaySession({
   playerName: string
 }) {
   const { messages } = useI18n()
+  const devMode = useDevModeEnabled()
   const text = messages.play
   const [playerId] = useState(readPlayerId)
   useEffect(() => {
@@ -406,7 +408,7 @@ function PlaySession({
           >
             {text.play}
           </button>
-          {import.meta.env.DEV && phase === 'live' ? (
+          {devMode && phase === 'live' ? (
             <DevGameSaveButton gameId={sessionId} playerId={playerId} />
           ) : null}
         </section>
@@ -492,7 +494,7 @@ function PlaySession({
             })
           }}
           devSave={
-            import.meta.env.DEV ? (
+            devMode ? (
               <DevGameSaveButton
                 gameId={sessionId}
                 playerId={playerId}

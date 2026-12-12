@@ -482,6 +482,10 @@
   cursor: not-allowed;
 }
 
+.about-options__devmode {
+  align-self: flex-start;
+}
+
 .about-relay {
   margin: 1.5rem 0;
 }

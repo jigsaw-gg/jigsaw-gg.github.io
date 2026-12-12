@@ -1,7 +1,9 @@
+import { isDevModeEnabled } from '../core/devMode.ts'
+
 const STORAGE_KEY = 'jigsaw.dev.cheat'
 
 export function readCheatPref(): boolean {
-  if (!import.meta.env.DEV) return false
+  if (!isDevModeEnabled()) return false
   try {
     return window.localStorage.getItem(STORAGE_KEY) === '1'
   } catch {
@@ -10,7 +12,7 @@ export function readCheatPref(): boolean {
 }
 
 export function writeCheatPref(enabled: boolean): void {
-  if (!import.meta.env.DEV) return
+  if (!isDevModeEnabled()) return
   try {
     if (enabled) {
       window.localStorage.setItem(STORAGE_KEY, '1')

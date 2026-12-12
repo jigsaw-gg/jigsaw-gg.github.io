@@ -4,6 +4,7 @@
  * Disabled while the puzzle board owns the pad (.play-mode active).
  */
 
+import { isDevModeEnabled } from '../core/devMode.ts'
 import { event } from '../otel/index.ts'
 import {
   pickScreenTargetInDirection,
@@ -175,7 +176,7 @@ function activateFocused(): void {
     tag: el.tagName.toLowerCase(),
     className: el.className,
   })
-  if (import.meta.env.DEV) {
+  if (isDevModeEnabled()) {
     console.log(
       `gamepad ui: activate ${el.tagName.toLowerCase()} ${el.className}`,
     )

@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '../../../core/devMode.ts'
 import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
 import { getState as getGamepadState } from '../../../input/gamepadHandler.ts'
 import {
@@ -137,7 +138,7 @@ export function createPuzzleTableGamepad(
     syncPadPointer(null, null, null)
     revealGroup(placement.group)
     beginGamepadDrag(placement.id)
-    if (import.meta.env.DEV) {
+    if (isDevModeEnabled()) {
       console.log(`gamepad board: select group=${placement.group}`)
     }
   }
@@ -220,7 +221,7 @@ export function createPuzzleTableGamepad(
       next.group,
       next.id,
     )
-    if (import.meta.env.DEV) {
+    if (isDevModeEnabled()) {
       console.log(`gamepad board: hover ${direction} → group=${next.group}`)
     }
   }

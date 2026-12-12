@@ -23,3 +23,13 @@ export {
   setWebTransportEnabled,
   subscribeWebTransportEnabled,
 } from './transportPrefs.ts'
+export {
+  DEV_MODE_UNLOCK_GAP_MS,
+  DEV_MODE_UNLOCK_SEQUENCE,
+  advanceDevModeUnlock,
+  disableConditionalDevMode,
+  enableConditionalDevMode,
+  isConditionalDevMode,
+  isDevModeEnabled,
+  subscribeDevMode,
+} from './devMode.ts'

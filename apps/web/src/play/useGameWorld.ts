@@ -31,6 +31,7 @@ import {
   startPlayUnfocusedKeepalive,
   stopPlayUnfocusedKeepalive,
 } from '../core/playUnfocusedKeepalive.ts'
+import { isDevModeEnabled } from '../core/devMode.ts'
 import { SESSION_ELAPSED_MS_ATTR } from '../otel/attrs.ts'
 import type { TickWireMeta } from '../network/syncSession.ts'
 import { buildPuzzle } from '../jigsaw/index.ts'
@@ -327,7 +328,7 @@ export function useGameWorld(
       authoritativeWireRef.current.clear()
       remoteMotionStaleRef.current.clear()
       lastWorldFreshAtMs = 0
-      if (import.meta.env.DEV) setWireTracks([])
+      if (isDevModeEnabled()) setWireTracks([])
       const serverProfile = activeProfileFromWelcome(welcome)
       if (!profilesMatch(localSyncPreference, serverProfile)) {
         event('networking', 'game_sync_profile_mismatch', {
@@ -583,7 +584,7 @@ export function useGameWorld(
         presentation: remotePresentationRef.current,
         resting: boardResult.placements,
       })
-      if (import.meta.env.DEV) {
+      if (isDevModeEnabled()) {
         const heldByPlayer = new Map<string, { x: number; y: number }>()
         for (const pose of tick.players) {
           if (pose.playerId === playerRef.current.id) continue

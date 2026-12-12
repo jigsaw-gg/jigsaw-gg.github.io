@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useI18n } from '../i18n/useI18n.ts'
 import { useGameRelay } from '../../debug/relay/useGameRelay.ts'
 import { useServerBuildInfo } from '../../debug/useServerBuildInfo.ts'
@@ -11,6 +11,32 @@ import {
   subscribeWebTransportEnabled,
 } from '../../core/transportPrefs.ts'
 import { WEB_COMMIT_SHA, WEB_FILES_SHA } from '../../otel/buildMeta.ts'
+import {
+  DEV_MODE_UNLOCK_GAP_MS,
+  advanceDevModeUnlock,
+  disableConditionalDevMode,
+  enableConditionalDevMode,
+} from '../../core/devMode.ts'
+import { useConditionalDevMode, useDevModeEnabled } from '../useDevMode.ts'
+
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLTextAreaElement) return true
+  if (target instanceof HTMLSelectElement) return true
+  if (!(target instanceof HTMLInputElement)) return false
+  const type = target.type
+  return (
+    type === 'text' ||
+    type === 'search' ||
+    type === 'url' ||
+    type === 'email' ||
+    type === 'password' ||
+    type === 'tel' ||
+    type === 'number' ||
+    type === ''
+  )
+}
 
 function relayStatusLabel(
   status: RelayStatus,
@@ -112,6 +138,40 @@ export function AboutPage() {
     isWebTransportEnabled,
     () => true,
   )
+  const devMode = useDevModeEnabled()
+  const conditionalDevMode = useConditionalDevMode()
+
+  useEffect(() => {
+    // Local vite is already in dev mode. The sequence is the Pages unlock.
+    if (import.meta.env.DEV) return
+    let progress = 0
+    let timer = 0
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+        return
+      }
+      if (isTextEntryTarget(event.target)) return
+      if (event.key.length !== 1) return
+      const step = advanceDevModeUnlock(progress, event.key)
+      if (step.unlocked) {
+        progress = 0
+        window.clearTimeout(timer)
+        enableConditionalDevMode()
+        return
+      }
+      progress = step.progress
+      window.clearTimeout(timer)
+      if (progress === 0) return
+      timer = window.setTimeout(() => {
+        progress = 0
+      }, DEV_MODE_UNLOCK_GAP_MS)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.clearTimeout(timer)
+    }
+  }, [])
 
   return (
     <main className="page">
@@ -139,7 +199,7 @@ export function AboutPage() {
             commitShow={about.commitShow}
             commitHide={about.commitHide}
           />
-          {import.meta.env.DEV ? (
+          {devMode ? (
             <dl className="facts about-build-stamps">
               <div>
                 <dt>web.commit_sha</dt>
@@ -202,6 +262,15 @@ export function AboutPage() {
             <input type="checkbox" checked disabled />
             {about.optionsWebSocket}
           </label>
+          {!import.meta.env.DEV && conditionalDevMode ? (
+            <button
+              type="button"
+              className="button about-options__devmode"
+              onClick={() => disableConditionalDevMode()}
+            >
+              Disable devmode
+            </button>
+          ) : null}
         </div>
       </section>
 

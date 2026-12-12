@@ -24,6 +24,7 @@ import {
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
 import { parseGameSave, type LoadedGameSave } from '../../debug/gameSave.ts'
+import { useDevModeEnabled } from '../useDevMode.ts'
 import {
   publishAutoCreatedSession,
   readAutoCreateEnabled,
@@ -74,6 +75,7 @@ export function PuzzlesPage() {
     readAutoCreateEnabled,
     () => false,
   )
+  const devMode = useDevModeEnabled()
   const [imageSize, setImageSize] = useState<{
     width: number
     height: number
@@ -344,7 +346,7 @@ export function PuzzlesPage() {
                 <dd>{seed}</dd>
               </div>
             </dl>
-            {import.meta.env.DEV ? (
+            {devMode ? (
               <div className="dev-load">
                 <label className="button">
                   Load save

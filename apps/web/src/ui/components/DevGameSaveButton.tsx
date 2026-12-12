@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { downloadTextFile } from '../../debug/gameSave.ts'
 import { GameHttpError, saveGame } from '../../play/lobby.ts'
 
-/** Dev-only. Asks the server for the resting board and downloads that JSON. */
+/** Dev mode. Asks the server for the resting board and downloads that JSON. */
 export function DevGameSaveButton({
   gameId,
   playerId,

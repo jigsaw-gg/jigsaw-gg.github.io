@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  isDevPreparedTestAvailable,
   readAutoCreateEnabled,
   readAutoJoinEnabled,
   subscribePreparedTestPrefs,
   writeAutoCreateEnabled,
   writeAutoJoinEnabled,
 } from '../../debug/preparedTest.ts'
+import { useDevModeEnabled } from '../useDevMode.ts'
 import { documentHasFocus } from '../../core/tabVisibility.ts'
 import {
   formatTickWindows,
@@ -24,8 +26,10 @@ import {
 } from '../../otel/index.ts'
 
 /**
- * Local/dev only: shows the same tab + session ids attached to OTEL spans.
- * Hidden for production / GitHub Pages (OTEL endpoint is forced empty there).
+ * Dev mode: tab, session, and tick counters.
+ * Local vite shows this when an OTEL endpoint is configured. GitHub Pages
+ * keeps it hidden until the About page unlock; the Pages bundle still has no
+ * OTEL exporter.
  */
 export function OtelDebugOverlay() {
   const sessionId = useSyncExternalStore(
@@ -56,6 +60,7 @@ export function OtelDebugOverlay() {
     readAutoJoinEnabled,
     () => false,
   )
+  const devMode = useDevModeEnabled()
   const [tickCounts, setTickCounts] = useState(serverTickCounts)
   useEffect(() => {
     const sync = () => setTickCounts(serverTickCounts())
@@ -73,7 +78,10 @@ export function OtelDebugOverlay() {
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  if (import.meta.env.PROD || !otelConfigured()) return null
+  if (!devMode) return null
+  // Local vite keeps the overlay tied to a configured endpoint. Pages builds
+  // inline an empty endpoint, so the unlock still shows these ids.
+  if (import.meta.env.DEV && !otelConfigured()) return null
 
   function show() {
     const dialog = dialogRef.current
@@ -202,38 +210,40 @@ export function OtelDebugOverlay() {
               </div>
             ))}
           </div>
-          <fieldset className="otel-debug-dialog__prepared">
-            <legend>Prepared test</legend>
-            <label className="otel-debug-dialog__check">
-              <input
-                type="checkbox"
-                checked={autoCreate}
-                onChange={(event) =>
-                  writeAutoCreateEnabled(event.currentTarget.checked)
-                }
-              />
-              <span>Auto-create session</span>
-            </label>
-            <p className="otel-debug-dialog__hint">
-              Per tab (sessionStorage). Saves puzzle setup in localStorage.
-              After a reload, use Start similar session next to this overlay.
-            </p>
-            <label className="otel-debug-dialog__check">
-              <input
-                type="checkbox"
-                checked={autoJoin}
-                onChange={(event) =>
-                  writeAutoJoinEnabled(event.currentTarget.checked)
-                }
-              />
-              <span>Auto-join auto-created session</span>
-            </label>
-            <p className="otel-debug-dialog__hint">
-              Per tab (sessionStorage). When a broadcast session exists on the
-              server, use Join auto-created session next to this overlay. Join
-              player name is fixed in this tab when you enable the checkbox.
-            </p>
-          </fieldset>
+          {isDevPreparedTestAvailable() ? (
+            <fieldset className="otel-debug-dialog__prepared">
+              <legend>Prepared test</legend>
+              <label className="otel-debug-dialog__check">
+                <input
+                  type="checkbox"
+                  checked={autoCreate}
+                  onChange={(event) =>
+                    writeAutoCreateEnabled(event.currentTarget.checked)
+                  }
+                />
+                <span>Auto-create session</span>
+              </label>
+              <p className="otel-debug-dialog__hint">
+                Per tab (sessionStorage). Saves puzzle setup in localStorage.
+                After a reload, use Start similar session next to this overlay.
+              </p>
+              <label className="otel-debug-dialog__check">
+                <input
+                  type="checkbox"
+                  checked={autoJoin}
+                  onChange={(event) =>
+                    writeAutoJoinEnabled(event.currentTarget.checked)
+                  }
+                />
+                <span>Auto-join auto-created session</span>
+              </label>
+              <p className="otel-debug-dialog__hint">
+                Per tab (sessionStorage). When a broadcast session exists on the
+                server, use Join auto-created session next to this overlay. Join
+                player name is fixed in this tab when you enable the checkbox.
+              </p>
+            </fieldset>
+          ) : null}
           <div className="otel-debug-dialog__actions">
             <button type="button" className="button" onClick={hide}>
               Close

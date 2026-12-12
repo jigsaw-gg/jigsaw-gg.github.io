@@ -3,6 +3,7 @@ import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
 import { FullscreenButton } from '../../components/FullscreenButton.tsx'
 import { WinCelebration } from '../../components/WinCelebration.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { useDevModeEnabled } from '../../useDevMode.ts'
 import { buildPuzzle } from '../../../jigsaw/index.ts'
 import {
   cameraLimits,
@@ -89,6 +90,7 @@ export function PuzzleTable({
   devSave?: ReactNode
 }) {
   const { messages } = useI18n()
+  const devMode = useDevModeEnabled()
   const model = useMemo(() => buildPuzzle(setup), [setup])
   const layout = useMemo(
     () => scatterPieces(model, setup.seed),
@@ -737,7 +739,7 @@ export function PuzzleTable({
   }
 
   function onCheatPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!import.meta.env.DEV || !cheat) return
+    if (!devMode || !cheat) return
     if (!cheatPointerOverBoard(event.clientX, event.clientY)) {
       setCheatHoverId(null)
       return
@@ -892,7 +894,7 @@ export function PuzzleTable({
                 mode="hover"
               />
             ) : null}
-            {import.meta.env.DEV && showWireTracks && wireTracks ? (
+            {devMode && showWireTracks && wireTracks ? (
               <WireTrackOverlay
                 tracks={wireTracks}
                 playW={layout.playW}
@@ -900,7 +902,7 @@ export function PuzzleTable({
                 zoom={view.zoom}
               />
             ) : null}
-            {import.meta.env.DEV && cheat && cheatHoverId ? (
+            {devMode && cheat && cheatHoverId ? (
               <CheatNeighborArrows
                 hoverId={cheatHoverId}
                 placements={placements}
@@ -992,7 +994,7 @@ export function PuzzleTable({
             </div>
           </div>
         ) : null}
-        {import.meta.env.DEV ? (
+        {devMode ? (
           <div
             className="play-dev-toggles"
             onPointerDown={(event) => event.stopPropagation()}

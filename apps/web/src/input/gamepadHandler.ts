@@ -4,6 +4,7 @@
  * and restart on gamepadconnected.
  */
 
+import { isDevModeEnabled } from '../core/devMode.ts'
 import { event } from '../otel/index.ts'
 import {
   type SonyReading,
@@ -78,14 +79,14 @@ function updateLoop(): void {
 
   const reading = readStandardSony(pad)
   const receiving = gamepadBusy(pad)
-  const debugInfo = import.meta.env.DEV ? formatDebug(pad, reading) : ''
+  const debugInfo = isDevModeEnabled() ? formatDebug(pad, reading) : ''
   publish({
     pad,
     reading,
     receiving,
     debugInfo,
   })
-  if (import.meta.env.DEV && reading) {
+  if (isDevModeEnabled() && reading) {
     const diag =
       `cross=${reading.cross ? 1 : 0} triangle=${reading.triangle ? 1 : 0} ` +
       `l1=${reading.l1 ? 1 : 0} r1=${reading.r1 ? 1 : 0} ` +
