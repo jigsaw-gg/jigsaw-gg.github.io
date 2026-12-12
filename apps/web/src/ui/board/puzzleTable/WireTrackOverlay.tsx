@@ -19,7 +19,11 @@ export function WireTrackOverlay({
   zoom: number
 }) {
   if (tracks.length === 0) return null
-  const strokeWidth = Math.max(1.2, 2 / Math.max(zoom, 0.35))
+  const z = Math.max(zoom, 0.35)
+  const strokeWidth = Math.max(1.2, 2 / z)
+  // Screen-constant square around each reported remote cursor sample.
+  const cursorMark = Math.max(2.4, 5 / z)
+  const cursorHalf = cursorMark / 2
 
   return (
     <svg
@@ -43,18 +47,33 @@ export function WireTrackOverlay({
             : track.kind === 'piece_rest'
               ? '2 3'
               : undefined
+        const opacity = track.kind === 'piece_rest' ? 0.85 : 1
         return (
-          <polyline
-            key={track.key}
-            points={points}
-            fill="none"
-            stroke={stroke}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={dash}
-            opacity={track.kind === 'piece_rest' ? 0.85 : 1}
-          />
+          <g key={track.key} opacity={opacity}>
+            <polyline
+              points={points}
+              fill="none"
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray={dash}
+            />
+            {track.kind === 'cursor'
+              ? track.points.map((p) => (
+                  <rect
+                    key={`${p.t}:${p.x}:${p.y}`}
+                    x={p.x - cursorHalf}
+                    y={p.y - cursorHalf}
+                    width={cursorMark}
+                    height={cursorMark}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={strokeWidth}
+                  />
+                ))
+              : null}
+          </g>
         )
       })}
     </svg>
