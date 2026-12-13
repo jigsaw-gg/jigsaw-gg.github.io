@@ -85,7 +85,6 @@ repos:
             apps/web/src/network/syncSession\.ts$|
             apps/web/src/otel/details\.ts$|
             apps/web/src/play/useGameWorld\.ts$|
-            apps/web/vite\.config\.ts$|
-            scripts/otel_investigate\.py$
+            apps/web/vite\.config\.ts$
           )
         pass_filenames: true
