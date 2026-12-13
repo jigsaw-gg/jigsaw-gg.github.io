@@ -1,0 +1,20 @@
+//! Optional OpenObserve / OTLP HTTP tracing (gated by `OTEL_EXPORTER_OTLP_HTTP_ENDPOINT`).
+//!
+//! Category reporting is controlled by `OTEL_ENABLED_FOR` (semicolon-separated allowlist),
+//! e.g. `bootstrap;networking;piece-logic;input`.
+//!
+//! Call sites always create spans via these helpers — never branch on enablement.
+//! Disabled categories return [`Span::none()`] so filtering stays in this module.
+//!
+//! - Env unset → all categories enabled
+//! - Env set (possibly empty) → only listed categories
+
+mod category;
+mod export;
+mod spans;
+
+pub use export::init_tracing;
+pub use spans::{
+    clear_game_session_clock, game_session_span, input_span, piece_logic_span, record_game_id,
+    record_move_held_accepted, record_room_actor, server_id, touch_game_session_clock, unary_span,
+};

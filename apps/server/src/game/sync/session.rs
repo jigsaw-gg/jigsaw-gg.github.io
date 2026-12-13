@@ -1,0 +1,70 @@
+use bytes::Bytes;
+use tokio::sync::mpsc;
+
+use crate::game::room::PlayerOut;
+use crate::game::store::GameStore;
+use crate::proto::game::v1::{
+    ClientEnvelope, StreamFrame, StreamKind, TransportKind, stream_frame,
+};
+
+/// Shared attach path used by WebSocket and WebTransport play handlers.
+pub async fn attach_play_session(
+    store: &GameStore,
+    game_id: &str,
+    player_id: &str,
+    display_name: &str,
+    dual_bidi: bool,
+    transport: TransportKind,
+) -> Result<
+    (
+        mpsc::UnboundedReceiver<StreamFrame>,
+        mpsc::UnboundedReceiver<StreamFrame>,
+        Option<mpsc::UnboundedReceiver<Bytes>>,
+        StreamFrame,
+    ),
+    String,
+> {
+    let (input_tx, input_rx) = mpsc::unbounded_channel();
+    let (world_tx, world_rx) = mpsc::unbounded_channel();
+    let (motion_tx, motion_rx) = if transport == TransportKind::Webtransport {
+        let (tx, rx) = mpsc::unbounded_channel();
+        (Some(tx), Some(rx))
+    } else {
+        (None, None)
+    };
+    let out = PlayerOut {
+        input_tx,
+        world_tx,
+        motion_tx,
+        dual_bidi,
+        transport,
+    };
+    let (_, _, welcome) = store
+        .attach_player(game_id, player_id, display_name, out)
+        .await
+        .map_err(|e| e.message())?;
+    Ok((input_rx, world_rx, motion_rx, welcome))
+}
+
+pub async fn deliver_client_envelope(
+    store: &GameStore,
+    game_id: &str,
+    player_id: &str,
+    env: ClientEnvelope,
+) {
+    store.touch_activity(game_id);
+    if let Some(room) = store.room(game_id) {
+        room.push_input(player_id, env).await;
+    }
+}
+
+pub fn client_envelope_from_frame(frame: &StreamFrame) -> Option<ClientEnvelope> {
+    match &frame.body {
+        Some(stream_frame::Body::Client(env)) => Some(env.clone()),
+        _ => None,
+    }
+}
+
+pub fn stream_kind(frame: &StreamFrame) -> StreamKind {
+    StreamKind::try_from(frame.stream).unwrap_or(StreamKind::Unspecified)
+}

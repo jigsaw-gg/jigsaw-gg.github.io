@@ -75,16 +75,6 @@ repos:
             (^|/)node_modules/|
             (^|/)tests?(/|$)|
             .*\.test\.(ts|tsx)$|
-            apps/server/src/game/grid\.rs$|
-            apps/server/src/game/motion\.rs$|
-            apps/server/src/game/room\.rs$|
-            apps/server/src/game/save\.rs$|
-            apps/server/src/game/store\.rs$|
-            apps/server/src/game/sync\.rs$|
-            apps/server/src/glitch_egress\.rs$|
-            apps/server/src/otel\.rs$|
-            apps/server/src/transport/http_api\.rs$|
-            apps/server/src/transport/webtransport\.rs$|
             apps/web/src/debug/preparedTest\.ts$|
             apps/web/src/debug/relay/gameRelay\.ts$|
             apps/web/src/draw/piece\.ts$|

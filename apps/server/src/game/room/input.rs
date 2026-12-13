@@ -1,0 +1,104 @@
+use std::time::Instant;
+
+use tracing::debug;
+
+use super::claim::{handle_claim, handle_move_held, handle_release, handle_rotate};
+use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
+use super::merge::handle_merge;
+use super::pose::send_pose_snapshot_to;
+use super::tick::maybe_push_relay_pose_tick;
+use super::{RoomState, now_ms};
+use crate::game::sync_profile::SyncProfile;
+use crate::otel;
+use crate::proto::game::v1::{ClientEnvelope, HeartbeatAck, client_envelope, server_envelope};
+
+pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvelope) {
+    let _guard = otel::input_span("client_envelope").entered();
+    otel::record_room_actor(&st.game_id, player_id);
+
+    let Some(player) = st.players.get_mut(player_id) else {
+        return;
+    };
+    let motion = matches!(
+        envelope.body,
+        Some(client_envelope::Body::Cursor(_)) | Some(client_envelope::Body::MoveHeld(_))
+    );
+    if motion {
+        if envelope.seq != 0 && envelope.seq <= player.last_motion_seq {
+            debug!(%player_id, seq = envelope.seq, "drop old/dup motion seq");
+            return;
+        }
+        if envelope.seq != 0 {
+            player.last_motion_seq = envelope.seq;
+        }
+    } else {
+        if envelope.seq != 0 && envelope.seq <= player.last_seq {
+            debug!(%player_id, seq = envelope.seq, "drop old/dup seq");
+            return;
+        }
+        if envelope.seq != 0 {
+            player.last_seq = envelope.seq;
+        }
+    }
+    player.last_seen = Instant::now();
+    player.online = true;
+
+    let body = match envelope.body {
+        Some(b) => b,
+        None => return,
+    };
+
+    match body {
+        client_envelope::Body::Heartbeat(hb) => {
+            let ack = st.server_envelope(server_envelope::Body::HeartbeatAck(HeartbeatAck {
+                nonce: hb.nonce,
+                server_time_ms: now_ms(),
+            }));
+            send_input_to(st, player_id, ack);
+        }
+        client_envelope::Body::Cursor(cursor) => {
+            if let Some(sample) = cursor.motion {
+                let now = now_ms() as f64;
+                if let Some(p) = st.players.get_mut(player_id) {
+                    if st.sync_profile == SyncProfile::Relay {
+                        p.relay_cursor = Some(sample);
+                        maybe_push_relay_pose_tick(st);
+                    } else {
+                        p.cursor.push_sample(&sample, now);
+                    }
+                }
+            }
+        }
+        client_envelope::Body::Claim(claim) => {
+            handle_claim(st, player_id, claim);
+        }
+        client_envelope::Body::Release(release) => {
+            handle_release(st, player_id, release);
+        }
+        client_envelope::Body::MoveHeld(mv) => {
+            handle_move_held(st, player_id, mv);
+        }
+        client_envelope::Body::Merge(merge) => {
+            handle_merge(st, player_id, merge);
+        }
+        client_envelope::Body::Rename(rename) => {
+            if let Some(p) = st.players.get_mut(player_id) {
+                p.display_name = rename.display_name;
+            }
+            let presence = build_presence_frame(st, Vec::new());
+            broadcast_world(st, presence);
+        }
+        client_envelope::Body::Resync(_) => {
+            if let Some(p) = st.players.get_mut(player_id) {
+                p.wants_resync = true;
+            }
+            send_pose_snapshot_to(st, player_id);
+        }
+        client_envelope::Body::Pace(_) => {
+            // Backpressure hint — honored by coalescing; nothing else for v1.
+        }
+        client_envelope::Body::Rotate(rotate) => {
+            handle_rotate(st, player_id, rotate);
+        }
+    }
+}

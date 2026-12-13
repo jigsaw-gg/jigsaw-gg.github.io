@@ -1,0 +1,221 @@
+//! Live room: shared board + holdings + per-player streams + 10 Hz sim.
+
+mod claim;
+mod fanout;
+mod handle;
+mod input;
+mod merge;
+mod pose;
+mod sim;
+mod snap;
+mod tick;
+
+#[cfg(test)]
+mod tests;
+
+pub use handle::{AttachResult, RoomCommand, RoomHandle};
+
+use std::collections::HashMap;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use bytes::Bytes;
+use tokio::sync::mpsc;
+
+use crate::game::grid::initial_board;
+use crate::game::motion::Trajectory;
+use crate::game::sync_profile::SyncProfile;
+use crate::otel;
+use crate::proto::game::v1::{
+    BoardSnapshot, HeldGroup, MotionSample, PieceState, PlayerInfo, PuzzleSetup, ServerEnvelope,
+    StreamFrame, TransportKind, server_envelope,
+};
+
+#[derive(Debug, Clone)]
+pub struct PlayerOut {
+    pub input_tx: mpsc::UnboundedSender<StreamFrame>,
+    pub world_tx: mpsc::UnboundedSender<StreamFrame>,
+    /// WebTransport only. PoseFanout datagrams. Absent on WebSocket.
+    pub motion_tx: Option<mpsc::UnboundedSender<Bytes>>,
+    pub dual_bidi: bool,
+    pub transport: TransportKind,
+}
+
+struct Hold {
+    player_id: String,
+    anchor_piece_index: u32,
+    group_id: u32,
+    members: Vec<u32>,
+}
+
+struct PlayerRuntime {
+    display_name: String,
+    online: bool,
+    last_seen: Instant,
+    last_seq: u64,
+    /// CursorUpdate / MoveHeld only. Independent of `last_seq` so a datagram
+    /// cannot retire a claim that is still in flight on the reliable stream.
+    last_motion_seq: u64,
+    cursor: Trajectory,
+    held: Trajectory,
+    /// Last cursor sample in relay profile (no server integration).
+    relay_cursor: Option<MotionSample>,
+    relay_held: Option<MotionSample>,
+    out: Option<PlayerOut>,
+    wants_resync: bool,
+}
+
+pub struct RoomState {
+    pub game_id: String,
+    setup: PuzzleSetup,
+    cols: u32,
+    rows: u32,
+    cell_w: f32,
+    cell_h: f32,
+    pub board: BoardSnapshot,
+    holdings: HashMap<u32, Hold>,
+    players: HashMap<String, PlayerRuntime>,
+    tick_id: u64,
+    server_seq: u64,
+    empty_since: Option<Instant>,
+    session_started_at: Instant,
+    presentation_delay_ms: u32,
+    sync_profile: SyncProfile,
+    /// Rate-limit relay pose-only ticks between the fixed ticker.
+    relay_last_pose_push: Option<Instant>,
+    /// When false, rely on the room ticker only (keeps world rate sane under NETWORK_GLITCH).
+    relay_extra_pose_ticks: bool,
+}
+
+impl RoomState {
+    pub fn new(
+        game_id: String,
+        setup: PuzzleSetup,
+        cols: u32,
+        rows: u32,
+        presentation_delay_ms: u32,
+        sync_profile: SyncProfile,
+        relay_extra_pose_ticks: bool,
+    ) -> Self {
+        let cell_w = setup.image_width as f32 / cols.max(1) as f32;
+        let cell_h = setup.image_height as f32 / rows.max(1) as f32;
+        let board = initial_board(&setup, cols, rows);
+        Self {
+            game_id,
+            setup,
+            cols,
+            rows,
+            cell_w,
+            cell_h,
+            board,
+            holdings: HashMap::new(),
+            players: HashMap::new(),
+            tick_id: 0,
+            server_seq: 0,
+            empty_since: None,
+            session_started_at: Instant::now(),
+            presentation_delay_ms,
+            sync_profile,
+            relay_last_pose_push: None,
+            relay_extra_pose_ticks,
+        }
+    }
+
+    fn session_elapsed_ms(&self) -> i64 {
+        self.session_started_at.elapsed().as_millis() as i64
+    }
+
+    pub fn snapshot_players(&self) -> Vec<PlayerInfo> {
+        let mut list: Vec<_> = self
+            .players
+            .iter()
+            .map(|(id, p)| PlayerInfo {
+                player_id: id.clone(),
+                display_name: p.display_name.clone(),
+                online: p.online && p.out.is_some(),
+            })
+            .collect();
+        list.sort_by(|a, b| a.player_id.cmp(&b.player_id));
+        list
+    }
+
+    pub fn holdings_proto(&self) -> Vec<HeldGroup> {
+        self.holdings
+            .values()
+            .map(|h| HeldGroup {
+                player_id: h.player_id.clone(),
+                anchor_piece_index: h.anchor_piece_index,
+                group_id: h.group_id,
+                member_piece_indices: h.members.clone(),
+                rotation: self
+                    .board
+                    .pieces
+                    .iter()
+                    .find(|p| p.group_id == h.group_id)
+                    .map_or(0, |p| p.rotation),
+            })
+            .collect()
+    }
+
+    fn next_seq(&mut self) -> u64 {
+        self.server_seq = self.server_seq.wrapping_add(1);
+        self.server_seq
+    }
+
+    fn server_envelope(&mut self, body: server_envelope::Body) -> ServerEnvelope {
+        let session_elapsed_ms = self.session_elapsed_ms();
+        otel::touch_game_session_clock(&self.game_id, session_elapsed_ms);
+        ServerEnvelope {
+            game_id: self.game_id.clone(),
+            seq: self.next_seq(),
+            server_time_ms: now_ms(),
+            session_elapsed_ms,
+            body: Some(body),
+        }
+    }
+
+    fn piece_mut(&mut self, index: u32) -> Option<&mut PieceState> {
+        self.board
+            .pieces
+            .iter_mut()
+            .find(|p| p.piece_index == index)
+    }
+
+    fn piece(&self, index: u32) -> Option<&PieceState> {
+        self.board.pieces.iter().find(|p| p.piece_index == index)
+    }
+
+    fn group_members(&self, group_id: u32) -> Vec<u32> {
+        self.board
+            .pieces
+            .iter()
+            .filter(|p| p.group_id == group_id)
+            .map(|p| p.piece_index)
+            .collect()
+    }
+
+    fn holder_of_piece(&self, piece_index: u32) -> Option<&str> {
+        let group = self.piece(piece_index)?.group_id;
+        self.holdings.get(&group).map(|h| h.player_id.as_str())
+    }
+
+    fn bump_board_rev(&mut self) {
+        self.board.board_rev = self.board.board_rev.wrapping_add(1);
+    }
+
+    pub fn has_player(&self, player_id: &str) -> bool {
+        self.players.contains_key(player_id)
+    }
+
+    /// Resting board only. In-progress grabs stay on the hold trajectory and
+    /// are not part of the document.
+    pub fn save_document(&self) -> Result<String, String> {
+        crate::game::save::document_from_board(&self.setup, self.cols, self.rows, &self.board)
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}

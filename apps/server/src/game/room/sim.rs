@@ -1,0 +1,185 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use tokio::sync::{Mutex, mpsc};
+use tracing::info;
+
+use super::fanout::{broadcast_world, build_presence_frame};
+use super::input::apply_client_input;
+use super::tick::{force_release_player, tick_once};
+use super::{AttachResult, PlayerRuntime, RoomCommand, RoomState};
+use crate::game::constants::{HEARTBEAT_TIMEOUT_MS, RELAY_TICK_HZ, TICK_HZ, TICK_INTERVAL};
+use crate::game::motion::Trajectory;
+use crate::game::sync_profile::SyncProfile;
+use crate::otel;
+use crate::proto::game::v1::{StreamFrame, StreamKind, Welcome, server_envelope};
+
+pub(super) async fn run_sim(
+    game_id: String,
+    state: Arc<Mutex<RoomState>>,
+    mut cmd_rx: mpsc::Receiver<RoomCommand>,
+) {
+    info!(%game_id, "room sim started");
+    let tick_every = {
+        let st = state.lock().await;
+        if st.sync_profile == SyncProfile::Relay {
+            crate::game::constants::RELAY_TICK_INTERVAL
+        } else {
+            TICK_INTERVAL
+        }
+    };
+    let mut ticker = tokio::time::interval(tick_every);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    loop {
+        tokio::select! {
+            cmd = cmd_rx.recv() => {
+                let Some(cmd) = cmd else { break; };
+                let mut st = state.lock().await;
+                handle_command(&mut st, cmd);
+            }
+            _ = ticker.tick() => {
+                let mut st = state.lock().await;
+                tick_once(&mut st);
+            }
+        }
+    }
+    otel::clear_game_session_clock(&game_id);
+    info!(%game_id, "room sim stopped");
+}
+
+pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
+    match cmd {
+        RoomCommand::Register {
+            player_id,
+            display_name,
+            reply,
+        } => {
+            st.empty_since = None;
+            let entry = st
+                .players
+                .entry(player_id.clone())
+                .or_insert_with(|| PlayerRuntime {
+                    display_name: display_name.clone(),
+                    online: false,
+                    last_seen: Instant::now(),
+                    last_seq: 0,
+                    last_motion_seq: 0,
+                    cursor: Trajectory::default(),
+                    held: Trajectory::default(),
+                    relay_cursor: None,
+                    relay_held: None,
+                    out: None,
+                    wants_resync: true,
+                });
+            if !display_name.is_empty() {
+                entry.display_name = display_name;
+            }
+            // Reconnecting same player_id replaces presence; holdings kept until timeout/leave.
+            let presence = build_presence_frame(st, Vec::new());
+            broadcast_world(st, presence);
+            let _ = reply.send(());
+        }
+        RoomCommand::Attach {
+            player_id,
+            display_name,
+            out,
+            reply,
+        } => {
+            st.empty_since = None;
+            let dual = out.dual_bidi;
+            let transport = out.transport;
+            let entry = st
+                .players
+                .entry(player_id.clone())
+                .or_insert_with(|| PlayerRuntime {
+                    display_name: display_name.clone(),
+                    online: true,
+                    last_seen: Instant::now(),
+                    last_seq: 0,
+                    last_motion_seq: 0,
+                    cursor: Trajectory::default(),
+                    held: Trajectory::default(),
+                    relay_cursor: None,
+                    relay_held: None,
+                    out: None,
+                    wants_resync: true,
+                });
+            if !display_name.is_empty() {
+                entry.display_name = display_name;
+            }
+            entry.online = true;
+            entry.last_seen = Instant::now();
+            entry.out = Some(out);
+            entry.wants_resync = true;
+
+            let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
+                player_id: player_id.clone(),
+                board: Some(st.board.clone()),
+                players: st.snapshot_players(),
+                holdings: st.holdings_proto(),
+                tick_hz: if st.sync_profile == SyncProfile::Relay {
+                    RELAY_TICK_HZ
+                } else {
+                    TICK_HZ
+                },
+                heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
+                dual_bidi_streams: dual,
+                transport: transport as i32,
+                presentation_delay_ms: if st.sync_profile == SyncProfile::Relay {
+                    0
+                } else {
+                    st.presentation_delay_ms
+                },
+                sync_profile: st.sync_profile.to_proto() as i32,
+            }));
+            let welcome = StreamFrame {
+                stream: StreamKind::World as i32,
+                seq: welcome_body.seq,
+                time_ms: welcome_body.server_time_ms,
+                body: Some(crate::proto::game::v1::stream_frame::Body::Server(
+                    welcome_body,
+                )),
+            };
+
+            let presence = build_presence_frame(st, Vec::new());
+            broadcast_world(st, presence);
+
+            let _ = reply.send(AttachResult {
+                welcome,
+                board: st.board.clone(),
+                players: st.snapshot_players(),
+            });
+        }
+        RoomCommand::Detach {
+            player_id,
+            explicit_leave,
+        } => {
+            force_release_player(st, &player_id, "disconnect");
+            if let Some(p) = st.players.get_mut(&player_id) {
+                p.out = None;
+                p.online = false;
+                if explicit_leave {
+                    // Keep roster entry briefly offline; presence notifies removal.
+                }
+            }
+            let removed = if explicit_leave {
+                st.players.remove(&player_id);
+                vec![player_id.clone()]
+            } else {
+                Vec::new()
+            };
+            let presence = build_presence_frame(st, removed);
+            broadcast_world(st, presence);
+            if st.players.values().all(|p| !p.online || p.out.is_none()) {
+                st.empty_since = Some(Instant::now());
+            }
+        }
+        RoomCommand::ClientInput {
+            player_id,
+            envelope,
+        } => {
+            apply_client_input(st, &player_id, envelope);
+        }
+    }
+}
