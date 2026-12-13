@@ -6,6 +6,7 @@ use tracing::{debug, info};
 
 use super::fanout::{broadcast_world, build_presence_frame};
 use super::{PlayerRuntime, RoomState, now_ms};
+use crate::game::pose_delta::RecipientSync;
 use crate::game::scenario::{self, SCENARIO_BOT_ID, SCENARIO_BOT_NAME};
 use crate::game::sync_profile::SyncProfile;
 
@@ -92,6 +93,7 @@ impl RoomState {
                 relay_held: None,
                 out: None,
                 wants_resync: false,
+                sync: RecipientSync::default(),
             },
         );
         true

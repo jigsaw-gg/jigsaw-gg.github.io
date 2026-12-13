@@ -1,4 +1,4 @@
-import type { HeldGroup } from '../../network/gen/game_pb.ts'
+import type { HeldGroup, MissingUpdates } from '../../network/gen/game_pb.ts'
 import type {
   BoardSnapshotJson,
   PlayEndpoints,
@@ -103,6 +103,15 @@ export type WorldRun = WorldRunDeps & {
   lastAppliedWorldTickId: bigint
   lastPoseTickId: bigint
   motionOnDatagram: boolean
+  posePkt: Map<string, bigint>
+  packetRepair: {
+    reset: () => void
+    stop: () => void
+    observe: (packetId: bigint) => void
+    latest: () => bigint
+    coverThrough: (id: bigint) => void
+    takeReply: (reply: MissingUpdates) => void
+  } | null
   lastAppliedBoardRev: bigint
   lastWorldFreshAtMs: number
   lastResyncRequestAtMs: number
@@ -147,6 +156,8 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastAppliedWorldTickId: -1n,
     lastPoseTickId: -1n,
     motionOnDatagram: false,
+    posePkt: new Map(),
+    packetRepair: null,
     lastAppliedBoardRev: -1n,
     lastWorldFreshAtMs: 0,
     lastResyncRequestAtMs: 0,

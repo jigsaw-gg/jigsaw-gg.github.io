@@ -24,6 +24,7 @@ use tokio::sync::mpsc;
 
 use crate::game::grid::initial_board;
 use crate::game::motion::Trajectory;
+use crate::game::pose_delta::RecipientSync;
 use crate::game::scenario::ScenarioDriver;
 use crate::game::sync_profile::SyncProfile;
 use crate::otel;
@@ -66,6 +67,8 @@ struct PlayerRuntime {
     relay_held: Option<MotionSample>,
     out: Option<PlayerOut>,
     wants_resync: bool,
+    /// Sparse PoseFanout packet ids and fingerprints for this recipient.
+    sync: RecipientSync,
 }
 
 pub struct RoomState {

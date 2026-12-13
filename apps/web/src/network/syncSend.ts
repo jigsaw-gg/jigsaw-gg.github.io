@@ -8,6 +8,7 @@ import {
   MoveHeldSchema,
   PieceStateSchema,
   ReleaseControlSchema,
+  GetMissingUpdatesSchema,
   ResyncRequestSchema,
   StreamFrameSchema,
   StreamKind,
@@ -152,6 +153,27 @@ export function sendMerge(
           movingAnchorYQ: input.movingAnchorYQ,
           clientMergeId: input.clientMergeId,
         }),
+      },
+    }),
+  )
+}
+
+export function sendMissingUpdates(
+  io: SyncIo,
+  req: {
+    missingUpdateId: string
+    latestReceivedPacket: bigint
+    missingPackets: bigint[]
+    earliestUninterruptedPacket: bigint
+  },
+): void {
+  sendClient(
+    io,
+    StreamKind.WORLD,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'missingUpdates',
+        value: create(GetMissingUpdatesSchema, req),
       },
     }),
   )

@@ -17,8 +17,11 @@ option java_multiple_files = true;
 //      Tick.players is empty on this stream: live cursors are not carried here.
 //   3) datagrams     — MotionDatagram. Client→server: CursorUpdate and MoveHeld
 //      (pointer + held piece/group). Server→client: PoseFanout (remote pointers
-//      + held piece/group). A lost datagram is skipped; a newer seq/tick_id
-//      replaces an older one. No retransmission.
+//      + held piece/group), each with a per-recipient packet_id. A lost
+//      datagram is not retransmitted. The client sends GetMissingUpdates on
+//      the reliable world stream (QUIC or WebSocket) for the current pose of
+//      players whose newest update is still one of the holes. Players a later
+//      received datagram already replaced are left out.
 //
 // WebSocket has no datagrams. The same cursor/held payloads stay inside
 // length-prefixed StreamFrames (CursorUpdate/MoveHeld on input, Tick.players
@@ -89,7 +92,7 @@ enum StreamKind {
   // Server→client: ClaimResult, MergeResult, HeartbeatAck, urgent GameEvent.
   STREAM_KIND_INPUT = 1;
   // Server→client: Welcome, Tick (~10 Hz), PresenceUpdate, non-urgent GameEvent.
-  // Client→server: ResyncRequest / StreamPace only (keep uplink thin).
+  // Client→server: ResyncRequest, GetMissingUpdates, StreamPace (keep uplink thin).
   STREAM_KIND_WORLD = 2;
 }
 
@@ -105,7 +108,9 @@ message StreamFrame {
 }
 
 // One unreliable WebTransport datagram. No length prefix.
-// Receivers drop seq/tick_id older than the newest applied sample.
+// Server→client `seq` is PoseFanout.packet_id (per recipient, not tick_id).
+// Client→server `seq` is that client's motion sample sequence.
+// A lost datagram is not retransmitted. See GetMissingUpdates.
 // WebSocket does not use this message.
 message MotionDatagram {
   uint64 seq = 1;
@@ -117,11 +122,17 @@ message MotionDatagram {
   }
 }
 
-// Server→client live pointers. tick_id orders samples; a gap is not filled.
+// Server→client live pointers.
+// `packet_id` starts at 1 when that player attaches and increases by one per
+// datagram to them, including an empty keepalive on the room timer. `players`
+// lists only poses whose cursor or held sample changed. Omissions are not
+// deletions. A gap is not replayed: GetMissingUpdates on the reliable world
+// stream returns the current pose of players whose newest update is still a hole.
 message PoseFanout {
   uint64 tick_id = 1;
   uint64 board_rev = 2;
   repeated PlayerPose players = 3;
+  uint64 packet_id = 4;
 }
 
 // ===== Lobby messages =======================================================
@@ -406,10 +417,12 @@ message ClientEnvelope {
     MoveHeld move_held = 14;
     MergeGroups merge = 15;
     RenamePlayer rename = 16;
-    // World-stream uplink only (best-case WT).
+    // World-stream uplink only (best-case WT). WebSocket carries the same
+    // frame on its single socket.
     ResyncRequest resync = 17;
     StreamPace pace = 18;
     RotateHeld rotate = 19;
+    GetMissingUpdates missing_updates = 20;
   }
 }
 
@@ -418,6 +431,20 @@ message ClientEnvelope {
 message ResyncRequest {
   uint64 last_tick_id = 1;
   uint64 last_board_rev = 2;
+}
+
+// Reliable world-stream uplink. Current poses for players whose latest
+// datagram update is one of `missing_packets` and was not superseded by a
+// later packet the client already has. Not a replay, and not an HTTP call:
+// QUIC retransmits this frame, and WebSocket carries it on the play socket.
+message GetMissingUpdates {
+  string missing_update_id = 1;
+  uint64 latest_received_packet = 2;
+  repeated uint64 missing_packets = 3;
+  // Lowest id such that every id in [earliest, latest] except missing_packets
+  // has been received. 0 means the client claims only latest_received_packet
+  // (the hole list overflowed).
+  uint64 earliest_uninterrupted_packet = 4;
 }
 
 // Optional backpressure hint on the world stream (client display buffer depth).
@@ -528,7 +555,20 @@ message ServerEnvelope {
     // also sent immediately on ResyncRequest). Not a delta — use to recover
     // after missed or reordered ticks without extrapolating the remote cursor.
     PoseSnapshot pose_snapshot = 19;
+    // Reply to GetMissingUpdates. Reliable world stream, same as PoseSnapshot.
+    MissingUpdates missing_updates = 20;
   }
+}
+
+// Current poses for players still stale after the holes in GetMissingUpdates.
+// Not a replay of the lost datagrams.
+message MissingUpdates {
+  string missing_update_id = 1;
+  // Highest packet id already sent to this client when the reply was built.
+  // The client must not apply a pose over an object taken from a datagram
+  // with a higher packet_id.
+  uint64 head_packet_id = 2;
+  repeated PlayerPose players = 3;
 }
 
 // Full authoritative world slice (not deltas): resting board, holdings, and

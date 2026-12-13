@@ -20,6 +20,8 @@ import type { WorldRun } from './runtime.ts'
 export function onWelcome(run: WorldRun, welcome: Welcome): void {
   run.lastAppliedWorldTickId = -1n
   run.lastPoseTickId = -1n
+  run.posePkt.clear()
+  run.packetRepair?.reset()
   run.motionOnDatagram = welcome.transport === TransportKind.WEBTRANSPORT
   run.lastAppliedBoardRev = -1n
   run.pieceRevByIndex.clear()

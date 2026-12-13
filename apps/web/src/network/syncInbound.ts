@@ -201,6 +201,9 @@ export function dispatchServer(io: SyncIo, envelope: ServerEnvelope): void {
     case 'poseSnapshot':
       io.handlers.onPoseSnapshot(envelope.body.value)
       break
+    case 'missingUpdates':
+      io.handlers.onMissingUpdates(envelope.body.value)
+      break
     case 'claimResult': {
       const result = envelope.body.value
       event('networking', 'game_claim_result', {

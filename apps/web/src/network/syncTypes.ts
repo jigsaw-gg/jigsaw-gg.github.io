@@ -2,6 +2,7 @@ import type {
   ClaimResult,
   GameEvent,
   MergeResult,
+  MissingUpdates,
   PoseFanout,
   PoseSnapshot,
   PresenceUpdate,
@@ -33,6 +34,7 @@ export type SyncHandlers = {
   onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
   onPoseFanout: (fanout: PoseFanout) => void
+  onMissingUpdates: (reply: MissingUpdates) => void
   onClaimResult: (result: ClaimResult) => void
   onMergeResult: (result: MergeResult) => void
   onPresence: (presence: PresenceUpdate) => void

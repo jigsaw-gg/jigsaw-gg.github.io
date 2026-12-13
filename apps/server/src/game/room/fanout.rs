@@ -9,34 +9,67 @@ use crate::proto::game::v1::{
 };
 
 /// Reliable world tick. WebTransport recipients get board/holdings only;
-/// live poses go out as a datagram.
+/// live poses go out as sparse numbered datagrams, plus a keepalive when
+/// nothing changed so a later packet can reveal a hole.
 pub(super) fn deliver_tick(st: &mut RoomState, player_id: &str, mut tick: Tick) {
     if st.poses_suppressed() {
         tick.players.clear();
         send_world_tick(st, player_id, tick);
         return;
     }
-    let motion = motion_tx(st, player_id);
-    if motion.is_some() {
+    if let Some(tx) = motion_tx(st, player_id) {
         let poses = std::mem::take(&mut tick.players);
-        if let Some(tx) = motion {
-            send_pose_datagram(&tx, tick.tick_id, tick.board_rev, poses);
-        }
+        emit_pose_packets(
+            st,
+            player_id,
+            &tx,
+            tick.tick_id,
+            tick.board_rev,
+            &poses,
+            true,
+        );
     }
     send_world_tick(st, player_id, tick);
 }
 
-/// Relay pose push. WebTransport sends only the datagram (a lost sample must
-/// not stall the next one). WebSocket still gets a pose tick on the stream.
+/// Relay pose push. WebTransport sends only a datagram, and only when a pose
+/// changed (a lost sample must not stall the next one). WebSocket still gets
+/// a pose tick on the stream.
 pub(super) fn deliver_pose_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
     if st.poses_suppressed() {
         return;
     }
     if let Some(tx) = motion_tx(st, player_id) {
-        send_pose_datagram(&tx, tick.tick_id, tick.board_rev, tick.players);
+        emit_pose_packets(
+            st,
+            player_id,
+            &tx,
+            tick.tick_id,
+            tick.board_rev,
+            &tick.players,
+            false,
+        );
         return;
     }
     send_world_tick(st, player_id, tick);
+}
+
+fn emit_pose_packets(
+    st: &mut RoomState,
+    player_id: &str,
+    tx: &mpsc::UnboundedSender<Bytes>,
+    tick_id: u64,
+    board_rev: u64,
+    poses: &[PlayerPose],
+    allow_empty: bool,
+) {
+    let Some(player) = st.players.get_mut(player_id) else {
+        return;
+    };
+    let packets = player.sync.packets_from(poses, allow_empty);
+    for (packet_id, players) in packets {
+        send_pose_datagram(tx, tick_id, board_rev, packet_id, players);
+    }
 }
 
 pub(super) fn motion_tx(st: &RoomState, player_id: &str) -> Option<mpsc::UnboundedSender<Bytes>> {
@@ -65,18 +98,17 @@ pub(super) fn send_pose_datagram(
     tx: &mpsc::UnboundedSender<Bytes>,
     tick_id: u64,
     board_rev: u64,
+    packet_id: u64,
     players: Vec<PlayerPose>,
 ) {
-    if players.is_empty() {
-        return;
-    }
     let datagram = MotionDatagram {
-        seq: tick_id,
+        seq: packet_id,
         time_ms: now_ms(),
         body: Some(motion_datagram::Body::Poses(PoseFanout {
             tick_id,
             board_rev,
             players,
+            packet_id,
         })),
     };
     let _ = tx.send(encode_datagram(&datagram));

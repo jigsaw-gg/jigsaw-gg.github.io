@@ -10,6 +10,7 @@ use super::tick::{force_release_player, tick_once};
 use super::{AttachResult, PlayerRuntime, RoomCommand, RoomState};
 use crate::game::constants::{HEARTBEAT_TIMEOUT_MS, RELAY_TICK_HZ, TICK_HZ, TICK_INTERVAL};
 use crate::game::motion::Trajectory;
+use crate::game::pose_delta::RecipientSync;
 use crate::game::sync_profile::SyncProfile;
 use crate::otel;
 use crate::proto::game::v1::{StreamFrame, StreamKind, Welcome, server_envelope};
@@ -72,6 +73,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     relay_held: None,
                     out: None,
                     wants_resync: true,
+                    sync: RecipientSync::default(),
                 });
             if !display_name.is_empty() {
                 entry.display_name = display_name;
@@ -106,6 +108,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     relay_held: None,
                     out: None,
                     wants_resync: true,
+                    sync: RecipientSync::default(),
                 });
             if !display_name.is_empty() {
                 entry.display_name = display_name;
@@ -114,6 +117,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             entry.last_seen = Instant::now();
             entry.out = Some(out);
             entry.wants_resync = true;
+            entry.sync = RecipientSync::default();
 
             let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
                 player_id: player_id.clone(),

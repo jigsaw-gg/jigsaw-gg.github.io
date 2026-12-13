@@ -13,7 +13,12 @@ import {
 } from './board.ts'
 import { bindLocalInput } from './uplink.ts'
 import { startWorldPaint } from './paintLoop.ts'
-import { onPoseFanout, onPoseSnapshot } from './pose.ts'
+import {
+  onMissingUpdates,
+  onPoseFanout,
+  startPosePacketRepair,
+} from './packetRepair.ts'
+import { onPoseSnapshot } from './pose.ts'
 import { requestResync, worldStreamStale } from './resync.ts'
 import { createWorldRun, type WorldRun, type WorldRunDeps } from './runtime.ts'
 import {
@@ -42,6 +47,7 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
   deps.remoteMotionStaleRef.current.clear()
 
   const run = createWorldRun(deps)
+  run.packetRepair = startPosePacketRepair(run)
   bindRunMethods(run)
 
   const initial =
@@ -69,6 +75,7 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
       onTick: (tick, wire) => handleWorldTick(run, tick, wire),
       onPoseSnapshot: (snap) => onPoseSnapshot(run, snap),
       onPoseFanout: (fanout) => onPoseFanout(run, fanout),
+      onMissingUpdates: (reply) => onMissingUpdates(run, reply),
       onClaimResult: (result) => onClaimResult(run, result),
       onMergeResult: (result) => onMergeResult(run, result),
       onPresence: (presence) => onPresence(run, presence),

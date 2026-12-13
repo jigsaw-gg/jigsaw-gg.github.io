@@ -112,6 +112,9 @@ pub(super) fn tick_once(st: &mut RoomState) {
                 .map(|p| p.wants_resync)
                 .unwrap_or(false);
         if let Some(p) = st.players.get_mut(&pid) {
+            if resync {
+                p.sync.forget_content_fingerprints();
+            }
             p.wants_resync = false;
         }
         let piece_deltas = if resync {

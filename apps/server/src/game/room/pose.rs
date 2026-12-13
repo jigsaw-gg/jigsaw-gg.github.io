@@ -1,7 +1,8 @@
 use super::{RoomState, now_ms};
 use crate::game::sync_profile::SyncProfile;
 use crate::proto::game::v1::{
-    MotionSample, PlayerPose, PoseSnapshot, StreamFrame, StreamKind, server_envelope,
+    GetMissingUpdates, MissingUpdates, MotionSample, PlayerPose, PoseSnapshot, StreamFrame,
+    StreamKind, server_envelope,
 };
 
 pub(super) fn advance_room_motion(st: &mut RoomState, server_now: f64) {
@@ -100,4 +101,61 @@ pub(super) fn broadcast_pose_snapshot(st: &mut RoomState) {
             let _ = out.world_tx.send(frame);
         }
     }
+}
+
+const MAX_MISSING_PACKETS: usize = 256;
+
+/// Reply on the reliable world stream. Does not advance the sim clock.
+pub(super) fn reply_missing_updates(st: &mut RoomState, player_id: &str, req: GetMissingUpdates) {
+    let Ok(body) = missing_pose_reply(st, player_id, req) else {
+        return;
+    };
+    let env = st.server_envelope(server_envelope::Body::MissingUpdates(body));
+    let frame = StreamFrame {
+        stream: StreamKind::World as i32,
+        seq: env.seq,
+        time_ms: env.server_time_ms,
+        body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
+    };
+    if let Some(p) = st.players.get(player_id)
+        && let Some(out) = &p.out
+    {
+        let _ = out.world_tx.send(frame);
+    }
+}
+
+/// Current poses for players still stale. Does not advance the sim clock.
+fn missing_pose_reply(
+    st: &RoomState,
+    player_id: &str,
+    req: GetMissingUpdates,
+) -> Result<MissingUpdates, String> {
+    if req.missing_packets.len() > MAX_MISSING_PACKETS {
+        return Err("too many missing packets".into());
+    }
+    let (stale, head) = {
+        let Some(player) = st.players.get(player_id) else {
+            return Err("player not in room".into());
+        };
+        if player.out.is_none() {
+            return Err("player not attached".into());
+        }
+        (
+            player.sync.stale_player_ids(
+                req.earliest_uninterrupted_packet,
+                req.latest_received_packet,
+                &req.missing_packets,
+            ),
+            player.sync.last_sent(),
+        )
+    };
+    let players = collect_online_player_poses(st, now_ms() as f64)
+        .into_iter()
+        .filter(|pose| stale.iter().any(|id| id == &pose.player_id))
+        .collect();
+    Ok(MissingUpdates {
+        missing_update_id: req.missing_update_id,
+        head_packet_id: head,
+        players,
+    })
 }

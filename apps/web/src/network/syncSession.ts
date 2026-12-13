@@ -14,6 +14,7 @@ import {
   sendMerge as writeMerge,
   sendMoveHeld as writeMoveHeld,
   sendRelease as writeRelease,
+  sendMissingUpdates as writeMissingUpdates,
   sendResync as writeResync,
 } from './syncSend.ts'
 import {
@@ -161,6 +162,15 @@ export class GameSyncSession {
 
   sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
     writeResync(this.io, lastTickId, lastBoardRev)
+  }
+
+  sendMissingUpdates(req: {
+    missingUpdateId: string
+    latestReceivedPacket: bigint
+    missingPackets: bigint[]
+    earliestUninterruptedPacket: bigint
+  }): void {
+    writeMissingUpdates(this.io, req)
   }
 
   flushHiddenCoalescedTicksIfDue(now: number = performance.now()): void {

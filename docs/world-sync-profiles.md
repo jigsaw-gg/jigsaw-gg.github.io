@@ -61,7 +61,7 @@ Implementation map:
 - **Ingress:** Cursor and `MoveHeld` samples are pushed into per-player trajectories (`push_sample`). Relative vs absolute semantics follow [`MotionSample`](../proto/game.proto) comments; gaps are blended on the server.
 - **Ticks:** Before each tick, the sim advances trajectories (`advance_room_motion`). Downlink poses come from `broadcast_sample` at server time.
 - **Parking:** If mover ingress is older than ~**220 ms** (`MOTION_INGRESS_STALE_MS`), broadcast poses park between the last knot and the integrated pose. `PlayerPose.cursor_motion_stale` / `held_motion_stale` tell observers to stop forward chase even when ticks still arrive.
-- **Rate:** **10 Hz** world ticks; periodic **PoseSnapshot** on the reliable world stream (~1 Hz at 10 Hz ticks).
+- **Rate:** **10 Hz** world ticks. On WebTransport, live poses are sparse numbered `PoseFanout` datagrams (an empty keepalive rides the timer). WebSocket keeps those poses on the tick. Periodic **PoseSnapshot** on the reliable world stream (~1 Hz at 10 Hz ticks).
 - **Welcome:** `presentation_delay_ms` = server `PRESENTATION_DELAY_MS` (CLI/env, default **100** ms). Observers use this for remote cursor/held presentation smoothing.
 
 ### Client behavior
@@ -89,7 +89,7 @@ Implementation map:
 
 - **Ingress:** Each cursor / held update overwrites `relay_cursor` / `relay_held` with the latest `MotionSample` — no `Trajectory` integration between knots.
 - **Ticks:** **20 Hz** timer ticks. When **network glitch is disabled**, extra **pose-only** ticks may fire when samples change (minimum **20 ms** between pushes) so observers see motion between 50 ms timer edges.
-- **Downlink:** `cursor_motion_stale` and `held_motion_stale` are always **false**; poses are the last sample or `hide`.
+- **Downlink:** `cursor_motion_stale` and `held_motion_stale` are always **false**; poses are the last sample or `hide`. WebTransport still numbers those poses as sparse `PoseFanout` datagrams.
 - **Welcome:** `presentation_delay_ms` = **0** (clients apply their own light relay smoothing).
 - **Release:** On relay, committed resting pieces record `last_commit_player_id` so other clients can reconcile board updates ([`relayBoardGuard`](../apps/web/src/play/relayBoardGuard.ts) on the web client).
 
@@ -108,7 +108,7 @@ Implementation map:
 
 ### Limitations
 
-- No server-side gap repair or parking; packet loss and reorder show up as pose jumps on the wire.
+- No trajectory integration or parking. A lost pose datagram is not replayed; `GetMissingUpdates` on the reliable world stream returns the current pose of players still stale, so the gap shows up as a jump to that pose rather than the missed knots.
 - Relative uplink samples are not integrated server-side — behavior depends on what the mover last sent absolutely.
 - Extra pose pushes are **off** while [network glitch](../apps/server/README.md#network-glitch-local-lag-testing) impairment is enabled (`relay_extra_pose_ticks = false` when glitch is on).
 - Relay board/commit semantics differ from repaired; do not mix profiles across tabs in the same playtest without expecting inconsistent UX.
@@ -185,6 +185,10 @@ This value is ignored for Welcome when the active profile is **relay** (Welcome 
 - Mismatched server vs client builds do not break the connection: Welcome wins — but observers will follow the **server** profile while OTEL may record a mismatch.
 
 ---
+
+## Datagram gaps
+
+Both profiles send live poses as `PoseFanout` datagrams on WebTransport. `packet_id` starts at 1 when the player attaches. Each datagram lists only players whose cursor or held sample changed, and the room timer also sends an empty datagram so a later packet can reveal a hole. The client sends `GetMissingUpdates` on the reliable world stream (the QUIC world stream, or the same WebSocket that carries play). The reply is `MissingUpdates` on that stream: the current pose of players whose newest update is still one of the missing ids, omitting players a later received datagram already replaced. WebSocket keeps the live poses themselves on the reliable tick, so it does not watch datagram holes.
 
 ## Quick local setup
 

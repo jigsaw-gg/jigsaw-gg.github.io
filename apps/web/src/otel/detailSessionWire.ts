@@ -88,6 +88,18 @@ export function fillSessionWireDetails(
         `interArrivalMs=${str(a, 'interArrivalMs') ?? '?'} sessMs=${str(a, SESSION_ELAPSED_MS_ATTR) ?? '?'}`,
       )
       return true
+    case 'game_missing_updates':
+      put(1, 'pose hole repair')
+      put(
+        2,
+        `head=${num(a, 'headPacketId') ?? '?'} players=${num(a, 'playerCount') ?? '?'}`,
+      )
+      put(3, `holes=${num(a, 'holeCount') ?? '?'}`)
+      return true
+    case 'game_missing_updates_failed':
+      put(1, 'pose hole repair failed')
+      put(2, str(a, 'message'))
+      return true
     case 'game_relay_wire_cursor':
       put(1, pairXY(a, 'wireX', 'wireY'))
       put(

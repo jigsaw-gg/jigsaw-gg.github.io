@@ -5,7 +5,7 @@ use tracing::debug;
 use super::claim::{handle_claim, handle_move_held, handle_release, handle_rotate};
 use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
 use super::merge::handle_merge;
-use super::pose::send_pose_snapshot_to;
+use super::pose::{reply_missing_updates, send_pose_snapshot_to};
 use super::tick::maybe_push_relay_pose_tick;
 use super::{RoomState, now_ms};
 use crate::game::sync_profile::SyncProfile;
@@ -102,6 +102,9 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         }
         client_envelope::Body::Rotate(rotate) => {
             handle_rotate(st, player_id, rotate);
+        }
+        client_envelope::Body::MissingUpdates(req) => {
+            reply_missing_updates(st, player_id, req);
         }
     }
 }

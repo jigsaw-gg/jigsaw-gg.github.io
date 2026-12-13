@@ -142,7 +142,7 @@ Add `"rotationEnabled": true` to `setup` to deal every piece a random quarter tu
 
 JoinGame returns **path + query only** (`webtransportPath` / `websocketPath`); the client resolves them against its own WT/WS base URLs:
 
-- WebTransport `/game?game_id=…&player_id=…` — two reliable QUIC bidi streams (input + world) plus datagrams for pointer and held-piece motion
+- WebTransport `/game?game_id=…&player_id=…` — two reliable QUIC bidi streams (input + world) plus numbered `PoseFanout` datagrams for live poses. A hole is repaired with `GetMissingUpdates` on the reliable world stream (current poses of players still stale, not a replay). WebSocket carries that same request on its play socket.
 - WebSocket `/game?game_id=…&player_id=…` — single multiplexed pipe (cursor and held motion stay on that socket)
 
 Games live in process memory with a **24h inactivity TTL**.

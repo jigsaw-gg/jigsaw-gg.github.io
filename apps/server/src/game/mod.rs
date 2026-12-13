@@ -7,6 +7,8 @@
 pub mod framing;
 mod grid;
 mod motion;
+mod packet_log;
+mod pose_delta;
 mod room;
 mod rotation;
 mod save;

@@ -131,6 +131,7 @@ export function startWorldPaint(
 
   return () => {
     run.closed = true
+    run.packetRepair?.stop()
     stopRelayKeepalive?.()
     stopPlayUnfocusedKeepalive()
     unsubTabVisibility()

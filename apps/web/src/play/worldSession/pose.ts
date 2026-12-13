@@ -1,9 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import {
-  TickSchema,
-  type PoseFanout,
-  type PoseSnapshot,
-} from '../../network/gen/game_pb.ts'
+import { TickSchema, type PoseSnapshot } from '../../network/gen/game_pb.ts'
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
 import { applyTickBoard } from '../applyTick.ts'
 import {
@@ -11,6 +7,7 @@ import {
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
 import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
+import { coverPoseHoles } from './packetRepair.ts'
 import { tickPlayers } from './playerPackets.ts'
 import type { WorldRun } from './runtime.ts'
 
@@ -127,7 +124,13 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     run.lastPoseTickId >= 0n &&
     tid < run.lastPoseTickId
   )
-  if (snapshotPosesLive) run.lastPoseTickId = tid
+  if (snapshotPosesLive) {
+    run.lastPoseTickId = tid
+    coverPoseHoles(
+      run,
+      snap.players.map((pose) => pose.playerId),
+    )
+  }
   const { nextCursors, nextHeld } = run.remoteSync.applyTickMaps({
     localPlayerId: run.playerRef.current.id,
     cols: geo.cols,
@@ -172,46 +175,4 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     pieceCount: snap.pieces.length,
     holdingCount: snap.holdings.length,
   })
-}
-
-export function onPoseFanout(run: WorldRun, fanout: PoseFanout): void {
-  if (run.lastPoseTickId >= 0n && fanout.tickId < run.lastPoseTickId) return
-  const geo = run.builtRef.current
-  const resting = run.restingRef.current
-  if (!geo || !resting) return
-  run.lastPoseTickId = fanout.tickId
-  const now = performance.now()
-  const { nextCursors, nextHeld } = run.remoteSync.applyTickMaps({
-    localPlayerId: run.playerRef.current.id,
-    cols: geo.cols,
-    rows: geo.rows,
-    resting,
-    players: tickPlayers(fanout.players),
-    holdings: run.holdingsRef.current.map((h) => ({
-      playerId: h.playerId,
-      memberPieceIndices: h.memberPieceIndices,
-      anchorPieceIndex: h.anchorPieceIndex,
-      groupId: h.groupId,
-    })),
-    prevCursors: run.remoteCursorRef.current,
-    prevHeld: run.remoteHeldRef.current,
-    cursorSmooth: run.remoteCursorSmoothRef.current,
-    presentation: run.remotePresentationRef.current,
-    presentationDelayMs: run.presentationDelayMsRef.current,
-    nowMs: now,
-  })
-  run.remoteCursorRef.current = nextCursors
-  run.remoteHeldRef.current = nextHeld
-  for (const [id, wire] of nextCursors) {
-    if (!wire.hide) run.authoritativeWireRef.current.set(id, wire)
-  }
-  if (run.remoteSync.usesRepairedPresentation) {
-    run.remoteMotionStaleRef.current.clear()
-    for (const pose of fanout.players) {
-      if (pose.playerId === run.playerRef.current.id) continue
-      if (pose.cursorMotionStale) {
-        run.remoteMotionStaleRef.current.set(pose.playerId, true)
-      }
-    }
-  }
 }
