@@ -1,12 +1,12 @@
 import { grabOffsetTrustworthy } from '../grabPresentation.ts'
-import { idFromIndex, pieceIndex } from '../groups.ts'
+import { idFromIndex, pieceIndex } from '../groups/index.ts'
 import type {
   CursorTarget,
   RemoteHeld,
   RemotePresentationPhase,
 } from '../models.ts'
-import type { Placement } from '../placement.ts'
-import type { TickHolding, TickPlayerPose } from '../remoteFromTick.ts'
+import type { Placement } from '../placement/index.ts'
+import type { TickHolding, TickPlayerPose } from '../remoteFromTick/index.ts'
 
 /**
  * Wire → paint with no ingress gates, smoothers, or presentation prediction.

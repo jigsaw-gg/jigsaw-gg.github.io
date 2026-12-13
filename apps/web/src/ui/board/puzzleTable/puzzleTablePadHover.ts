@@ -7,7 +7,7 @@ import {
   groupWorldBounds,
   piecesVisible,
 } from '../../../input/gamepadView.ts'
-import { cameraLimits } from '../../../world/placement.ts'
+import { cameraLimits } from '../../../world/placement/index.ts'
 import { createPuzzleTablePadAim } from './puzzleTablePadAim.ts'
 import type {
   PuzzleTableActions,

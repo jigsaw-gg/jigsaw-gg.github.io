@@ -1,6 +1,6 @@
 import type { PuzzleModel } from '../../../jigsaw/index.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
-import type { NearPair, Placement } from '../../../world/placement.ts'
+import type { NearPair, Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { CheatNeighborArrows } from './CheatNeighborArrows.tsx'
 import { PadGroupHighlight } from './PadGroupHighlight.tsx'

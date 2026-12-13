@@ -4,7 +4,7 @@ import {
   fitCamera,
   isPuzzleComplete,
   pieceBounds,
-} from '../../../world/placement.ts'
+} from '../../../world/placement/index.ts'
 import {
   WIN_CAMERA_MS,
   WIN_CELEBRATE_MS,

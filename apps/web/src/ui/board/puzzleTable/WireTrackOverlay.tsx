@@ -1,4 +1,4 @@
-import { cursorColor } from '../../../world/groups.ts'
+import { cursorColor } from '../../../world/groups/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 
 const KIND_STROKE: Record<WireTraceTrack['kind'], string> = {

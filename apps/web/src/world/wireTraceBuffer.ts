@@ -1,5 +1,5 @@
-import { idFromIndex } from './groups.ts'
-import { dequantize } from './motion.ts'
+import { idFromIndex } from './groups/index.ts'
+import { dequantize } from './motion/index.ts'
 import type { CursorTarget } from './models.ts'
 import { WIRE_TICK_CURSOR_JUMP_PX } from './wireIngress.ts'
 

@@ -6,7 +6,11 @@ import type {
 } from 'react'
 import type { PadDirection } from '../../../input/gamepadView.ts'
 import type { EdgePull } from './edgeCruise.ts'
-import type { Camera, NearPair, Placement } from '../../../world/placement.ts'
+import type {
+  Camera,
+  NearPair,
+  Placement,
+} from '../../../world/placement/index.ts'
 import type { HandoverView, ThumbStickView } from './boardChrome.tsx'
 import type {
   ActiveCruise,
@@ -14,8 +18,8 @@ import type {
   Pan,
   SlideOffset,
 } from './puzzleTableShared.ts'
-import type { scatterPieces } from '../../../world/placement.ts'
-import { playArea } from '../../../world/placement.ts'
+import type { scatterPieces } from '../../../world/placement/index.ts'
+import { playArea } from '../../../world/placement/index.ts'
 
 export type PuzzleTableLayout = ReturnType<typeof scatterPieces>
 export type PuzzleTableArea = ReturnType<typeof playArea>
@@ -133,7 +137,9 @@ export type PuzzleTableActions = {
   cameraForViewport: (
     width: number,
     height: number,
-  ) => ReturnType<typeof import('../../../world/placement.ts').cameraLimits>
+  ) => ReturnType<
+    typeof import('../../../world/placement/index.ts').cameraLimits
+  >
   revealGroup: (group: string) => void
   clearPadSelection: () => void
   selectHoveredPad: (id: string) => void

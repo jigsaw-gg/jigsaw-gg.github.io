@@ -2,7 +2,7 @@ import { event } from '../otel/runtime.ts'
 import { SESSION_ID_ATTR } from '../otel/attrs.ts'
 import type { WorldSyncProfileName } from './syncProfile.ts'
 import type { RemoteHeld, RemotePresentationPhase } from './models.ts'
-import type { Placement } from './placement.ts'
+import type { Placement } from './placement/index.ts'
 
 /** Sparse tick edge: remote hold cleared → presentation handoff (observer diagnostics). */
 export function emitRemoteReleaseTickEdges(input: {

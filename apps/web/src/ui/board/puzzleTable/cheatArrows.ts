@@ -1,5 +1,5 @@
 import type { Point } from '../../../jigsaw/index.ts'
-import { pieceId, type Placement } from '../../../world/placement.ts'
+import { pieceId, type Placement } from '../../../world/placement/index.ts'
 import type { PieceShape } from './cheatHit.ts'
 
 /** Grid side of a piece. Arrows point inward at this edge from just outside it. */

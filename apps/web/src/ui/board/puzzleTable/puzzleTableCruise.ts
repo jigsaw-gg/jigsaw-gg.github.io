@@ -12,7 +12,7 @@ import {
   cameraLimits,
   zoomCamera,
   type Camera,
-} from '../../../world/placement.ts'
+} from '../../../world/placement/index.ts'
 import { halfEdgeBounds } from './twoThumb.ts'
 import {
   allowsMotion,

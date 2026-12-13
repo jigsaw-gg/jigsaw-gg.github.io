@@ -9,7 +9,7 @@ import {
   scatterPieces,
   type Camera,
   type Placement,
-} from '../../../world/placement.ts'
+} from '../../../world/placement/index.ts'
 import { buildPieceShapes } from './cheatNeighbors.ts'
 
 export function usePuzzleTableBoard(

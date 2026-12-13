@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { cameraLimits, zoomCamera } from '../../../world/placement.ts'
+import { cameraLimits, zoomCamera } from '../../../world/placement/index.ts'
 import {
   isScreenControl,
   pinchSpan,

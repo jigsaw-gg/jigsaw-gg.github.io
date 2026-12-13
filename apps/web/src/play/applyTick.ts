@@ -1,7 +1,7 @@
 import type { PieceState, Tick } from '../network/gen/game_pb.ts'
-import { dequantize } from '../world/motion.ts'
-import type { Placement } from '../world/placement.ts'
-import { idFromIndex } from '../world/groups.ts'
+import { dequantize } from '../world/motion/index.ts'
+import type { Placement } from '../world/placement/index.ts'
+import { idFromIndex } from '../world/groups/index.ts'
 import {
   pieceWireRevIsStale,
   relayKeepLocalPlacement,

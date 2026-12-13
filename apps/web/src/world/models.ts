@@ -1,4 +1,4 @@
-import type { Placement } from './placement.ts'
+import type { Placement } from './placement/index.ts'
 
 export interface RemoteCursor {
   id: string

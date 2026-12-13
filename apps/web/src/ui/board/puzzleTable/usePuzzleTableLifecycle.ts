@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
-import type { Placement } from '../../../world/placement.ts'
+import type { Placement } from '../../../world/placement/index.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
 import type { PuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
 

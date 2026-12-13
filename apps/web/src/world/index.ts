@@ -14,9 +14,12 @@ export {
   cursorsEqual,
   sameStrings,
   type RemotePiecePoseOtel,
-} from './paintState.ts'
-export { createLocalInputApi } from './localInput.ts'
-export { applyRemoteTickMaps, type WireCursorReject } from './remoteFromTick.ts'
+} from './paintState/index.ts'
+export { createLocalInputApi } from './localInput/index.ts'
+export {
+  applyRemoteTickMaps,
+  type WireCursorReject,
+} from './remoteFromTick/index.ts'
 export {
   acceptWireCursorSample,
   WIRE_TICK_CURSOR_JUMP_PX,
@@ -30,7 +33,7 @@ export {
   type WireTraceKind,
   type WireTraceTrack,
 } from './wireTraceBuffer.ts'
-export { MousePathSmoother } from './mousePathSmoother.ts'
+export { MousePathSmoother } from './mousePathSmoother/index.ts'
 export {
   MotionSender,
   MOTION_Q,
@@ -38,7 +41,7 @@ export {
   quantize,
   type MotionPacket,
   type Sample,
-} from './motion.ts'
+} from './motion/index.ts'
 export {
   scatterPieces,
   type Placement,
@@ -49,7 +52,7 @@ export {
   zoomCamera,
   moveGroup,
   clampGroup,
-} from './placement.ts'
+} from './placement/index.ts'
 export {
   cursorColor,
   groupMembers,
@@ -58,4 +61,4 @@ export {
   parsePieceId,
   overlayGroup,
   touchesPieces,
-} from './groups.ts'
+} from './groups/index.ts'

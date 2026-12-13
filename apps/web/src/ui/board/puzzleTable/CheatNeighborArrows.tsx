@@ -1,4 +1,4 @@
-import type { Placement } from '../../../world/placement.ts'
+import type { Placement } from '../../../world/placement/index.ts'
 import { cheatArrows, type PieceShape } from './cheatNeighbors.ts'
 
 export function CheatNeighborArrows({

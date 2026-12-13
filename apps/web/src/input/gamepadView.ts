@@ -4,7 +4,7 @@ import {
   type Bounds,
   type Camera,
   type Placement,
-} from '../world/placement.ts'
+} from '../world/placement/index.ts'
 
 /** Full stick places the point of interest this many viewports from the group. */
 export const LOOK_VIEWPORTS = 1.5

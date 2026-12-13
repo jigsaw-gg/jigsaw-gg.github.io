@@ -1,5 +1,5 @@
-import type { MotionPacket } from './motion.ts'
-import type { Placement } from './placement.ts'
+import type { MotionPacket } from './motion/index.ts'
+import type { Placement } from './placement/index.ts'
 
 /** Wire held anchor still matches resting board (not dragged on wire yet). */
 export const HELD_AT_REST_PX = 48

@@ -6,7 +6,7 @@ import {
   moveGroup,
   pullToNeighbors,
   type Placement,
-} from '../../../world/placement.ts'
+} from '../../../world/placement/index.ts'
 import { hapticImpact } from '../../../telegram/webApp.ts'
 import { allowsMotion, settleSlide, slideResting } from './puzzleTableShared.ts'
 import type {

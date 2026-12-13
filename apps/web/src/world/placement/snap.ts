@@ -1,0 +1,180 @@
+import { event } from '../../otel/index.ts'
+import { pieceId, type Bounds, type NearPair, type Placement } from './types.ts'
+
+const HIGHLIGHT_FRACTION = 0.1
+const SNAP_FRACTION = 0.05
+const HIGHLIGHT_MIN_PX = 5
+const ALIGNED = 0.5
+
+const SIDES = [
+  { dc: 1, dr: 0 },
+  { dc: -1, dr: 0 },
+  { dc: 0, dr: 1 },
+  { dc: 0, dr: -1 },
+] as const
+
+export function approachLimits(
+  pieceSize: number,
+  scale: number,
+): { highlight: number; snap: number } {
+  const safe = scale > 0 && Number.isFinite(scale) ? scale : 1
+  return {
+    highlight: Math.max(
+      pieceSize * HIGHLIGHT_FRACTION,
+      HIGHLIGHT_MIN_PX / safe,
+    ),
+    snap: pieceSize * SNAP_FRACTION,
+  }
+}
+
+export function clampGroup(
+  placements: Placement[],
+  group: string,
+  anchorId: string,
+  x: number,
+  y: number,
+  cellW: number,
+  cellH: number,
+  pad: number,
+  area: Bounds,
+): { x: number; y: number } {
+  const anchor = placements.find((piece) => piece.id === anchorId)
+  if (!anchor || anchor.group !== group) return { x, y }
+  let minDx = Number.NEGATIVE_INFINITY
+  let maxDx = Number.POSITIVE_INFINITY
+  let minDy = Number.NEGATIVE_INFINITY
+  let maxDy = Number.POSITIVE_INFINITY
+  for (const piece of placements) {
+    if (piece.group !== group) continue
+    minDx = Math.max(minDx, area.minX + pad - piece.x)
+    maxDx = Math.min(maxDx, area.maxX - pad - cellW - piece.x)
+    minDy = Math.max(minDy, area.minY + pad - piece.y)
+    maxDy = Math.min(maxDy, area.maxY - pad - cellH - piece.y)
+  }
+  const dx = x - anchor.x
+  const dy = y - anchor.y
+  return {
+    x: anchor.x + (minDx > maxDx ? 0 : Math.min(maxDx, Math.max(minDx, dx))),
+    y: anchor.y + (minDy > maxDy ? 0 : Math.min(maxDy, Math.max(minDy, dy))),
+  }
+}
+
+export function moveGroup(
+  placements: Placement[],
+  group: string,
+  anchorId: string,
+  x: number,
+  y: number,
+): Placement[] {
+  const anchor = placements.find((piece) => piece.id === anchorId)
+  if (!anchor || anchor.group !== group) return placements
+  const dx = x - anchor.x
+  const dy = y - anchor.y
+  if (dx === 0 && dy === 0) return placements
+  return placements.map((piece) =>
+    piece.group === group
+      ? { ...piece, x: piece.x + dx, y: piece.y + dy }
+      : piece,
+  )
+}
+
+interface Approach {
+  pieceId: string
+  neighborId: string
+  neighborGroup: string
+  distance: number
+  dx: number
+  dy: number
+}
+
+function approaches(
+  placements: Placement[],
+  group: string,
+  cellW: number,
+  cellH: number,
+): Approach[] {
+  const byId = new Map(placements.map((piece) => [piece.id, piece]))
+  const found: Approach[] = []
+  for (const piece of placements) {
+    if (piece.group !== group) continue
+    for (const side of SIDES) {
+      const neighbor = byId.get(
+        pieceId(piece.col + side.dc, piece.row + side.dr),
+      )
+      if (!neighbor || neighbor.group === group) continue
+      const dx = neighbor.x - side.dc * cellW - piece.x
+      const dy = neighbor.y - side.dr * cellH - piece.y
+      found.push({
+        pieceId: piece.id,
+        neighborId: neighbor.id,
+        neighborGroup: neighbor.group,
+        distance: Math.hypot(dx, dy),
+        dx,
+        dy,
+      })
+    }
+  }
+  found.sort((left, right) => left.distance - right.distance)
+  return found
+}
+
+/** True when every piece shares one group (the assembled puzzle). */
+export function isPuzzleComplete(placements: readonly Placement[]): boolean {
+  if (placements.length === 0) return false
+  const group = placements[0]?.group
+  if (group === undefined) return false
+  return placements.every((piece) => piece.group === group)
+}
+
+export function pullToNeighbors(
+  placements: Placement[],
+  group: string,
+  cellW: number,
+  cellH: number,
+  highlight: number,
+  snap: number,
+): { placements: Placement[]; near: NearPair | null; snapped: boolean } {
+  let current = placements
+  let snapped = false
+  let moved = false
+  // Surviving id is the neighbor's: matches MergeGroups (moving → target) so
+  // reportDrag sees groupChanged and sends the merge RPC.
+  let activeGroup = group
+  for (let guard = 0; guard < current.length; guard += 1) {
+    const pending = approaches(current, activeGroup, cellW, cellH)
+    const best = pending.find(
+      (item) => item.distance < snap && (!moved || item.distance < ALIGNED),
+    )
+    if (!best) {
+      const closest = pending[0]
+      return {
+        placements: current,
+        near:
+          closest && closest.distance < highlight
+            ? { group: activeGroup, neighborGroup: closest.neighborGroup }
+            : null,
+        snapped,
+      }
+    }
+    if (!moved) {
+      current = current.map((piece) =>
+        piece.group === activeGroup
+          ? { ...piece, x: piece.x + best.dx, y: piece.y + best.dy }
+          : piece,
+      )
+      moved = true
+    }
+    const movingGroup = activeGroup
+    const targetGroup = best.neighborGroup
+    current = current.map((piece) =>
+      piece.group === movingGroup ? { ...piece, group: targetGroup } : piece,
+    )
+    activeGroup = targetGroup
+    snapped = true
+    event('piece-logic', 'puzzle_group_merge', {
+      group: targetGroup,
+      neighborGroup: movingGroup,
+    })
+  }
+  return { placements: current, near: null, snapped }
+}

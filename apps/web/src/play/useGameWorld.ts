@@ -38,7 +38,7 @@ import { isDevModeEnabled } from '../core/devMode.ts'
 import { SESSION_ELAPSED_MS_ATTR } from '../otel/attrs.ts'
 import type { TickWireMeta } from '../network/syncSession.ts'
 import { buildPuzzle } from '../jigsaw/index.ts'
-import { scatterPieces, type Placement } from '../world/placement.ts'
+import { scatterPieces, type Placement } from '../world/placement/index.ts'
 import type { PuzzleSetup } from './session.ts'
 import {
   applyTickBoard,
@@ -56,9 +56,9 @@ import {
   resetRelayBoardGuard,
 } from './relayBoardGuard.ts'
 import type { BoardSnapshotJson, PlayEndpoints } from '../network/gameClient.ts'
-import { MousePathSmoother } from '../world/mousePathSmoother.ts'
+import { MousePathSmoother } from '../world/mousePathSmoother/index.ts'
 import { packetToSample, sampleToPacket } from './motionCodec.ts'
-import { dequantize } from '../world/motion.ts'
+import { dequantize } from '../world/motion/index.ts'
 import { GameSyncSession } from '../network/syncSession.ts'
 
 import type { LocalDrag, RemoteCursor, SyncApi } from '../world/models.ts'
@@ -66,8 +66,8 @@ import {
   recordServerTickApplied,
   recordServerTickDropped,
 } from '../dev/tickIngressStats.ts'
-import { createLocalInputApi } from '../world/localInput.ts'
-import { idFromIndex, pieceIndex } from '../world/groups.ts'
+import { createLocalInputApi } from '../world/localInput/index.ts'
+import { idFromIndex, pieceIndex } from '../world/groups/index.ts'
 import {
   activeProfileFromWelcome,
   createRemoteSyncDriver,
@@ -83,7 +83,7 @@ import {
   composePaintFrame,
   cursorsEqual,
   sameStrings,
-} from '../world/paintState.ts'
+} from '../world/paintState/index.ts'
 import {
   emitPiecePoseJumpIfNeeded,
   emitRemoteReleaseTickEdges,

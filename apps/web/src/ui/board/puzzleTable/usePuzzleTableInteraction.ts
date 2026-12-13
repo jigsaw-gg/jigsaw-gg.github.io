@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { readCheatPref } from '../../../debug/cheatPref.ts'
-import type { NearPair, Placement } from '../../../world/placement.ts'
+import type { NearPair, Placement } from '../../../world/placement/index.ts'
 import type { HandoverView, ThumbStickView } from './boardChrome.tsx'
 import type {
   ActiveCruise,

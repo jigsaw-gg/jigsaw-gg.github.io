@@ -96,13 +96,6 @@ repos:
             apps/web/src/otel/details\.ts$|
             apps/web/src/play/useGameWorld\.ts$|
             apps/web/vite\.config\.ts$|
-            apps/web/src/world/groups\.ts$|
-            apps/web/src/world/localInput\.ts$|
-            apps/web/src/world/motion\.ts$|
-            apps/web/src/world/mousePathSmoother\.ts$|
-            apps/web/src/world/paintState\.ts$|
-            apps/web/src/world/placement\.ts$|
-            apps/web/src/world/remoteFromTick\.ts$|
             scripts/otel_investigate\.py$
           )
         pass_filenames: true

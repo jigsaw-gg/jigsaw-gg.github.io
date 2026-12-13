@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
-import type { Placement } from '../../../world/placement.ts'
+import type { Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { PuzzleTable } from './PuzzleTable.tsx'
 

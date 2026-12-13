@@ -4,7 +4,7 @@ import {
   groupWorldBounds,
   cameraWithInterest,
 } from '../../../input/gamepadView.ts'
-import { cameraLimits, type Camera } from '../../../world/placement.ts'
+import { cameraLimits, type Camera } from '../../../world/placement/index.ts'
 import { stickDeflection, STICK_MAX_SPEED } from './twoThumb.ts'
 import type { Drag } from './puzzleTableShared.ts'
 import type {

@@ -1,5 +1,5 @@
 import type { PieceModel, Point } from '../../../jigsaw/index.ts'
-import { pieceId, type Placement } from '../../../world/placement.ts'
+import { pieceId, type Placement } from '../../../world/placement/index.ts'
 
 export interface PieceShape {
   /** Outline relative to the cell's top-left (placement origin). */

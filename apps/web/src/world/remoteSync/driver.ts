@@ -4,15 +4,15 @@ import {
   type WorldSyncProfileName,
   type WorldSyncWelcome,
 } from '../syncProfile.ts'
-import { applyRemoteTickMaps } from '../remoteFromTick.ts'
+import { applyRemoteTickMaps } from '../remoteFromTick/index.ts'
 import { applyRelayRemoteTickMaps } from './relayFromTick.ts'
 import type { RemotePresentationPhase } from '../models.ts'
-import type { TickHolding, TickPlayerPose } from '../remoteFromTick.ts'
+import type { TickHolding, TickPlayerPose } from '../remoteFromTick/index.ts'
 import type { CursorTarget, RemoteHeld } from '../models.ts'
-import { extrapolateRelayWireCursor } from '../motion.ts'
-import { MousePathSmoother } from '../mousePathSmoother.ts'
-import type { Placement } from '../placement.ts'
-import type { WireCursorReject } from '../remoteFromTick.ts'
+import { extrapolateRelayWireCursor } from '../motion/index.ts'
+import { MousePathSmoother } from '../mousePathSmoother/index.ts'
+import type { Placement } from '../placement/index.ts'
+import type { WireCursorReject } from '../remoteFromTick/index.ts'
 import type { WireTickIngressReject } from '../wireIngress.ts'
 
 export type RemoteTickApplyInput = {

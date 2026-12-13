@@ -3,7 +3,7 @@ import {
   MotionSampleSchema,
   type MotionSample,
 } from '../network/gen/game_pb.ts'
-import { dequantize, type MotionPacket } from '../world/motion.ts'
+import { dequantize, type MotionPacket } from '../world/motion/index.ts'
 
 /**
  * `MotionPacket` position/velocity/accel are already MOTION_Q quanta

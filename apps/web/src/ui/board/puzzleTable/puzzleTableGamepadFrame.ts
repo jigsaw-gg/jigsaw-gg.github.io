@@ -5,7 +5,7 @@ import {
   groupWorldBounds,
   type PadDirection,
 } from '../../../input/gamepadView.ts'
-import { zoomCamera, type Camera } from '../../../world/placement.ts'
+import { zoomCamera, type Camera } from '../../../world/placement/index.ts'
 import { GAMEPAD_BLINK_MS } from './puzzleTableShared.ts'
 import type {
   PuzzleTableActions,
