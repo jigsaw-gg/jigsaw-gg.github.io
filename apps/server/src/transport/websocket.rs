@@ -41,9 +41,12 @@ pub struct GameWsQuery {
 }
 
 pub fn router(state: HttpState) -> Router {
-    let api = http_api::routes(HttpApiState {
-        games: state.games.clone(),
-    });
+    let api = http_api::routes(
+        HttpApiState {
+            games: state.games.clone(),
+        },
+        state.network_glitch.clone(),
+    );
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
         .route("/ws", get(ws_upgrade))
@@ -104,7 +107,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<HttpState>, query: WsQuery)
 
     let glitch_out = state.network_glitch.clone();
     let send_task = tokio::spawn(async move {
-        let mut pipe = GlitchOutboundPipe::new(glitch_out, "ws-relay");
+        let mut pipe = GlitchOutboundPipe::reliable(glitch_out, "ws-relay");
         loop {
             let deadline = pipe.next_deadline();
             tokio::select! {
@@ -149,9 +152,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<HttpState>, query: WsQuery)
     while let Some(Ok(message)) = stream.next().await {
         match message {
             Message::Binary(payload) => {
-                if glitch_in.impair_inbound().await {
-                    continue;
-                }
+                glitch_in.delay_one_way().await;
                 let hub_in = hub.clone();
                 let cid = client_id.clone();
                 let room_in = room.clone();
@@ -161,9 +162,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<HttpState>, query: WsQuery)
                 }
             }
             Message::Text(text) => {
-                if glitch_in.impair_inbound().await {
-                    continue;
-                }
+                glitch_in.delay_one_way().await;
                 let payload = Bytes::from(text);
                 let hub_in = hub.clone();
                 let cid = client_id.clone();

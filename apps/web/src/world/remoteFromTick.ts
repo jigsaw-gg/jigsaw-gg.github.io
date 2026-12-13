@@ -143,6 +143,8 @@ export function applyRemoteTickMaps(input: {
   presentation: Map<string, RemotePresentationPhase>
   presentationDelayMs: number
   nowMs?: number
+  /** False on a WebTransport board tick: cursors arrive as datagrams. */
+  feedCursors?: boolean
 }): {
   nextCursors: Map<string, CursorTarget>
   nextHeld: Map<string, RemoteHeld>
@@ -312,6 +314,10 @@ export function applyRemoteTickMaps(input: {
       offsetX: prev.offsetX,
       offsetY: prev.offsetY,
     })
+  }
+
+  if (input.feedCursors === false) {
+    return { nextCursors, nextHeld, rejectedWireCursors, rejectedWireIngress }
   }
 
   const remoteIds = new Set<string>([

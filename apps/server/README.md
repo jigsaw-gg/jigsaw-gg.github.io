@@ -78,14 +78,25 @@ Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_
 
 ### Network glitch (local lag testing)
 
-Optional application-level impairment on play `/game` frames and opaque relay traffic (`/ws`, WebTransport `/relay`). Lobby HTTP RPCs are untouched. Welcome on `/game` is never dropped (only subsequent frames). Outbound delay is queued FIFO per stream (no reordering); the room never blocks on `try_send` while egress sleeps.
+In-process impairment. Nothing touches the socket, QUIC, or TCP stack.
+
+**Latency** (`NETWORK_GLITCH_LATENCY_MS` ± `NETWORK_GLITCH_LATENCY_JITTER_MS`) is a Rust delay on every direction that carries game traffic:
+
+- Lobby HTTP (`/v1/game/*`, `/v1/relay/ping`, `/v1/build`, and the Connect-style aliases): one sampled delay before the handler, another before the response is written. A call is not dropped and is not answered twice.
+- WebSocket `/game` and `/ws`, and WebTransport `/game` and `/relay`: one sampled delay on the way in (before the room sees the payload) and a FIFO delay on the way out. Outbound order is preserved; producers are not blocked while a frame waits.
+
+`/healthz`, the `/game` Welcome frame, and WebSocket ping/pong are not delayed.
+
+**Drop** (`NETWORK_GLITCH_DROP_PERCENT`) applies only to WebTransport datagrams (play pointer/held motion, and relay datagrams). A rolled drop discards that datagram and continues. Reliable QUIC streams, WebSocket, and HTTP ignore it: a lost segment is retransmitted, and the failure a peer can see is a stall that ends in connection reset or timeout. This server does not synthesize that reset.
+
+**Duplicate** (`NETWORK_GLITCH_DUP_PERCENT`) still applies to WebSocket and WebTransport payloads (a second copy after another one-way delay). HTTP responses are not duplicated.
 
 | Env                                | Default    | Meaning                                                                                                                        |
 | ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `NETWORK_GLITCH_LATENCY_MS`        | `0`        | Mean one-way delay (ms)                                                                                                        |
-| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`        | ± uniform jitter around the mean (ms); FIFO per stream                                                                         |
-| `NETWORK_GLITCH_DROP_PERCENT`      | `0`        | Drop chance 0–100                                                                                                              |
-| `NETWORK_GLITCH_DUP_PERCENT`       | `0`        | Duplicate chance 0–100 (second send after another delay)                                                                       |
+| `NETWORK_GLITCH_LATENCY_MS`        | `0`        | Mean one-way delay (ms) on HTTP, WebSocket, and WebTransport                                                                   |
+| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`        | ± uniform jitter around the mean (ms); FIFO per stream on play/relay                                                           |
+| `NETWORK_GLITCH_DROP_PERCENT`      | `0`        | WebTransport datagrams only. Drop chance 0–100. Reliable streams, WebSocket, and HTTP never drop                                |
+| `NETWORK_GLITCH_DUP_PERCENT`       | `0`        | WebSocket and WebTransport only. Duplicate chance 0–100 (second send after another delay)                                      |
 | `PRESENTATION_DELAY_MS`            | `100`      | Remote cursor/held lag in `Welcome` for client smoothers (`repaired` profile only)                                             |
 | `WORLD_SYNC_PROFILE`               | `repaired` | Downlink motion policy: `repaired` or `relay` (`raw`) — see [`docs/world-sync-profiles.md`](../../docs/world-sync-profiles.md) |
 
@@ -131,8 +142,8 @@ Add `"rotationEnabled": true` to `setup` to deal every piece a random quarter tu
 
 JoinGame returns **path + query only** (`webtransportPath` / `websocketPath`); the client resolves them against its own WT/WS base URLs:
 
-- WebTransport `/game?game_id=…&player_id=…` — two QUIC bidi streams (input + world)
-- WebSocket `/game?game_id=…&player_id=…` — single multiplexed pipe
+- WebTransport `/game?game_id=…&player_id=…` — two reliable QUIC bidi streams (input + world) plus datagrams for pointer and held-piece motion
+- WebSocket `/game?game_id=…&player_id=…` — single multiplexed pipe (cursor and held motion stay on that socket)
 
 Games live in process memory with a **24h inactivity TTL**.
 

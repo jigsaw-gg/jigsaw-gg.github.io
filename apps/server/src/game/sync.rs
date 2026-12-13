@@ -28,15 +28,23 @@ pub async fn attach_play_session(
     (
         mpsc::UnboundedReceiver<StreamFrame>,
         mpsc::UnboundedReceiver<StreamFrame>,
+        Option<mpsc::UnboundedReceiver<Bytes>>,
         StreamFrame,
     ),
     String,
 > {
     let (input_tx, input_rx) = mpsc::unbounded_channel();
     let (world_tx, world_rx) = mpsc::unbounded_channel();
+    let (motion_tx, motion_rx) = if transport == TransportKind::Webtransport {
+        let (tx, rx) = mpsc::unbounded_channel();
+        (Some(tx), Some(rx))
+    } else {
+        (None, None)
+    };
     let out = PlayerOut {
         input_tx,
         world_tx,
+        motion_tx,
         dual_bidi,
         transport,
     };
@@ -44,7 +52,7 @@ pub async fn attach_play_session(
         .attach_player(game_id, player_id, display_name, out)
         .await
         .map_err(|e| e.message())?;
-    Ok((input_rx, world_rx, welcome))
+    Ok((input_rx, world_rx, motion_rx, welcome))
 }
 
 pub async fn handle_websocket_game(
@@ -57,7 +65,7 @@ pub async fn handle_websocket_game(
     let span = otel::game_session_span("WebSocket.Play", &game_id, &player_id);
     async move {
         let (mut sink, mut stream) = socket.split();
-        let (mut input_rx, mut world_rx, welcome) = match attach_play_session(
+        let (mut input_rx, mut world_rx, _motion_rx, welcome) = match attach_play_session(
             &store,
             &game_id,
             &player_id,
@@ -91,8 +99,9 @@ pub async fn handle_websocket_game(
         let send_span = tracing::Span::current();
         let send_task = tokio::spawn(
             async move {
-                let mut input_pipe = GlitchOutboundPipe::new(glitch_out.clone(), "ws-game-input");
-                let mut world_pipe = GlitchOutboundPipe::new(glitch_out, "ws-game-world");
+                let mut input_pipe =
+                    GlitchOutboundPipe::reliable(glitch_out.clone(), "ws-game-input");
+                let mut world_pipe = GlitchOutboundPipe::reliable(glitch_out, "ws-game-world");
                 let mut broken = false;
                 while !broken {
                     let input_deadline = input_pipe.next_deadline();
@@ -192,9 +201,7 @@ pub async fn handle_websocket_game(
             loop {
                 match reader.next_frame() {
                     Ok(Some(frame)) => {
-                        if glitch_in.impair_inbound().await {
-                            continue;
-                        }
+                        glitch_in.delay_one_way().await;
                         if let Some(env) = client_envelope_from_frame(&frame) {
                             store.touch_activity(&game_id);
                             if let Some(room) = store.room(&game_id) {

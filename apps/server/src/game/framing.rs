@@ -3,6 +3,13 @@ use prost::Message;
 
 use crate::proto::game::v1::StreamFrame;
 
+pub fn encode_datagram(msg: &impl Message) -> Bytes {
+    let mut body = Vec::with_capacity(msg.encoded_len());
+    msg.encode(&mut body)
+        .expect("datagram protobuf encode is infallible");
+    Bytes::from(body)
+}
+
 pub fn encode_frame(frame: &StreamFrame) -> Bytes {
     let mut body = Vec::with_capacity(frame.encoded_len());
     frame

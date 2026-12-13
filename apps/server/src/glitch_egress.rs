@@ -2,6 +2,8 @@
 //!
 //! Frames are accepted immediately (unbounded upstream); each payload is delivered
 //! after its sampled one-way delay, in enqueue order (no reordering within a stream).
+//! WebTransport pipes may discard a payload. WebSocket pipes delay and may
+//! duplicate, and never drop.
 
 use bytes::Bytes;
 use std::collections::VecDeque;
@@ -22,14 +24,26 @@ pub struct GlitchOutboundPipe {
     glitch: NetworkGlitch,
     label: &'static str,
     pending: VecDeque<Scheduled>,
+    allow_drop: bool,
 }
 
 impl GlitchOutboundPipe {
-    pub fn new(glitch: NetworkGlitch, label: &'static str) -> Self {
+    /// WebSocket: delay and duplicate only.
+    pub fn reliable(glitch: NetworkGlitch, label: &'static str) -> Self {
+        Self::open(glitch, label, false)
+    }
+
+    /// WebTransport: delay, duplicate, and silent drop.
+    pub fn lossy(glitch: NetworkGlitch, label: &'static str) -> Self {
+        Self::open(glitch, label, true)
+    }
+
+    fn open(glitch: NetworkGlitch, label: &'static str, allow_drop: bool) -> Self {
         Self {
             glitch,
             label,
             pending: VecDeque::new(),
+            allow_drop,
         }
     }
 
@@ -49,7 +63,7 @@ impl GlitchOutboundPipe {
             });
             return;
         }
-        let plan = self.glitch.decide_outbound(self.label);
+        let plan = self.glitch.decide_outbound(self.label, self.allow_drop);
         match plan {
             OutboundPlan::Drop => {
                 debug!(label = self.label, "outbound drop (network glitch)");

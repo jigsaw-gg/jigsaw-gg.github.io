@@ -28,6 +28,7 @@ export type RemoteTickApplyInput = {
   presentation: Map<string, RemotePresentationPhase>
   presentationDelayMs: number
   nowMs?: number
+  feedCursors?: boolean
 }
 
 export type RemoteTickApplyResult = {
@@ -95,36 +96,39 @@ class RelayRemoteSyncDriver implements RemoteSyncDriver {
       nowMs: now,
     })
 
-    for (const [playerId, wire] of nextCursors) {
-      if (playerId === input.localPlayerId || wire.hide) continue
-      if (input.presentation.get(playerId)?.kind === 'settling') continue
-      const prevWire = input.prevCursors.get(playerId)
-      const wireGapMs = prevWire?.wireAtMs != null ? now - prevWire.wireAtMs : 0
-      let smooth = input.cursorSmooth.get(playerId)
-      if (!smooth) {
-        smooth = new MousePathSmoother({
-          renderDelayMs: 0,
-          cruiseSpeed: 9_000,
-          maxSpeed: 14_000,
-          catchUpSec: 0.08,
-          accel: 12_000,
-          brake: 14_000,
-          catchUpAccel: 22_000,
-        })
-        input.cursorSmooth.set(playerId, smooth)
-      }
-      const target = extrapolateRelayWireCursor(wire, now)
-      const painted = smooth.paintedPose()
-      const jumpPx = painted
-        ? Math.hypot(target.x - painted.x, target.y - painted.y)
-        : 0
-      const snap =
-        wireGapMs >= RELAY_WIRE_GAP_RESET_MS ||
-        jumpPx >= RELAY_WIRE_SNAP_JUMP_PX
-      if (snap) {
-        smooth.jumpToTarget(target.x, target.y, now)
-      } else {
-        smooth.setTarget(target.x, target.y, now)
+    if (input.feedCursors !== false) {
+      for (const [playerId, wire] of nextCursors) {
+        if (playerId === input.localPlayerId || wire.hide) continue
+        if (input.presentation.get(playerId)?.kind === 'settling') continue
+        const prevWire = input.prevCursors.get(playerId)
+        const wireGapMs =
+          prevWire?.wireAtMs != null ? now - prevWire.wireAtMs : 0
+        let smooth = input.cursorSmooth.get(playerId)
+        if (!smooth) {
+          smooth = new MousePathSmoother({
+            renderDelayMs: 0,
+            cruiseSpeed: 9_000,
+            maxSpeed: 14_000,
+            catchUpSec: 0.08,
+            accel: 12_000,
+            brake: 14_000,
+            catchUpAccel: 22_000,
+          })
+          input.cursorSmooth.set(playerId, smooth)
+        }
+        const target = extrapolateRelayWireCursor(wire, now)
+        const painted = smooth.paintedPose()
+        const jumpPx = painted
+          ? Math.hypot(target.x - painted.x, target.y - painted.y)
+          : 0
+        const snap =
+          wireGapMs >= RELAY_WIRE_GAP_RESET_MS ||
+          jumpPx >= RELAY_WIRE_SNAP_JUMP_PX
+        if (snap) {
+          smooth.jumpToTarget(target.x, target.y, now)
+        } else {
+          smooth.setTarget(target.x, target.y, now)
+        }
       }
     }
 

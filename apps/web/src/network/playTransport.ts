@@ -23,12 +23,15 @@ export interface PlayTransport {
   readonly kind: PlayTransportKind
   sendInput(frame: StreamFrame): void
   sendWorld(frame: StreamFrame): void
+  /** WebTransport datagram. WebSocket ignores the bytes. */
+  sendMotion(bytes: Uint8Array): void
   close(): void
 }
 
 export type PlayTransportHandlers = {
   onInputFrame: (frame: StreamFrame) => void
   onWorldFrame: (frame: StreamFrame) => void
+  onMotion: (bytes: Uint8Array) => void
   onClose: (reason: string) => void
 }
 
@@ -48,6 +51,30 @@ async function waitForWebTransportReady(
       )
     }),
   ])
+}
+
+async function pumpDatagrams(
+  readable: ReadableStream<Uint8Array>,
+  onMotion: (bytes: Uint8Array) => void,
+  onError: (reason: string) => void,
+): Promise<void> {
+  const reader = readable.getReader()
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (!value) continue
+      onMotion(value)
+    }
+  } catch (err) {
+    onError(err instanceof Error ? err.message : String(err))
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 async function pumpWtStream(
@@ -109,6 +136,7 @@ async function openWebTransport(
   const worldStream = await transport.createBidirectionalStream()
   const inputWriter = inputStream.writable.getWriter()
   const worldWriter = worldStream.writable.getWriter()
+  const motionWriter = transport.datagrams.writable.getWriter()
   let closed = false
 
   const finish = (reason: string) => {
@@ -123,6 +151,7 @@ async function openWebTransport(
   void pumpWtStream(worldStream.readable, handlers.onWorldFrame, finish).then(
     () => finish('world stream ended'),
   )
+  void pumpDatagrams(transport.datagrams.readable, handlers.onMotion, finish)
 
   void transport.closed
     .then(() => finish('webtransport closed'))
@@ -150,6 +179,12 @@ async function openWebTransport(
         .catch(() => {
           finish('world write failed')
         })
+    },
+    sendMotion(bytes) {
+      if (closed) return
+      void motionWriter.write(asWritableBytes(bytes)).catch(() => {
+        /* a lost datagram must not close the session */
+      })
     },
     close() {
       if (closed) return
@@ -210,6 +245,7 @@ function openWebSocket(
           if (closed || socket.readyState !== WebSocket.OPEN) return
           socket.send(asWritableBytes(encodeStreamFrame(frame)))
         },
+        sendMotion() {},
         close() {
           if (closed) return
           closed = true

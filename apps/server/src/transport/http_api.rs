@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use prost::Message;
@@ -23,6 +24,7 @@ use tracing::{Instrument, warn};
 
 use crate::build_info;
 use crate::game::{GameStore, StoreError};
+use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{
     CreateGameRequest, GetGameRequest, JoinGameRequest, LeaveGameRequest, SaveGameRequest,
@@ -34,7 +36,7 @@ pub struct HttpApiState {
     pub games: GameStore,
 }
 
-pub fn routes(state: HttpApiState) -> Router {
+pub fn routes(state: HttpApiState, glitch: NetworkGlitch) -> Router {
     Router::new()
         // Connect-style
         .route("/game.v1.GameSession/CreateGame", post(create_game))
@@ -52,7 +54,20 @@ pub fn routes(state: HttpApiState) -> Router {
         .route("/v1/game/{game_id}", get(get_game_path))
         .route("/v1/relay/ping", post(relay_ping))
         .route("/v1/build", get(get_build))
+        .route_layer(middleware::from_fn_with_state(glitch, apply_rest_latency))
         .with_state(Arc::new(state))
+}
+
+/// One-way delay on the request, then again on the response. Never drops.
+async fn apply_rest_latency(
+    State(glitch): State<NetworkGlitch>,
+    request: Request,
+    next: Next,
+) -> Response {
+    glitch.delay_one_way().await;
+    let response = next.run(request).await;
+    glitch.delay_one_way().await;
+    response
 }
 
 async fn get_build() -> Response {

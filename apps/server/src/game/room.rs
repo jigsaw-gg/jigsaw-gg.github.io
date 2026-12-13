@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use bytes::Bytes;
 use tokio::sync::{Mutex, mpsc, oneshot};
 use tracing::{debug, info, warn};
 
@@ -11,6 +12,7 @@ use crate::game::constants::{
     EMPTY_ROOM_GRACE, HEARTBEAT_TIMEOUT, HEARTBEAT_TIMEOUT_MS, MOTION_Q, POSE_SNAPSHOT_EVERY_TICKS,
     RELAY_POSE_PUSH_MIN, RELAY_TICK_HZ, RESYNC_EVERY_TICKS, SNAP_FRACTION, TICK_HZ, TICK_INTERVAL,
 };
+use crate::game::framing::encode_datagram;
 use crate::game::grid::initial_board;
 use crate::game::motion::Trajectory;
 use crate::game::rotation::{rotate_members, turn_offset};
@@ -18,15 +20,17 @@ use crate::game::sync_profile::SyncProfile;
 use crate::otel;
 use crate::proto::game::v1::{
     BoardSnapshot, ClaimResult, ClientEnvelope, GameEvent, HeartbeatAck, HeldGroup, MergeResult,
-    MotionSample, PieceState, PlayerInfo, PlayerPose, PoseSnapshot, PresenceUpdate, PuzzleSetup,
-    ServerEnvelope, StreamFrame, StreamKind, Tick, TransportKind, Welcome, client_envelope,
-    game_event, server_envelope,
+    MotionDatagram, MotionSample, PieceState, PlayerInfo, PlayerPose, PoseFanout, PoseSnapshot,
+    PresenceUpdate, PuzzleSetup, ServerEnvelope, StreamFrame, StreamKind, Tick, TransportKind,
+    Welcome, client_envelope, game_event, motion_datagram, server_envelope,
 };
 
 #[derive(Debug, Clone)]
 pub struct PlayerOut {
     pub input_tx: mpsc::UnboundedSender<StreamFrame>,
     pub world_tx: mpsc::UnboundedSender<StreamFrame>,
+    /// WebTransport only. PoseFanout datagrams. Absent on WebSocket.
+    pub motion_tx: Option<mpsc::UnboundedSender<Bytes>>,
     pub dual_bidi: bool,
     pub transport: TransportKind,
 }
@@ -43,6 +47,9 @@ struct PlayerRuntime {
     online: bool,
     last_seen: Instant,
     last_seq: u64,
+    /// CursorUpdate / MoveHeld only. Independent of `last_seq` so a datagram
+    /// cannot retire a claim that is still in flight on the reliable stream.
+    last_motion_seq: u64,
     cursor: Trajectory,
     held: Trajectory,
     /// Last cursor sample in relay profile (no server integration).
@@ -394,6 +401,7 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     online: false,
                     last_seen: Instant::now(),
                     last_seq: 0,
+                    last_motion_seq: 0,
                     cursor: Trajectory::default(),
                     held: Trajectory::default(),
                     relay_cursor: None,
@@ -426,6 +434,7 @@ fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     online: true,
                     last_seen: Instant::now(),
                     last_seq: 0,
+                    last_motion_seq: 0,
                     cursor: Trajectory::default(),
                     held: Trajectory::default(),
                     relay_cursor: None,
@@ -519,12 +528,26 @@ fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: ClientEnvel
     let Some(player) = st.players.get_mut(player_id) else {
         return;
     };
-    if envelope.seq != 0 && envelope.seq <= player.last_seq {
-        debug!(%player_id, seq = envelope.seq, "drop old/dup seq");
-        return;
-    }
-    if envelope.seq != 0 {
-        player.last_seq = envelope.seq;
+    let motion = matches!(
+        envelope.body,
+        Some(client_envelope::Body::Cursor(_)) | Some(client_envelope::Body::MoveHeld(_))
+    );
+    if motion {
+        if envelope.seq != 0 && envelope.seq <= player.last_motion_seq {
+            debug!(%player_id, seq = envelope.seq, "drop old/dup motion seq");
+            return;
+        }
+        if envelope.seq != 0 {
+            player.last_motion_seq = envelope.seq;
+        }
+    } else {
+        if envelope.seq != 0 && envelope.seq <= player.last_seq {
+            debug!(%player_id, seq = envelope.seq, "drop old/dup seq");
+            return;
+        }
+        if envelope.seq != 0 {
+            player.last_seq = envelope.seq;
+        }
     }
     player.last_seen = Instant::now();
     player.online = true;
@@ -1114,18 +1137,7 @@ fn tick_once(st: &mut RoomState) {
             holdings: st.holdings_proto(),
             resync,
         };
-        let env = st.server_envelope(server_envelope::Body::Tick(tick));
-        let frame = StreamFrame {
-            stream: StreamKind::World as i32,
-            seq: env.seq,
-            time_ms: env.server_time_ms,
-            body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
-        };
-        if let Some(p) = st.players.get(&pid)
-            && let Some(out) = &p.out
-        {
-            let _ = out.world_tx.send(frame);
-        }
+        deliver_tick(st, &pid, tick);
     }
 
     if st.tick_id.is_multiple_of(POSE_SNAPSHOT_EVERY_TICKS) {
@@ -1165,19 +1177,74 @@ fn broadcast_relay_pose_tick(st: &mut RoomState) {
             holdings: st.holdings_proto(),
             resync: false,
         };
-        let env = st.server_envelope(server_envelope::Body::Tick(tick));
-        let frame = StreamFrame {
-            stream: StreamKind::World as i32,
-            seq: env.seq,
-            time_ms: env.server_time_ms,
-            body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
-        };
-        if let Some(p) = st.players.get(&pid)
-            && let Some(out) = &p.out
-        {
-            let _ = out.world_tx.send(frame);
+        deliver_pose_tick(st, &pid, tick);
+    }
+}
+
+/// Reliable world tick. WebTransport recipients get board/holdings only;
+/// live poses go out as a datagram.
+fn deliver_tick(st: &mut RoomState, player_id: &str, mut tick: Tick) {
+    let motion = motion_tx(st, player_id);
+    if motion.is_some() {
+        let poses = std::mem::take(&mut tick.players);
+        if let Some(tx) = motion {
+            send_pose_datagram(&tx, tick.tick_id, tick.board_rev, poses);
         }
     }
+    send_world_tick(st, player_id, tick);
+}
+
+/// Relay pose push. WebTransport sends only the datagram (a lost sample must
+/// not stall the next one). WebSocket still gets a pose tick on the stream.
+fn deliver_pose_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
+    if let Some(tx) = motion_tx(st, player_id) {
+        send_pose_datagram(&tx, tick.tick_id, tick.board_rev, tick.players);
+        return;
+    }
+    send_world_tick(st, player_id, tick);
+}
+
+fn motion_tx(st: &RoomState, player_id: &str) -> Option<mpsc::UnboundedSender<Bytes>> {
+    st.players
+        .get(player_id)
+        .and_then(|p| p.out.as_ref())
+        .and_then(|out| out.motion_tx.clone())
+}
+
+fn send_world_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
+    let env = st.server_envelope(server_envelope::Body::Tick(tick));
+    let frame = StreamFrame {
+        stream: StreamKind::World as i32,
+        seq: env.seq,
+        time_ms: env.server_time_ms,
+        body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
+    };
+    if let Some(p) = st.players.get(player_id)
+        && let Some(out) = &p.out
+    {
+        let _ = out.world_tx.send(frame);
+    }
+}
+
+fn send_pose_datagram(
+    tx: &mpsc::UnboundedSender<Bytes>,
+    tick_id: u64,
+    board_rev: u64,
+    players: Vec<PlayerPose>,
+) {
+    if players.is_empty() {
+        return;
+    }
+    let datagram = MotionDatagram {
+        seq: tick_id,
+        time_ms: now_ms(),
+        body: Some(motion_datagram::Body::Poses(PoseFanout {
+            tick_id,
+            board_rev,
+            players,
+        })),
+    };
+    let _ = tx.send(encode_datagram(&datagram));
 }
 
 fn advance_room_motion(st: &mut RoomState, server_now: f64) {
@@ -1371,6 +1438,7 @@ mod tests {
                 out: PlayerOut {
                     input_tx,
                     world_tx,
+                    motion_tx: None,
                     dual_bidi: true,
                     transport: TransportKind::Websocket,
                 },
@@ -1381,7 +1449,15 @@ mod tests {
     }
 
     fn send(st: &mut RoomState, player_id: &str, body: client_envelope::Body) {
-        let seq = st.players[player_id].last_seq + 1;
+        let motion = matches!(
+            body,
+            client_envelope::Body::Cursor(_) | client_envelope::Body::MoveHeld(_)
+        );
+        let seq = if motion {
+            st.players[player_id].last_motion_seq + 1
+        } else {
+            st.players[player_id].last_seq + 1
+        };
         apply_client_input(
             st,
             player_id,

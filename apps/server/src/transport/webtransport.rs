@@ -5,10 +5,14 @@ use crate::glitch_egress::GlitchOutboundPipe;
 use crate::hub::{Hub, TransportKind};
 use crate::network_glitch::NetworkGlitch;
 use crate::otel;
-use crate::proto::game::v1::{StreamKind, TransportKind as GameTransportKind};
+use crate::proto::game::v1::{
+    MotionDatagram, StreamKind, TransportKind as GameTransportKind, client_envelope,
+    motion_datagram,
+};
 use crate::tls::TlsMaterial;
 use anyhow::Context;
 use bytes::Bytes;
+use prost::Message;
 use std::net::SocketAddr;
 use std::time::Duration;
 use tracing::{Instrument, info, warn};
@@ -96,7 +100,7 @@ async fn handle_game_session(
 
     let span = otel::game_session_span("WebTransport.Play", &game_id, &player_id);
     async move {
-        let (mut input_rx, mut world_rx, welcome) = attach_play_session(
+        let (mut input_rx, mut world_rx, motion_rx, welcome) = attach_play_session(
             &games,
             &game_id,
             &player_id,
@@ -136,8 +140,14 @@ async fn handle_game_session(
         let pid = player_id.clone();
         let glitch_in = network_glitch.clone();
         let glitch_out = network_glitch;
-        let mut input_pipe = GlitchOutboundPipe::new(glitch_out.clone(), "wt-game-input");
-        let mut world_pipe = GlitchOutboundPipe::new(glitch_out, "wt-game-world");
+        let mut input_pipe = GlitchOutboundPipe::reliable(glitch_out.clone(), "wt-game-input");
+        let mut world_pipe = GlitchOutboundPipe::reliable(glitch_out.clone(), "wt-game-world");
+        let mut motion_pipe = GlitchOutboundPipe::lossy(glitch_out, "wt-game-motion");
+        let mut motion_rx = motion_rx.unwrap_or_else(|| {
+            let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            rx
+        });
+        let datagrams = connection.clone();
 
         loop {
             tokio::select! {
@@ -157,9 +167,7 @@ async fn handle_game_session(
                                     }
                                     classified = true;
                                 }
-                                if glitch_in.impair_inbound().await {
-                                    continue;
-                                }
+                                glitch_in.delay_one_way().await;
                                 if let Some(env) = client_envelope_from_frame(&frame) {
                                     games2.touch_activity(&gid);
                                     if let Some(room) = games2.room(&gid) {
@@ -194,9 +202,7 @@ async fn handle_game_session(
                                     classified = true;
                                 }
                                 // World uplink: Resync / Pace only.
-                                if glitch_in.impair_inbound().await {
-                                    continue;
-                                }
+                                glitch_in.delay_one_way().await;
                                 if let Some(env) = client_envelope_from_frame(&frame) {
                                     games2.touch_activity(&gid);
                                     if let Some(room) = games2.room(&gid) {
@@ -266,6 +272,43 @@ async fn handle_game_session(
                         }
                     }
                 }
+                bytes = motion_rx.recv() => {
+                    let Some(bytes) = bytes else { break };
+                    motion_pipe.enqueue_bytes(bytes);
+                    while let Some(b) = motion_pipe.pop_ready() {
+                        if datagrams.send_datagram(b.as_ref()).is_err() {
+                            motion_pipe.clear();
+                            break;
+                        }
+                    }
+                }
+                _ = async {
+                    match motion_pipe.next_deadline() {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if motion_pipe.next_deadline().is_some() => {
+                    while let Some(b) = motion_pipe.pop_ready() {
+                        if datagrams.send_datagram(b.as_ref()).is_err() {
+                            motion_pipe.clear();
+                            break;
+                        }
+                    }
+                }
+                result = datagrams.receive_datagram() => {
+                    match result {
+                        Ok(dgram) => {
+                            if glitch_in.impair_inbound().await {
+                                continue;
+                            }
+                            ingest_motion_datagram(&games2, &gid, &pid, dgram.as_ref()).await;
+                        }
+                        Err(err) => {
+                            warn!(%player_id, error = %err, "play datagram receive failed");
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -277,6 +320,27 @@ async fn handle_game_session(
     }
     .instrument(span)
     .await
+}
+
+async fn ingest_motion_datagram(games: &GameStore, game_id: &str, player_id: &str, bytes: &[u8]) {
+    let Ok(datagram) = MotionDatagram::decode(bytes) else {
+        warn!(%player_id, "bad MotionDatagram");
+        return;
+    };
+    let Some(motion_datagram::Body::Client(env)) = datagram.body else {
+        return;
+    };
+    let motion = matches!(
+        env.body,
+        Some(client_envelope::Body::Cursor(_)) | Some(client_envelope::Body::MoveHeld(_))
+    );
+    if !motion {
+        return;
+    }
+    games.touch_activity(game_id);
+    if let Some(room) = games.room(game_id) {
+        room.push_input(player_id, env).await;
+    }
 }
 
 async fn handle_relay_session(
@@ -296,7 +360,7 @@ async fn handle_relay_session(
     let _send_client_id = client_id.clone();
     let glitch_out = network_glitch.clone();
     let send_task = tokio::spawn(async move {
-        let mut pipe = GlitchOutboundPipe::new(glitch_out, "wt-relay");
+        let mut pipe = GlitchOutboundPipe::lossy(glitch_out, "wt-relay");
         loop {
             let deadline = pipe.next_deadline();
             tokio::select! {
@@ -368,10 +432,7 @@ async fn handle_relay_session(
                     Ok((mut send, mut recv)) => {
                         match recv.read(&mut buffer).await {
                             Ok(Some(n)) => {
-                                if glitch_in.impair_inbound().await {
-                                    let _ = send.write_all(b"ok").await;
-                                    continue;
-                                }
+                                glitch_in.delay_one_way().await;
                                 let payload = Bytes::copy_from_slice(&buffer[..n]);
                                 let hub_in = hub.clone();
                                 let cid = client_id.clone();
@@ -400,9 +461,7 @@ async fn handle_relay_session(
                     Ok(mut recv) => {
                         match recv.read(&mut buffer).await {
                             Ok(Some(n)) => {
-                                if glitch_in.impair_inbound().await {
-                                    continue;
-                                }
+                                glitch_in.delay_one_way().await;
                                 let payload = Bytes::copy_from_slice(&buffer[..n]);
                                 let hub_in = hub.clone();
                                 let cid = client_id.clone();

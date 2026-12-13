@@ -8,6 +8,9 @@ import {
   type HeldGroup,
   type MergeResult,
   type PresenceUpdate,
+  TransportKind,
+  type PlayerPose,
+  type PoseFanout,
   type PoseSnapshot,
   type Tick,
   type Welcome,
@@ -232,6 +235,8 @@ export function useGameWorld(
     let closed = false
     let welcomeBoardApplied = false
     let lastAppliedWorldTickId = -1n
+    let lastPoseTickId = -1n
+    let motionOnDatagram = false
     let lastAppliedBoardRev = -1n
     let lastWorldFreshAtMs = 0
     let lastResyncRequestAtMs = 0
@@ -321,6 +326,8 @@ export function useGameWorld(
 
     const onWelcome = (welcome: Welcome) => {
       lastAppliedWorldTickId = -1n
+      lastPoseTickId = -1n
+      motionOnDatagram = welcome.transport === TransportKind.WEBTRANSPORT
       lastAppliedBoardRev = -1n
       pieceRevByIndex.clear()
       resetRelayBoardGuard(relayBoardGuard)
@@ -385,6 +392,18 @@ export function useGameWorld(
     let lastRelayTickReceivedAtMs = 0
     const lastRelayLagAtTick = new Map<string, number>()
     const RELAY_LAG_AT_TICK_MS = 50
+
+    const tickPlayers = (players: readonly PlayerPose[]) =>
+      players.map((pose) => ({
+        playerId: pose.playerId,
+        cursor: pose.cursor ? sampleToPacket(pose.cursor) : null,
+        held: pose.held ? sampleToPacket(pose.held) : null,
+        heldMemberIndices: pose.heldMemberIndices,
+        heldAnchorPieceIndex: pose.heldAnchorPieceIndex,
+        heldGroupId: pose.heldGroupId,
+        cursorMotionStale: pose.cursorMotionStale,
+        heldMotionStale: pose.heldMotionStale,
+      }))
 
     const onTick = (tick: Tick, wire?: TickWireMeta) => {
       const tickNow = performance.now()
@@ -551,16 +570,8 @@ export function useGameWorld(
         cols: geo.cols,
         rows: geo.rows,
         resting: boardResult.placements,
-        players: tick.players.map((pose) => ({
-          playerId: pose.playerId,
-          cursor: pose.cursor ? sampleToPacket(pose.cursor) : null,
-          held: pose.held ? sampleToPacket(pose.held) : null,
-          heldMemberIndices: pose.heldMemberIndices,
-          heldAnchorPieceIndex: pose.heldAnchorPieceIndex,
-          heldGroupId: pose.heldGroupId,
-          cursorMotionStale: pose.cursorMotionStale,
-          heldMotionStale: pose.heldMotionStale,
-        })),
+        players: motionOnDatagram ? [] : tickPlayers(tick.players),
+        feedCursors: !motionOnDatagram,
         holdings: tick.holdings.map((h) => ({
           playerId: h.playerId,
           memberPieceIndices: h.memberPieceIndices,
@@ -869,21 +880,19 @@ export function useGameWorld(
       }
 
       const heldBeforeSnap = remoteHeldRef.current
+      const snapshotPosesLive = !(
+        motionOnDatagram &&
+        lastPoseTickId >= 0n &&
+        tid < lastPoseTickId
+      )
+      if (snapshotPosesLive) lastPoseTickId = tid
       const { nextCursors, nextHeld } = remoteSync.applyTickMaps({
         localPlayerId: playerRef.current.id,
         cols: geo.cols,
         rows: geo.rows,
         resting: boardResult.placements,
-        players: snap.players.map((pose) => ({
-          playerId: pose.playerId,
-          cursor: pose.cursor ? sampleToPacket(pose.cursor) : null,
-          held: pose.held ? sampleToPacket(pose.held) : null,
-          heldMemberIndices: pose.heldMemberIndices,
-          heldAnchorPieceIndex: pose.heldAnchorPieceIndex,
-          heldGroupId: pose.heldGroupId,
-          cursorMotionStale: pose.cursorMotionStale,
-          heldMotionStale: pose.heldMotionStale,
-        })),
+        players: snapshotPosesLive ? tickPlayers(snap.players) : [],
+        feedCursors: snapshotPosesLive,
         holdings: snap.holdings.map((h) => ({
           playerId: h.playerId,
           memberPieceIndices: h.memberPieceIndices,
@@ -921,6 +930,48 @@ export function useGameWorld(
         pieceCount: snap.pieces.length,
         holdingCount: snap.holdings.length,
       })
+    }
+
+    const onPoseFanout = (fanout: PoseFanout) => {
+      if (lastPoseTickId >= 0n && fanout.tickId < lastPoseTickId) return
+      const geo = builtRef.current
+      const resting = restingRef.current
+      if (!geo || !resting) return
+      lastPoseTickId = fanout.tickId
+      const now = performance.now()
+      const { nextCursors, nextHeld } = remoteSync.applyTickMaps({
+        localPlayerId: playerRef.current.id,
+        cols: geo.cols,
+        rows: geo.rows,
+        resting,
+        players: tickPlayers(fanout.players),
+        holdings: holdingsRef.current.map((h) => ({
+          playerId: h.playerId,
+          memberPieceIndices: h.memberPieceIndices,
+          anchorPieceIndex: h.anchorPieceIndex,
+          groupId: h.groupId,
+        })),
+        prevCursors: remoteCursorRef.current,
+        prevHeld: remoteHeldRef.current,
+        cursorSmooth: remoteCursorSmoothRef.current,
+        presentation: remotePresentationRef.current,
+        presentationDelayMs: presentationDelayMsRef.current,
+        nowMs: now,
+      })
+      remoteCursorRef.current = nextCursors
+      remoteHeldRef.current = nextHeld
+      for (const [id, wire] of nextCursors) {
+        if (!wire.hide) authoritativeWireRef.current.set(id, wire)
+      }
+      if (remoteSync.usesRepairedPresentation) {
+        remoteMotionStaleRef.current.clear()
+        for (const pose of fanout.players) {
+          if (pose.playerId === playerRef.current.id) continue
+          if (pose.cursorMotionStale) {
+            remoteMotionStaleRef.current.set(pose.playerId, true)
+          }
+        }
+      }
     }
 
     const onClaimResult = (result: ClaimResult) => {
@@ -1016,6 +1067,7 @@ export function useGameWorld(
         onWelcome,
         onTick,
         onPoseSnapshot,
+        onPoseFanout,
         onClaimResult,
         onMergeResult,
         onPresence,

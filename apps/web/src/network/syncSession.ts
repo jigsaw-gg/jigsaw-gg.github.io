@@ -1,10 +1,11 @@
-import { create } from '@bufbuild/protobuf'
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import {
   ClaimControlSchema,
   ClientEnvelopeSchema,
   CursorUpdateSchema,
   HeartbeatSchema,
   MergeGroupsSchema,
+  MotionDatagramSchema,
   MoveHeldSchema,
   PieceStateSchema,
   ReleaseControlSchema,
@@ -15,6 +16,7 @@ import {
   type ClientEnvelope,
   type GameEvent,
   type MergeResult,
+  type PoseFanout,
   type PoseSnapshot,
   type PresenceUpdate,
   type ServerEnvelope,
@@ -63,6 +65,7 @@ export type SyncHandlers = {
   onWelcome: (welcome: Welcome) => void
   onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
+  onPoseFanout: (fanout: PoseFanout) => void
   onClaimResult: (result: ClaimResult) => void
   onMergeResult: (result: MergeResult) => void
   onPresence: (presence: PresenceUpdate) => void
@@ -115,6 +118,7 @@ export class GameSyncSession {
         this.transport = await dialPlayTransport(endpoints, {
           onInputFrame: (frame) => this.handleFrame(frame),
           onWorldFrame: (frame) => this.handleFrame(frame),
+          onMotion: (bytes) => this.handleMotion(bytes),
           onClose: (reason) => {
             this.stopHeartbeat()
             setServerSessionElapsedMs(null)
@@ -156,17 +160,19 @@ export class GameSyncSession {
   }
 
   sendCursor(motion: MotionSample): void {
-    this.sendClient(
-      StreamKind.INPUT,
-      create(ClientEnvelopeSchema, {
-        body: {
-          case: 'cursor',
-          value: create(CursorUpdateSchema, {
-            motion,
-          }),
-        },
-      }),
-    )
+    const envelope = create(ClientEnvelopeSchema, {
+      body: {
+        case: 'cursor',
+        value: create(CursorUpdateSchema, {
+          motion,
+        }),
+      },
+    })
+    if (this.transport?.kind === 'webtransport') {
+      this.sendMotionClient(envelope)
+      return
+    }
+    this.sendClient(StreamKind.INPUT, envelope)
   }
 
   sendClaim(
@@ -201,20 +207,22 @@ export class GameSyncSession {
     members?: number[]
     motion: MotionSample
   }): void {
-    this.sendClient(
-      StreamKind.INPUT,
-      create(ClientEnvelopeSchema, {
-        body: {
-          case: 'moveHeld',
-          value: create(MoveHeldSchema, {
-            anchorPieceIndex: input.anchorPieceIndex,
-            groupId: input.groupId,
-            memberPieceIndices: input.members ?? [],
-            motion: input.motion,
-          }),
-        },
-      }),
-    )
+    const envelope = create(ClientEnvelopeSchema, {
+      body: {
+        case: 'moveHeld',
+        value: create(MoveHeldSchema, {
+          anchorPieceIndex: input.anchorPieceIndex,
+          groupId: input.groupId,
+          memberPieceIndices: input.members ?? [],
+          motion: input.motion,
+        }),
+      },
+    })
+    if (this.transport?.kind === 'webtransport') {
+      this.sendMotionClient(envelope)
+      return
+    }
+    this.sendClient(StreamKind.INPUT, envelope)
   }
 
   sendRelease(poses: PieceStateJson[], pieceIndices: number[] = []): void {
@@ -294,6 +302,36 @@ export class GameSyncSession {
         },
       }),
     )
+  }
+
+  private sendMotionClient(partial: ClientEnvelope): void {
+    if (!this.transport || this.closed) return
+    const seq = this.seq
+    this.seq += 1n
+    const envelope = create(ClientEnvelopeSchema, {
+      ...partial,
+      gameId: this.gameId,
+      playerId: this.playerId,
+      seq,
+      clientTimeMs: BigInt(Math.floor(performance.now())),
+    })
+    const datagram = create(MotionDatagramSchema, {
+      seq,
+      timeMs: BigInt(Date.now()),
+      body: { case: 'client', value: envelope },
+    })
+    this.transport.sendMotion(toBinary(MotionDatagramSchema, datagram))
+  }
+
+  private handleMotion(bytes: Uint8Array): void {
+    let datagram
+    try {
+      datagram = fromBinary(MotionDatagramSchema, bytes)
+    } catch {
+      return
+    }
+    if (datagram.body.case !== 'poses') return
+    this.handlers.onPoseFanout(datagram.body.value)
   }
 
   private sendClient(stream: StreamKind, partial: ClientEnvelope): void {

@@ -1,8 +1,17 @@
-//! Application-level network impairment for play `/game` and opaque relay pipes.
+//! Application-level network impairment.
 //!
-//! Outbound delay is applied in [`crate::glitch_egress`] (FIFO per stream: no
-//! reordering, no producer `try_send` loss while the egress task sleeps).
-//! Inbound still sleeps once before the room sees each frame.
+//! Latency is a one-way Rust delay on lobby HTTP, WebSocket, and WebTransport.
+//! [`NETWORK_GLITCH_DROP_PERCENT`](crate::config::Config::network_glitch_drop_percent)
+//! discards a datagram only (play motion and relay). Reliable QUIC streams,
+//! WebSocket, and HTTP never drop:
+//! TCP would retransmit, and the failure a caller could see is a stall that
+//! ends in reset or timeout, which this server does not synthesize.
+//!
+//! Outbound delay on play and relay pipes is applied in [`crate::glitch_egress`]
+//! (FIFO per stream: no reordering, no producer loss while egress sleeps).
+//! Inbound play/relay delay sleeps once before the room sees each frame.
+//! Each lobby HTTP call sleeps once before the handler and once before the
+//! response is written. `/healthz` is not delayed.
 //! Welcome on `/game` and WebSocket ping/pong are never impaired.
 
 use crate::config::Config;
@@ -63,7 +72,16 @@ impl NetworkGlitch {
             || self.dup_percent > 0.0
     }
 
-    /// `true` when the payload should be discarded (drop rolled).
+    /// One-way delay. Never drops. WebSocket ingress and lobby HTTP.
+    pub async fn delay_one_way(&self) {
+        if !self.enabled() {
+            return;
+        }
+        self.apply_delay().await;
+    }
+
+    /// WebTransport inbound: drop, otherwise delay.
+    /// `true` when the payload should be discarded.
     pub async fn impair_inbound(&self) -> bool {
         if !self.enabled() {
             return false;
@@ -77,11 +95,12 @@ impl NetworkGlitch {
     }
 
     /// Drop / duplicate rolls only (no delay — use [`crate::glitch_egress`]).
-    pub fn decide_outbound(&self, label: &'static str) -> OutboundPlan {
+    /// `allow_drop` is set for WebTransport. WebSocket passes `false`.
+    pub fn decide_outbound(&self, label: &'static str, allow_drop: bool) -> OutboundPlan {
         if !self.enabled() {
             return OutboundPlan::Once;
         }
-        if self.should_drop() {
+        if allow_drop && self.should_drop() {
             debug!(%label, "outbound drop (network glitch)");
             return OutboundPlan::Drop;
         }
@@ -145,4 +164,39 @@ fn validate_percent(name: &str, value: f64) -> anyhow::Result<()> {
         anyhow::bail!("{name} must be between 0 and 100 (got {value})");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn glitch(drop_percent: f64, dup_percent: f64) -> NetworkGlitch {
+        NetworkGlitch {
+            latency: Duration::ZERO,
+            jitter: Duration::ZERO,
+            drop_percent,
+            dup_percent,
+        }
+    }
+
+    #[test]
+    fn reliable_outbound_never_drops() {
+        let g = glitch(100.0, 0.0);
+        for _ in 0..32 {
+            assert_ne!(g.decide_outbound("ws", false), OutboundPlan::Drop);
+            assert_eq!(g.decide_outbound("ws", false), OutboundPlan::Once);
+        }
+    }
+
+    #[test]
+    fn unreliable_outbound_always_drops_at_100() {
+        let g = glitch(100.0, 100.0);
+        assert_eq!(g.decide_outbound("wt", true), OutboundPlan::Drop);
+    }
+
+    #[test]
+    fn zero_drop_never_discards() {
+        let g = glitch(0.0, 0.0);
+        assert_eq!(g.decide_outbound("wt", true), OutboundPlan::Once);
+    }
 }

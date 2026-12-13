@@ -8,12 +8,24 @@ option java_multiple_files = true;
 // Transport binding (best case → fallbacks)
 //
 // Best case: WebTransport over QUIC (UDP). After JoinGame, the client opens
-// TWO bidirectional QUIC streams on that session (not datagrams, not peer relay):
+// TWO reliable bidirectional QUIC streams on that session, plus unreliable
+// datagrams for pointer motion:
 //
-//   1) input stream  — player intent uplink + low-latency control downlink
-//   2) world stream  — authoritative tick / presence downlink + light uplink
+//   1) input stream  — shared-state intent (claim, release, merge, rotate,
+//      rename, heartbeat) and the matching replies. A loss is retransmitted.
+//   2) world stream  — Welcome, board ticks, presence, pose snapshots.
+//      Tick.players is empty on this stream: live cursors are not carried here.
+//   3) datagrams     — MotionDatagram. Client→server: CursorUpdate and MoveHeld
+//      (pointer + held piece/group). Server→client: PoseFanout (remote pointers
+//      + held piece/group). A lost datagram is skipped; a newer seq/tick_id
+//      replaces an older one. No retransmission.
 //
-// Wire framing on each stream: repeated `u32 BE length` + `StreamFrame` bytes.
+// WebSocket has no datagrams. The same cursor/held payloads stay inside
+// length-prefixed StreamFrames (CursorUpdate/MoveHeld on input, Tick.players
+// on world).
+//
+// Wire framing on each reliable stream: repeated `u32 BE length` + `StreamFrame`
+// bytes. A datagram is one MotionDatagram protobuf, with no length prefix.
 // `GameSync.Play` is the logical bidi contract those streams implement; on
 // WebTransport the two streams carry the same messages partitioned by
 // StreamFrame.stream (see StreamKind). Fallbacks (WebSocket bidi, or a single
@@ -59,10 +71,11 @@ service GameSession {
 // ---------------------------------------------------------------------------
 // Realtime play — logical bidirectional streaming API.
 //
-// Best case (UDP / WebTransport): realized as two QUIC bidirectional streams
-// (input + world). Each direction carries length-prefixed StreamFrame messages.
-// Fallback: one multiplexed bidi pipe (WebSocket or Connect Play) with the
-// same StreamFrame framing.
+// Best case (UDP / WebTransport): two reliable QUIC bidirectional streams
+// (input + world) plus MotionDatagram datagrams for pointer/held motion.
+// Each reliable direction carries length-prefixed StreamFrame messages.
+// Fallback: one multiplexed WebSocket. CursorUpdate, MoveHeld, and Tick.players
+// stay on that socket; there are no datagrams.
 // ---------------------------------------------------------------------------
 service GameSync {
   rpc Play(stream StreamFrame) returns (stream StreamFrame);
@@ -80,7 +93,7 @@ enum StreamKind {
   STREAM_KIND_WORLD = 2;
 }
 
-// Length-prefixed unit on every play stream (UDP WT bidi or fallback pipe).
+// Length-prefixed unit on every reliable play stream (WT bidi or WebSocket).
 message StreamFrame {
   StreamKind stream = 1;
   uint64 seq = 2;
@@ -89,6 +102,26 @@ message StreamFrame {
     ClientEnvelope client = 10;
     ServerEnvelope server = 11;
   }
+}
+
+// One unreliable WebTransport datagram. No length prefix.
+// Receivers drop seq/tick_id older than the newest applied sample.
+// WebSocket does not use this message.
+message MotionDatagram {
+  uint64 seq = 1;
+  int64 time_ms = 2;
+  oneof body {
+    // CursorUpdate or MoveHeld only. Other client bodies are ignored.
+    ClientEnvelope client = 10;
+    PoseFanout poses = 11;
+  }
+}
+
+// Server→client live pointers. tick_id orders samples; a gap is not filled.
+message PoseFanout {
+  uint64 tick_id = 1;
+  uint64 board_rev = 2;
+  repeated PlayerPose players = 3;
 }
 
 // ===== Lobby messages =======================================================
@@ -369,6 +402,8 @@ message Heartbeat {
   string nonce = 1;
 }
 
+// Pointer sample. WebTransport: MotionDatagram. WebSocket: input StreamFrame.
+// Samples are absolute (see MotionSample.absolute); a lost datagram is skipped.
 message CursorUpdate {
   MotionSample motion = 1;
 }
@@ -390,6 +425,7 @@ message ReleaseControl {
   repeated PieceState final_poses = 2;
 }
 
+// Held-group pointer sample, same transport split as CursorUpdate.
 message MoveHeld {
   uint32 anchor_piece_index = 1;
   uint32 group_id = 2;
@@ -505,6 +541,8 @@ message Welcome {
 
 // Fixed-rate (~10 Hz) consolidated world view after conflict resolution and
 // server-side motion repair.
+// On WebTransport, `players` is empty: live cursors travel in PoseFanout
+// datagrams. On WebSocket, `players` is the live cursor/held channel.
 message Tick {
   uint64 tick_id = 1;
   uint64 board_rev = 2;

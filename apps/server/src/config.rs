@@ -41,20 +41,23 @@ pub struct Config {
     #[arg(long, env = "MAX_PAYLOAD_BYTES", default_value_t = 65_535)]
     pub max_payload_bytes: usize,
 
-    // ── Network glitch (play `/game` + opaque relay only) ───────────────────
-    /// Simulated mean one-way latency for impaired frames (milliseconds).
+    // ── Network glitch ──────────────────────────────────────────────────────
+    /// Mean one-way delay (milliseconds) on lobby HTTP, WebSocket, and WebTransport.
     #[arg(long, env = "NETWORK_GLITCH_LATENCY_MS", default_value_t = 0)]
     pub network_glitch_latency_ms: u64,
 
     /// Latency jitter half-range in milliseconds (± around mean, floored at 0).
+    /// Same transports as `NETWORK_GLITCH_LATENCY_MS`.
     #[arg(long, env = "NETWORK_GLITCH_LATENCY_JITTER_MS", default_value_t = 0)]
     pub network_glitch_latency_jitter_ms: u64,
 
-    /// Percentage of impaired frames to drop (0–100). Welcome on `/game` is never dropped.
+    /// Percentage of WebTransport datagrams to drop (0–100).
+    /// Reliable streams, WebSocket, and HTTP ignore this.
     #[arg(long, env = "NETWORK_GLITCH_DROP_PERCENT", default_value_t = 0.0)]
     pub network_glitch_drop_percent: f64,
 
-    /// Percentage of impaired frames to deliver twice after the delay (0–100).
+    /// Percentage of WebSocket and WebTransport payloads to deliver twice (0–100).
+    /// The copy is scheduled after another one-way delay. HTTP responses are not duplicated.
     #[arg(long, env = "NETWORK_GLITCH_DUP_PERCENT", default_value_t = 0.0)]
     pub network_glitch_dup_percent: f64,
 
