@@ -1,0 +1,227 @@
+import { create, toBinary } from '@bufbuild/protobuf'
+import {
+  ClaimControlSchema,
+  ClientEnvelopeSchema,
+  CursorUpdateSchema,
+  MergeGroupsSchema,
+  MotionDatagramSchema,
+  MoveHeldSchema,
+  PieceStateSchema,
+  ReleaseControlSchema,
+  ResyncRequestSchema,
+  StreamFrameSchema,
+  StreamKind,
+  type ClientEnvelope,
+  type MotionSample,
+} from './gen/game_pb.ts'
+import { event, SESSION_ID_ATTR } from '../otel/index.ts'
+import type { PieceStateJson } from './gameClient.ts'
+import type { SyncIo } from './syncTypes.ts'
+
+export function sendCursor(io: SyncIo, motion: MotionSample): void {
+  const envelope = create(ClientEnvelopeSchema, {
+    body: {
+      case: 'cursor',
+      value: create(CursorUpdateSchema, {
+        motion,
+      }),
+    },
+  })
+  if (io.transport?.kind === 'webtransport') {
+    sendMotionClient(io, envelope)
+    return
+  }
+  sendClient(io, StreamKind.INPUT, envelope)
+}
+
+export function sendClaim(
+  io: SyncIo,
+  pieceIndices: number[],
+  anchorPieceIndex: number,
+  clientClaimId: bigint,
+): void {
+  event('networking', 'game_claim_send', {
+    [SESSION_ID_ATTR]: io.gameId,
+    pieceCount: pieceIndices.length,
+    anchorPieceIndex,
+    clientClaimId: Number(clientClaimId),
+  })
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'claim',
+        value: create(ClaimControlSchema, {
+          pieceIndices,
+          anchorPieceIndex,
+          clientClaimId,
+        }),
+      },
+    }),
+  )
+}
+
+export function sendMoveHeld(
+  io: SyncIo,
+  input: {
+    anchorPieceIndex: number
+    groupId: number
+    members?: number[]
+    motion: MotionSample
+  },
+): void {
+  const envelope = create(ClientEnvelopeSchema, {
+    body: {
+      case: 'moveHeld',
+      value: create(MoveHeldSchema, {
+        anchorPieceIndex: input.anchorPieceIndex,
+        groupId: input.groupId,
+        memberPieceIndices: input.members ?? [],
+        motion: input.motion,
+      }),
+    },
+  })
+  if (io.transport?.kind === 'webtransport') {
+    sendMotionClient(io, envelope)
+    return
+  }
+  sendClient(io, StreamKind.INPUT, envelope)
+}
+
+export function sendRelease(
+  io: SyncIo,
+  poses: PieceStateJson[],
+  pieceIndices: number[] = [],
+): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'release',
+        value: create(ReleaseControlSchema, {
+          pieceIndices,
+          finalPoses: poses.map((pose) =>
+            create(PieceStateSchema, {
+              pieceIndex: pose.pieceIndex,
+              xQ: pose.xQ,
+              yQ: pose.yQ,
+              groupId: pose.groupId,
+              rev: pose.rev,
+            }),
+          ),
+        }),
+      },
+    }),
+  )
+}
+
+export function sendMerge(
+  io: SyncIo,
+  input: {
+    movingGroupId: number
+    targetGroupId: number
+    movingMembers: number[]
+    targetMembers: number[]
+    movingAnchorXQ: number
+    movingAnchorYQ: number
+    clientMergeId: bigint
+  },
+): void {
+  event('networking', 'game_merge_send', {
+    [SESSION_ID_ATTR]: io.gameId,
+    movingGroupId: input.movingGroupId,
+    targetGroupId: input.targetGroupId,
+    movingMembers: input.movingMembers.length,
+    targetMembers: input.targetMembers.length,
+    clientMergeId: Number(input.clientMergeId),
+  })
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'merge',
+        value: create(MergeGroupsSchema, {
+          movingGroupId: input.movingGroupId,
+          targetGroupId: input.targetGroupId,
+          movingMemberIndices: input.movingMembers,
+          targetMemberIndices: input.targetMembers,
+          movingAnchorXQ: input.movingAnchorXQ,
+          movingAnchorYQ: input.movingAnchorYQ,
+          clientMergeId: input.clientMergeId,
+        }),
+      },
+    }),
+  )
+}
+
+export function sendResync(
+  io: SyncIo,
+  lastTickId: bigint,
+  lastBoardRev: bigint,
+): void {
+  event('networking', 'game_resync_send', {
+    [SESSION_ID_ATTR]: io.gameId,
+    lastTickId: Number(lastTickId),
+    lastBoardRev: Number(lastBoardRev),
+  })
+  sendClient(
+    io,
+    StreamKind.WORLD,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'resync',
+        value: create(ResyncRequestSchema, {
+          lastTickId,
+          lastBoardRev,
+        }),
+      },
+    }),
+  )
+}
+
+export function sendMotionClient(io: SyncIo, partial: ClientEnvelope): void {
+  if (!io.transport || io.closed) return
+  const seq = io.seq
+  io.seq += 1n
+  const envelope = create(ClientEnvelopeSchema, {
+    ...partial,
+    gameId: io.gameId,
+    playerId: io.playerId,
+    seq,
+    clientTimeMs: BigInt(Math.floor(performance.now())),
+  })
+  const datagram = create(MotionDatagramSchema, {
+    seq,
+    timeMs: BigInt(Date.now()),
+    body: { case: 'client', value: envelope },
+  })
+  io.transport.sendMotion(toBinary(MotionDatagramSchema, datagram))
+}
+
+export function sendClient(
+  io: SyncIo,
+  stream: StreamKind,
+  partial: ClientEnvelope,
+): void {
+  if (!io.transport || io.closed) return
+  const seq = io.seq
+  io.seq += 1n
+  const envelope = create(ClientEnvelopeSchema, {
+    ...partial,
+    gameId: io.gameId,
+    playerId: io.playerId,
+    seq,
+    clientTimeMs: BigInt(Math.floor(performance.now())),
+  })
+  const frame = create(StreamFrameSchema, {
+    stream,
+    seq,
+    timeMs: BigInt(Date.now()),
+    body: { case: 'client', value: envelope },
+  })
+  if (stream === StreamKind.WORLD) io.transport.sendWorld(frame)
+  else io.transport.sendInput(frame)
+}

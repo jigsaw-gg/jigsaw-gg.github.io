@@ -1,0 +1,153 @@
+import {
+  GameEvent_Kind,
+  TransportKind,
+  type ClaimResult,
+  type GameEvent,
+  type MergeResult,
+  type PresenceUpdate,
+  type Welcome,
+} from '../../network/gen/game_pb.ts'
+import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
+import { isDevModeEnabled } from '../../core/devMode.ts'
+import {
+  activeProfileFromWelcome,
+  createRemoteSyncDriver,
+} from '../../world/remoteSync/driver.ts'
+import { profilesMatch } from '../../world/syncProfile.ts'
+import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
+import type { WorldRun } from './runtime.ts'
+
+export function onWelcome(run: WorldRun, welcome: Welcome): void {
+  run.lastAppliedWorldTickId = -1n
+  run.lastPoseTickId = -1n
+  run.motionOnDatagram = welcome.transport === TransportKind.WEBTRANSPORT
+  run.lastAppliedBoardRev = -1n
+  run.pieceRevByIndex.clear()
+  resetRelayBoardGuard(run.relayBoardGuard)
+  run.wireTraceBuffer.clear()
+  run.authoritativeWireRef.current.clear()
+  run.remoteMotionStaleRef.current.clear()
+  run.lastWorldFreshAtMs = 0
+  if (isDevModeEnabled()) run.setWireTracks([])
+  const serverProfile = activeProfileFromWelcome(welcome)
+  if (!profilesMatch(run.localSyncPreference, serverProfile)) {
+    event('networking', 'game_sync_profile_mismatch', {
+      [SESSION_ID_ATTR]: run.sessionId,
+      localProfile: run.localSyncPreference,
+      serverProfile,
+    })
+  }
+  run.remoteSync = createRemoteSyncDriver(serverProfile)
+  run.presentationDelayMsRef.current =
+    run.remoteSync.presentationDelayMs(welcome)
+  run.relayWireMetaByPlayer.clear()
+  run.lastRelayTickReceivedAtMs = 0
+  run.remoteCursorSmoothRef.current.clear()
+  run.remotePresentationRef.current.clear()
+  run.lastPaintedPieceSample.clear()
+  run.applyPresenceRef.current(welcome.players)
+  run.holdingsRef.current = [...welcome.holdings]
+  if (welcome.board && run.builtRef.current && !run.welcomeBoardApplied) {
+    run.welcomeBoardApplied = true
+    run.absorbAuthoritativeBoard(
+      {
+        boardRev: Number(welcome.board.boardRev),
+        pieces: welcome.board.pieces.map((p) => ({
+          pieceIndex: p.pieceIndex,
+          xQ: p.xQ,
+          yQ: p.yQ,
+          groupId: p.groupId,
+          rev: p.rev,
+        })),
+      },
+      run.builtRef.current.cols,
+      run.builtRef.current.template,
+    )
+  }
+}
+
+export function onClaimResult(run: WorldRun, result: ClaimResult): void {
+  const held = run.localDragRef.current
+  if (!held || held.claimId !== result.clientClaimId) return
+  if (!result.accepted || result.grantedPieceIndices.length === 0) {
+    event('piece-logic', 'game_claim_denied_local', {
+      [SESSION_ID_ATTR]: run.sessionId,
+      clientClaimId: Number(result.clientClaimId),
+      denied: result.deniedPieceIndices.length,
+    })
+    run.localDragRef.current = null
+    run.resetDragSender()
+    run.setYieldNonce((n) => n + 1)
+    return
+  }
+  held.claimed = true
+}
+
+export function onMergeResult(run: WorldRun, result: MergeResult): void {
+  if (!result.accepted) {
+    event('piece-logic', 'game_merge_denied_local', {
+      [SESSION_ID_ATTR]: run.sessionId,
+      clientMergeId: Number(result.clientMergeId),
+      rejectReason: result.rejectReason || undefined,
+    })
+    run.setYieldNonce((n) => n + 1)
+    return
+  }
+  // Prefer the merge board snapshot so a stale tick cannot un-join locally
+  // before the server's next grouped delta arrives.
+  if (result.board && run.builtRef.current) {
+    run.absorbAuthoritativeBoard(
+      {
+        boardRev: Number(result.board.boardRev),
+        pieces: result.board.pieces.map((p) => ({
+          pieceIndex: p.pieceIndex,
+          xQ: p.xQ,
+          yQ: p.yQ,
+          groupId: p.groupId,
+          rev: p.rev,
+        })),
+      },
+      run.builtRef.current.cols,
+      run.builtRef.current.template,
+    )
+  }
+}
+
+export function onPresence(run: WorldRun, presence: PresenceUpdate): void {
+  run.applyPresenceRef.current(presence.players)
+  for (const id of presence.removedPlayerIds) {
+    run.remoteCursorRef.current.delete(id)
+    run.authoritativeWireRef.current.delete(id)
+    run.remoteMotionStaleRef.current.delete(id)
+    run.remoteCursorSmoothRef.current.delete(id)
+    run.remoteHeldRef.current.delete(id)
+    run.remotePresentationRef.current.delete(id)
+  }
+}
+
+export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
+  if (gameEvent.kind === GameEvent_Kind.FORCE_RELEASE) {
+    event('piece-logic', 'game_force_release', {
+      [SESSION_ID_ATTR]: run.sessionId,
+    })
+    run.localDragRef.current = null
+    run.resetDragSender()
+    run.setYieldNonce((n) => n + 1)
+  }
+  if (gameEvent.board && run.builtRef.current) {
+    run.absorbAuthoritativeBoard(
+      {
+        boardRev: Number(gameEvent.board.boardRev),
+        pieces: gameEvent.board.pieces.map((p) => ({
+          pieceIndex: p.pieceIndex,
+          xQ: p.xQ,
+          yQ: p.yQ,
+          groupId: p.groupId,
+          rev: p.rev,
+        })),
+      },
+      run.builtRef.current.cols,
+      run.builtRef.current.template,
+    )
+  }
+}

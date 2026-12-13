@@ -1,0 +1,178 @@
+import type { HeldGroup } from '../../network/gen/game_pb.ts'
+import type {
+  BoardSnapshotJson,
+  PlayEndpoints,
+} from '../../network/gameClient.ts'
+import type { GameSyncSession } from '../../network/syncSession.ts'
+import type {
+  WireTraceBuffer,
+  WireTraceTrack,
+} from '../../world/wireTraceBuffer.ts'
+import type { Placement } from '../../world/placement/index.ts'
+import type { MousePathSmoother } from '../../world/mousePathSmoother/index.ts'
+import type {
+  BuiltGeometry,
+  CursorTarget,
+  LocalDrag,
+  RemoteCursor,
+  RemoteHeld,
+  RemotePresentationPhase,
+  SyncApi,
+} from '../../world/models.ts'
+import type { PaintedPieceOtelSample } from '../../world/presentationOtel.ts'
+import type { RemoteSyncDriver } from '../../world/remoteSync/driver.ts'
+import { createRemoteSyncDriver } from '../../world/remoteSync/driver.ts'
+import {
+  readLocalWorldSyncProfile,
+  type WorldSyncProfileName,
+} from '../../world/syncProfile.ts'
+import {
+  createRelayBoardGuard,
+  type RelayBoardGuard,
+} from '../relayBoardGuard.ts'
+import type { RelayBoardApplyContext } from '../applyTick.ts'
+
+export type Cell<T> = { current: T }
+
+export type RelayRemoteWireMeta = {
+  tickId: bigint
+  receivedAtMs: number
+  envelopeSessionElapsedMs: number
+  serverTimeMs: number
+  cursorClientTimeMs?: number
+  wireX: number
+  wireY: number
+  cursorMotionStale: boolean
+  heldMotionStale: boolean
+}
+
+export type PresencePlayer = {
+  playerId: string
+  displayName: string
+  online: boolean
+}
+
+export type WorldRunDeps = {
+  sessionId: string
+  playerId: string
+  board: BoardSnapshotJson | null
+  play: PlayEndpoints
+  built: BuiltGeometry
+  setTransport: (kind: 'webtransport' | 'websocket' | null) => void
+  setView: (
+    update:
+      Placement[] | null | ((prev: Placement[] | null) => Placement[] | null),
+  ) => void
+  setCursors: (
+    update: RemoteCursor[] | ((prev: RemoteCursor[]) => RemoteCursor[]),
+  ) => void
+  setRaisedGroups: (
+    update:
+      readonly string[] | ((prev: readonly string[]) => readonly string[]),
+  ) => void
+  setWireTracks: (tracks: readonly WireTraceTrack[]) => void
+  setYieldNonce: (update: number | ((n: number) => number)) => void
+  setRttMs: (rtt: number | null) => void
+  wireTraceBuffer: WireTraceBuffer
+  restingRef: Cell<Placement[] | null>
+  builtRef: Cell<BuiltGeometry | null>
+  playerRef: Cell<{ id: string; name: string }>
+  peerNamesRef: Cell<ReadonlyMap<string, string>>
+  fallbackNameRef: Cell<string>
+  applyPresenceRef: Cell<(players: PresencePlayer[]) => void>
+  localDragRef: Cell<LocalDrag | null>
+  holdingsRef: Cell<HeldGroup[]>
+  remoteCursorRef: Cell<Map<string, CursorTarget>>
+  authoritativeWireRef: Cell<Map<string, CursorTarget>>
+  remoteMotionStaleRef: Cell<Map<string, boolean>>
+  remoteHeldRef: Cell<Map<string, RemoteHeld>>
+  remoteCursorSmoothRef: Cell<Map<string, MousePathSmoother>>
+  remotePresentationRef: Cell<Map<string, RemotePresentationPhase>>
+  presentationDelayMsRef: Cell<number>
+  claimCounter: Cell<bigint>
+  mergeCounter: Cell<bigint>
+  sessionRef: Cell<GameSyncSession | null>
+  api: Cell<SyncApi>
+}
+
+export type WorldRun = WorldRunDeps & {
+  localSyncPreference: WorldSyncProfileName
+  remoteSync: RemoteSyncDriver
+  closed: boolean
+  welcomeBoardApplied: boolean
+  lastAppliedWorldTickId: bigint
+  lastPoseTickId: bigint
+  motionOnDatagram: boolean
+  lastAppliedBoardRev: bigint
+  lastWorldFreshAtMs: number
+  lastResyncRequestAtMs: number
+  lastParkingOtelAt: Map<string, number>
+  lastPaintedPieceSample: Map<string, PaintedPieceOtelSample>
+  pieceRevByIndex: Map<number, number>
+  relayBoardGuard: RelayBoardGuard
+  lastWireHoldDriftAt: Map<string, number>
+  lastWireCursorJumpRejectAt: Map<string, number>
+  relayWireMetaByPlayer: Map<string, RelayRemoteWireMeta>
+  lastRelayTickReceivedAtMs: number
+  lastRelayLagAtTick: Map<string, number>
+  lastRemoteCursorOtelAt: Map<string, number>
+  lastRemotePieceOtelAt: Map<string, number>
+  lastGlueBreakOtelAt: Map<string, number>
+  lastCursorStuckOtelAt: Map<string, number>
+  cursorStuckSample: Map<string, { x: number; y: number; sinceMs: number }>
+  lastRelayUplinkOtelAt: { value: number }
+  lastRelayObserverLagOtelAt: Map<string, number>
+  resetDragSender: () => void
+  session: GameSyncSession
+  worldStreamStaleMs: (now: number) => boolean
+  maybeRequestResync: (now: number, reason: string) => void
+  relayBoardApply: () => RelayBoardApplyContext | undefined
+  absorbAuthoritativeBoard: (
+    snapshot: BoardSnapshotJson,
+    cols: number,
+    template: readonly Placement[],
+  ) => void
+  skipHeldIds: () => Set<string>
+  applyBoard: (placements: Placement[]) => void
+}
+
+export function createWorldRun(deps: WorldRunDeps): WorldRun {
+  const localSyncPreference = readLocalWorldSyncProfile()
+  return {
+    ...deps,
+    localSyncPreference,
+    remoteSync: createRemoteSyncDriver(localSyncPreference),
+    closed: false,
+    welcomeBoardApplied: false,
+    lastAppliedWorldTickId: -1n,
+    lastPoseTickId: -1n,
+    motionOnDatagram: false,
+    lastAppliedBoardRev: -1n,
+    lastWorldFreshAtMs: 0,
+    lastResyncRequestAtMs: 0,
+    lastParkingOtelAt: new Map(),
+    lastPaintedPieceSample: new Map(),
+    pieceRevByIndex: new Map(),
+    relayBoardGuard: createRelayBoardGuard(),
+    lastWireHoldDriftAt: new Map(),
+    lastWireCursorJumpRejectAt: new Map(),
+    relayWireMetaByPlayer: new Map(),
+    lastRelayTickReceivedAtMs: 0,
+    lastRelayLagAtTick: new Map(),
+    lastRemoteCursorOtelAt: new Map(),
+    lastRemotePieceOtelAt: new Map(),
+    lastGlueBreakOtelAt: new Map(),
+    lastCursorStuckOtelAt: new Map(),
+    cursorStuckSample: new Map(),
+    lastRelayUplinkOtelAt: { value: 0 },
+    lastRelayObserverLagOtelAt: new Map(),
+    resetDragSender: () => {},
+    session: null as unknown as GameSyncSession,
+    worldStreamStaleMs: () => false,
+    maybeRequestResync: () => {},
+    relayBoardApply: () => undefined,
+    absorbAuthoritativeBoard: () => {},
+    skipHeldIds: () => new Set(),
+    applyBoard: () => {},
+  }
+}

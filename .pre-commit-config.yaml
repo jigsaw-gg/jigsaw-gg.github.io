@@ -75,16 +75,6 @@ repos:
             (^|/)node_modules/|
             (^|/)tests?(/|$)|
             .*\.test\.(ts|tsx)$|
-            apps/web/src/debug/preparedTest\.ts$|
-            apps/web/src/debug/relay/gameRelay\.ts$|
-            apps/web/src/draw/piece\.ts$|
-            apps/web/src/input/gamepadView\.ts$|
-            apps/web/src/jigsaw/cut\.impl\.ts$|
-            apps/web/src/network/gen/game_pb\.ts$|
-            apps/web/src/network/playTransport\.ts$|
-            apps/web/src/network/syncSession\.ts$|
-            apps/web/src/otel/details\.ts$|
-            apps/web/src/play/useGameWorld\.ts$|
-            apps/web/vite\.config\.ts$
+            apps/web/src/network/gen/game_pb\.ts$
           )
         pass_filenames: true
