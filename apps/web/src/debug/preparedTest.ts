@@ -1,6 +1,7 @@
 import type { PuzzleSetup } from '../core/puzzleSetup.ts'
 import { isWebTransportEnabled } from '../core/transportPrefs.ts'
 import { createGame, getGame, joinGame } from '../play/lobby.ts'
+import { readVisualScenario } from './visualScenario.ts'
 import {
   createSessionId,
   normalizeSessionId,
@@ -286,6 +287,7 @@ export async function runPreparedAutoCreate(
       creatorPlayerId: playerId,
       creatorDisplayName: name,
       setup,
+      visualScenario: readVisualScenario(),
     })
     await joinGame({
       gameId: sessionId,

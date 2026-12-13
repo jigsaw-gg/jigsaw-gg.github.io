@@ -75,6 +75,34 @@ impl Default for Trajectory {
 }
 
 impl Trajectory {
+    /// Exact world pose, no blend. Used by scripted visual scenarios so each
+    /// tick broadcasts the sample the script asked for.
+    pub fn snap_absolute(
+        &mut self,
+        x: f32,
+        y: f32,
+        vx: f32,
+        vy: f32,
+        server_now_ms: f64,
+    ) -> MotionSample {
+        self.x = x;
+        self.y = y;
+        self.vx = vx;
+        self.vy = vy;
+        self.ax = 0.0;
+        self.ay = 0.0;
+        self.basis_x = x;
+        self.basis_y = y;
+        self.ingress_x = x;
+        self.ingress_y = y;
+        self.t_ms = server_now_ms;
+        self.last_ingress_ms = server_now_ms;
+        self.hide = false;
+        self.has_sample = true;
+        self.correction = None;
+        self.to_sample()
+    }
+
     pub fn push_sample(&mut self, sample: &MotionSample, server_now_ms: f64) {
         self.last_ingress_ms = server_now_ms;
         // hide clears / conceals the trajectory; coordinates are not a world pose.

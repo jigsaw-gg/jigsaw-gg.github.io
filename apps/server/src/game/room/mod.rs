@@ -6,6 +6,7 @@ mod handle;
 mod input;
 mod merge;
 mod pose;
+mod scenario;
 mod sim;
 mod snap;
 mod tick;
@@ -23,6 +24,7 @@ use tokio::sync::mpsc;
 
 use crate::game::grid::initial_board;
 use crate::game::motion::Trajectory;
+use crate::game::scenario::ScenarioDriver;
 use crate::game::sync_profile::SyncProfile;
 use crate::otel;
 use crate::proto::game::v1::{
@@ -50,6 +52,8 @@ struct Hold {
 struct PlayerRuntime {
     display_name: String,
     online: bool,
+    /// Scripted remote pointer. No socket; ignored by heartbeat and empty-room.
+    bot: bool,
     last_seen: Instant,
     last_seq: u64,
     /// CursorUpdate / MoveHeld only. Independent of `last_seq` so a datagram
@@ -84,9 +88,13 @@ pub struct RoomState {
     relay_last_pose_push: Option<Instant>,
     /// When false, rely on the room ticker only (keeps world rate sane under NETWORK_GLITCH).
     relay_extra_pose_ticks: bool,
+    scenario: Option<ScenarioDriver>,
+    /// While set, pose fanout is skipped. The reliable board tick still goes out.
+    scenario_drop_until: Option<Instant>,
 }
 
 impl RoomState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         game_id: String,
         setup: PuzzleSetup,
@@ -95,6 +103,7 @@ impl RoomState {
         presentation_delay_ms: u32,
         sync_profile: SyncProfile,
         relay_extra_pose_ticks: bool,
+        visual_scenario: i32,
     ) -> Self {
         let cell_w = setup.image_width as f32 / cols.max(1) as f32;
         let cell_h = setup.image_height as f32 / rows.max(1) as f32;
@@ -117,6 +126,8 @@ impl RoomState {
             sync_profile,
             relay_last_pose_push: None,
             relay_extra_pose_ticks,
+            scenario: ScenarioDriver::from_code(visual_scenario),
+            scenario_drop_until: None,
         }
     }
 
@@ -131,7 +142,7 @@ impl RoomState {
             .map(|(id, p)| PlayerInfo {
                 player_id: id.clone(),
                 display_name: p.display_name.clone(),
-                online: p.online && p.out.is_some(),
+                online: scenario::player_visible(p),
             })
             .collect();
         list.sort_by(|a, b| a.player_id.cmp(&b.player_id));

@@ -99,6 +99,7 @@ pub(super) fn tick_once(st: &mut RoomState) {
     if st.sync_profile == SyncProfile::Repaired {
         advance_room_motion(st, server_now);
     }
+    st.drive_scenario(Instant::now());
     let players_pose = collect_online_player_poses(st, server_now);
 
     // Per-player ticks (resync flag may differ).
@@ -142,13 +143,14 @@ pub(super) fn tick_once(st: &mut RoomState) {
         deliver_tick(st, &pid, tick);
     }
 
-    if st.tick_id.is_multiple_of(POSE_SNAPSHOT_EVERY_TICKS) {
+    if st.tick_id.is_multiple_of(POSE_SNAPSHOT_EVERY_TICKS) && !st.poses_suppressed() {
         broadcast_pose_snapshot(st);
     }
 }
 
 pub(super) fn maybe_push_relay_pose_tick(st: &mut RoomState) {
-    if st.sync_profile != SyncProfile::Relay || !st.relay_extra_pose_ticks {
+    if st.poses_suppressed() || st.sync_profile != SyncProfile::Relay || !st.relay_extra_pose_ticks
+    {
         return;
     }
     let now = Instant::now();
@@ -163,7 +165,7 @@ pub(super) fn maybe_push_relay_pose_tick(st: &mut RoomState) {
 
 /// Pose-only tick so relay observers see cursor/held motion between timer ticks.
 pub(super) fn broadcast_relay_pose_tick(st: &mut RoomState) {
-    if st.players.values().all(|p| p.out.is_none()) {
+    if st.poses_suppressed() || st.players.values().all(|p| p.out.is_none()) {
         return;
     }
     st.tick_id = st.tick_id.wrapping_add(1);

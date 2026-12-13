@@ -58,6 +58,9 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         }
         client_envelope::Body::Cursor(cursor) => {
             if let Some(sample) = cursor.motion {
+                if !sample.hide {
+                    st.note_human_pointer(player_id);
+                }
                 let now = now_ms() as f64;
                 if let Some(p) = st.players.get_mut(player_id) {
                     if st.sync_profile == SyncProfile::Relay {

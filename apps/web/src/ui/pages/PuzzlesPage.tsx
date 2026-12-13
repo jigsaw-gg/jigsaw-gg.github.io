@@ -22,6 +22,7 @@ import {
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
 import type { LoadedGameSave } from '../../debug/gameSave.ts'
+import { readVisualScenario } from '../../debug/visualScenario.ts'
 import { useDevModeEnabled } from '../useDevMode.ts'
 import {
   publishAutoCreatedSession,
@@ -173,6 +174,7 @@ export function PuzzlesPage() {
         setup,
         rotationEnabled: usingSave?.rotationEnabled ?? false,
         saveJson: usingSave?.raw,
+        visualScenario: readVisualScenario(),
       })
       event('bootstrap', 'puzzle_create', {
         [SESSION_ID_ATTR]: sessionId,

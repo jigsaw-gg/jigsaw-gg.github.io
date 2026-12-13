@@ -10,6 +10,7 @@ mod motion;
 mod room;
 mod rotation;
 mod save;
+mod scenario;
 mod store;
 pub mod sync;
 pub mod sync_profile;

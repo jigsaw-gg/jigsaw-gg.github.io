@@ -797,7 +797,8 @@ html:has(.embedded-safari) .play-mode {
   line-height: 1.4;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   font: inherit;
   color: var(--text);
@@ -869,6 +870,7 @@ html:has(.embedded-safari) .play-mode {
 }
 
 .field input:focus-visible,
+.field select:focus-visible,
 .button:focus-visible,
 .button.gamepad-focused,
 a.gamepad-focused,

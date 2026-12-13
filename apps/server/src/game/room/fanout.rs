@@ -11,6 +11,11 @@ use crate::proto::game::v1::{
 /// Reliable world tick. WebTransport recipients get board/holdings only;
 /// live poses go out as a datagram.
 pub(super) fn deliver_tick(st: &mut RoomState, player_id: &str, mut tick: Tick) {
+    if st.poses_suppressed() {
+        tick.players.clear();
+        send_world_tick(st, player_id, tick);
+        return;
+    }
     let motion = motion_tx(st, player_id);
     if motion.is_some() {
         let poses = std::mem::take(&mut tick.players);
@@ -24,6 +29,9 @@ pub(super) fn deliver_tick(st: &mut RoomState, player_id: &str, mut tick: Tick) 
 /// Relay pose push. WebTransport sends only the datagram (a lost sample must
 /// not stall the next one). WebSocket still gets a pose tick on the stream.
 pub(super) fn deliver_pose_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
+    if st.poses_suppressed() {
+        return;
+    }
     if let Some(tx) = motion_tx(st, player_id) {
         send_pose_datagram(&tx, tick.tick_id, tick.board_rev, tick.players);
         return;

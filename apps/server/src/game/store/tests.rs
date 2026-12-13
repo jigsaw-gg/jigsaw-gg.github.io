@@ -17,6 +17,7 @@ fn request(rotation_enabled: bool) -> CreateGameRequest {
             rotation_enabled,
         }),
         save_json: String::new(),
+        visual_scenario: 0,
     }
 }
 
@@ -63,6 +64,7 @@ async fn save_round_trip_restores_groups_and_positions() {
             creator_display_name: "P2".into(),
             setup: created.setup.clone(),
             save_json: saved.save_json,
+            visual_scenario: 0,
         })
         .unwrap();
     let restored = store
@@ -126,6 +128,7 @@ async fn create_rejects_a_save_whose_setup_disagrees() {
         creator_display_name: "P1".into(),
         setup: Some(other),
         save_json,
+        visual_scenario: 0,
     });
     assert!(matches!(err, Err(StoreError::Invalid(_))));
 }

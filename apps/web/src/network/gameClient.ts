@@ -150,6 +150,8 @@ export async function createGame(input: {
   rotationEnabled?: boolean
   /** Original save file. The server restores groups and poses from it. */
   saveJson?: string
+  /** Dev visual test. Omitted when unset. See `VisualScenario` in game.proto. */
+  visualScenario?: number
 }): Promise<CreateGameResult> {
   return withSpan(
     'networking',
@@ -180,6 +182,9 @@ export async function createGame(input: {
           rotationEnabled: input.rotationEnabled ?? false,
         },
         ...(input.saveJson ? { saveJson: input.saveJson } : {}),
+        ...(input.visualScenario
+          ? { visualScenario: input.visualScenario }
+          : {}),
       })
       const result = {
         gameId: raw.gameId,

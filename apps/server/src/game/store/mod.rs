@@ -31,6 +31,8 @@ pub struct GameDefinition {
     pub expires_at: Instant,
     /// Resting board applied when the live room is first created.
     pub saved_board: Option<BoardSnapshot>,
+    /// Dev visual scenario. 0 is a normal game. The first CreateGame wins.
+    pub visual_scenario: i32,
 }
 
 impl GameDefinition {

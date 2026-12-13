@@ -18,7 +18,7 @@ pub(super) fn collect_online_player_poses(st: &RoomState, server_now_ms: f64) ->
     };
     st.players
         .iter()
-        .filter(|(_, p)| p.online && p.out.is_some())
+        .filter(|(_, p)| super::scenario::player_visible(p))
         .map(|(id, p)| {
             let hold = st.holdings.values().find(|h| h.player_id == *id);
             let (cursor, cursor_motion_stale) = if st.sync_profile == SyncProfile::Relay {

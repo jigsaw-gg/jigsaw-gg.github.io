@@ -52,6 +52,7 @@ impl RoomHandle {
         presentation_delay_ms: u32,
         sync_profile: SyncProfile,
         relay_extra_pose_ticks: bool,
+        visual_scenario: i32,
         saved_board: Option<BoardSnapshot>,
     ) -> Arc<Self> {
         let mut state = RoomState::new(
@@ -62,6 +63,7 @@ impl RoomHandle {
             presentation_delay_ms,
             sync_profile,
             relay_extra_pose_ticks,
+            visual_scenario,
         );
         if let Some(board) = saved_board {
             state.board = board;

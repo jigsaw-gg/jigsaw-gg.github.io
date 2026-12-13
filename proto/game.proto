@@ -170,6 +170,34 @@ message CreateGameRequest {
   //     "pieces": [{ "index", "x", "y", "rotation", "groupId" }]
   //   }
   string save_json = 5;
+  // Dev visual test. Unspecified is a normal game. Unknown values are stored
+  // as unspecified. A repeat CreateGame does not change this; the first
+  // create wins.
+  //
+  // The live room runs it only after a human play stream is attached and
+  // that player sends a pointer move (hide does not count). It then waits
+  // 3 seconds, joins one fake remote player, and scripts that pointer.
+  // Piece targets are the live resting board at the moment the script starts.
+  VisualScenario visual_scenario = 6;
+}
+
+// Dev-only scripted remote pointer. See CreateGameRequest.visual_scenario.
+enum VisualScenario {
+  VISUAL_SCENARIO_UNSPECIFIED = 0;
+  // Pointer starts at the left-top piece and moves to the center of the
+  // axis-aligned box occupied by pieces. The outbound pose that first
+  // carries the final resting position is not sent (WebTransport pose
+  // datagram, or the player list on a WebSocket tick), nor are relay pose
+  // pushes until the next timer tick. The reliable board tick still goes
+  // out. Ticks after that include the resting pose.
+  VISUAL_SCENARIO_PACKET_LOSS_FINAL_REST = 1;
+  // Pointer starts at the leftmost piece nearest the vertical middle of the
+  // piece box and travels right for one sine period. Peak deviation is half
+  // that box's height.
+  VISUAL_SCENARIO_SIN_RECONSTRUCT = 2;
+  // Pointer starts at the left-top piece and loops, quickly:
+  // right-top, left-bottom, right-bottom, then left-top again.
+  VISUAL_SCENARIO_ZIG_ZAG = 3;
 }
 
 message CreateGameResponse {

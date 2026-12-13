@@ -3,6 +3,7 @@ import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
 import { GALLERY_IMAGE_URLS } from '../../play/session.ts'
 import { parseGameSave, type LoadedGameSave } from '../../debug/gameSave.ts'
+import { VisualScenarioField } from '../../debug/VisualScenarioField.tsx'
 
 export function PuzzleSetupForm({
   playerName,
@@ -183,6 +184,7 @@ export function PuzzleSetupForm({
             <dd>{seed}</dd>
           </div>
         </dl>
+        {devMode ? <VisualScenarioField /> : null}
         {devMode ? (
           <div className="dev-load">
             <label className="button">

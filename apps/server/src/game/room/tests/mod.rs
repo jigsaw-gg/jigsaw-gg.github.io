@@ -27,7 +27,7 @@ fn room(rotation_enabled: bool) -> RoomState {
         seed: 3,
         rotation_enabled,
     };
-    let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired, true);
+    let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired, true, 0);
     for p in &mut st.board.pieces {
         p.rotation = 0;
     }
@@ -148,4 +148,95 @@ fn joined(origin: (i32, i32), index: u32, rotation: u32) -> (i32, i32) {
     let row = (index / 3) as i32;
     let (ox, oy) = turn_offset(col * CELL_W_Q, row * CELL_H_Q, rotation);
     (origin.0 + ox, origin.1 + oy)
+}
+
+fn attach_world(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedReceiver<StreamFrame> {
+    let (input_tx, _) = mpsc::unbounded_channel();
+    let (world_tx, world_rx) = mpsc::unbounded_channel();
+    let (reply, _) = oneshot::channel();
+    handle_command(
+        st,
+        RoomCommand::Attach {
+            player_id: player_id.into(),
+            display_name: player_id.into(),
+            out: PlayerOut {
+                input_tx,
+                world_tx,
+                motion_tx: None,
+                dual_bidi: true,
+                transport: TransportKind::Websocket,
+            },
+            reply,
+        },
+    );
+    world_rx
+}
+
+fn world_ticks(rx: &mut mpsc::UnboundedReceiver<StreamFrame>) -> Vec<crate::proto::game::v1::Tick> {
+    let mut ticks = Vec::new();
+    while let Ok(frame) = rx.try_recv() {
+        if let Some(stream_frame::Body::Server(env)) = frame.body
+            && let Some(server_envelope::Body::Tick(tick)) = env.body
+        {
+            ticks.push(tick);
+        }
+    }
+    ticks
+}
+
+#[test]
+fn visual_scenario_waits_for_a_pointer_then_places_the_bot() {
+    use super::tick::tick_once;
+    use crate::game::scenario::{SCENARIO_BOT_ID, ScenarioDriver, board_geom};
+    use crate::proto::game::v1::{CursorUpdate, MotionSample};
+
+    let mut st = room(false);
+    st.scenario = ScenarioDriver::from_code(1);
+    let mut world = attach_world(&mut st, "human");
+    let _ = world_ticks(&mut world);
+
+    tick_once(&mut st);
+    assert!(
+        world_ticks(&mut world)
+            .iter()
+            .all(|tick| tick.players.iter().all(|p| p.player_id != SCENARIO_BOT_ID))
+    );
+
+    send(
+        &mut st,
+        "human",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 64,
+                y_q: 64,
+                ..Default::default()
+            }),
+        }),
+    );
+    tick_once(&mut st);
+    assert!(
+        world_ticks(&mut world)
+            .iter()
+            .all(|tick| tick.players.iter().all(|p| p.player_id != SCENARIO_BOT_ID)),
+        "bot must wait out the 3s delay"
+    );
+
+    st.scenario.as_mut().unwrap().expire_delay_for_test();
+    tick_once(&mut st);
+    let ticks = world_ticks(&mut world);
+    let tick = ticks.last().expect("tick after the delay");
+    let pose = tick
+        .players
+        .iter()
+        .find(|p| p.player_id == SCENARIO_BOT_ID)
+        .expect("scenario bot");
+    let cursor = pose.cursor.as_ref().unwrap();
+    assert!(!cursor.hide);
+    let geom = board_geom(&st.board.pieces, st.cell_w, st.cell_h);
+    let x = cursor.x_q as f32 / MOTION_Q as f32;
+    let y = cursor.y_q as f32 / MOTION_Q as f32;
+    assert!((x - geom.left_top.0).abs() < 0.05);
+    assert!((y - geom.left_top.1).abs() < 0.05);
 }

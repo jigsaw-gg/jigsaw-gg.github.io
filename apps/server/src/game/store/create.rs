@@ -53,6 +53,7 @@ impl GameStore {
             last_activity_at: now,
             expires_at: now + GAME_TTL,
             saved_board,
+            visual_scenario: crate::game::scenario::known_code(req.visual_scenario),
         };
 
         self.inner.definitions.insert(game_id.clone(), def.clone());

@@ -111,6 +111,20 @@ fn downlink_sample_is_always_absolute() {
 }
 
 #[test]
+fn snap_absolute_replaces_pose_and_velocity() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample(true, false, false, 1.0, 2.0), 1.0);
+    let out = t.snap_absolute(40.0, -5.0, 12.0, -3.0, 50.0);
+    assert!(!out.hide);
+    assert!(out.absolute);
+    assert!((t.x - 40.0).abs() < 1e-3);
+    assert!((t.y - (-5.0)).abs() < 1e-3);
+    assert!((t.vx - 12.0).abs() < 1e-3);
+    assert!((t.vy - (-3.0)).abs() < 1e-3);
+    assert!(t.has_sample);
+}
+
+#[test]
 fn idle_clamp_stops_extrapolation() {
     let mut t = Trajectory::default();
     let mut moving = sample(true, false, false, 0.0, 0.0);

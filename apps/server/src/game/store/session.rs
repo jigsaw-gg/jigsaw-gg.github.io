@@ -15,7 +15,7 @@ impl GameStore {
             return Err(StoreError::Invalid("game_id and player_id required".into()));
         }
 
-        let (setup, cols, rows, expires_at_ms, saved_board) = {
+        let (setup, cols, rows, expires_at_ms, saved_board, visual_scenario) = {
             let mut def = self
                 .inner
                 .definitions
@@ -31,10 +31,18 @@ impl GameStore {
                 def.rows,
                 def.expires_at_ms(),
                 def.saved_board.clone(),
+                def.visual_scenario,
             )
         };
 
-        let room = self.ensure_room(&req.game_id, setup.clone(), cols, rows, saved_board);
+        let room = self.ensure_room(
+            &req.game_id,
+            setup.clone(),
+            cols,
+            rows,
+            saved_board,
+            visual_scenario,
+        );
         room.register_player(req.player_id.clone(), req.display_name.clone())
             .await
             .map_err(StoreError::Invalid)?;
@@ -91,6 +99,7 @@ impl GameStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn ensure_room(
         &self,
         game_id: &str,
@@ -98,6 +107,7 @@ impl GameStore {
         cols: u32,
         rows: u32,
         saved_board: Option<BoardSnapshot>,
+        visual_scenario: i32,
     ) -> Arc<RoomHandle> {
         if let Some(existing) = self.inner.rooms.get(game_id) {
             return existing.clone();
@@ -110,6 +120,7 @@ impl GameStore {
             self.inner.presentation_delay_ms,
             self.inner.sync_profile,
             self.inner.relay_extra_pose_ticks,
+            visual_scenario,
             saved_board,
         );
         self.inner.rooms.insert(game_id.to_string(), room.clone());
@@ -147,10 +158,11 @@ impl GameStore {
         let cols = def.cols;
         let rows = def.rows;
         let saved_board = def.saved_board.clone();
+        let visual_scenario = def.visual_scenario;
         drop(def);
 
         self.touch_activity(game_id);
-        let room = self.ensure_room(game_id, setup, cols, rows, saved_board);
+        let room = self.ensure_room(game_id, setup, cols, rows, saved_board, visual_scenario);
         let attached = room
             .attach(player_id.to_string(), display_name.to_string(), out)
             .await
