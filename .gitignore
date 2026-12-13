@@ -22,8 +22,11 @@ target/
 !.env.example
 .worktree-port
 
-.cursor/**
+.cursor/*
 !.cursor/worktrees.json
+!.cursor/rules/
+.cursor/rules/*
+!.cursor/rules/module-splitting.mdc
 
 # Editor directories and files
 .vscode/*
@@ -37,4 +40,5 @@ target/
 *.sw?
 
 *.pyc
+.venv/
 .grok

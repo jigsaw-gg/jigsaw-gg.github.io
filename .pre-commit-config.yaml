@@ -57,3 +57,60 @@ repos:
           - -D
           - warnings
         pass_filenames: false
+
+  - repo: local
+    hooks:
+      - id: module-size-limit
+        name: Module size limit (AST lexer + LLM tokens)
+        language: system
+        entry: uv run python -m tooling.check_module_size_limit
+        args:
+          - --max-ast-tokens
+          - "1613"
+          - --max-llm-tokens
+          - "2400"
+        files: ^.*\.(py|ts|tsx|rs)$
+        exclude: |
+          (?x)^(
+            (^|/)node_modules/|
+            (^|/)tests?(/|$)|
+            .*\.test\.(ts|tsx)$|
+            apps/server/src/game/grid\.rs$|
+            apps/server/src/game/motion\.rs$|
+            apps/server/src/game/room\.rs$|
+            apps/server/src/game/save\.rs$|
+            apps/server/src/game/store\.rs$|
+            apps/server/src/game/sync\.rs$|
+            apps/server/src/glitch_egress\.rs$|
+            apps/server/src/otel\.rs$|
+            apps/server/src/transport/http_api\.rs$|
+            apps/server/src/transport/webtransport\.rs$|
+            apps/web/src/debug/preparedTest\.ts$|
+            apps/web/src/debug/relay/gameRelay\.ts$|
+            apps/web/src/draw/piece\.ts$|
+            apps/web/src/input/gamepadView\.ts$|
+            apps/web/src/jigsaw/cut\.impl\.ts$|
+            apps/web/src/network/gen/game_pb\.ts$|
+            apps/web/src/network/playTransport\.ts$|
+            apps/web/src/network/syncSession\.ts$|
+            apps/web/src/otel/details\.ts$|
+            apps/web/src/play/useGameWorld\.ts$|
+            apps/web/src/ui/board/puzzleTable/PuzzleTable\.tsx$|
+            apps/web/src/ui/board/puzzleTable/cheatNeighbors\.ts$|
+            apps/web/src/ui/board/puzzleTable/puzzleTableDragPan\.ts$|
+            apps/web/src/ui/board/puzzleTable/puzzleTableGamepad\.ts$|
+            apps/web/src/ui/i18n/nicknames\.ts$|
+            apps/web/src/ui/pages/AboutPage\.tsx$|
+            apps/web/src/ui/pages/PlayPage\.tsx$|
+            apps/web/src/ui/pages/PuzzlesPage\.tsx$|
+            apps/web/vite\.config\.ts$|
+            apps/web/src/world/groups\.ts$|
+            apps/web/src/world/localInput\.ts$|
+            apps/web/src/world/motion\.ts$|
+            apps/web/src/world/mousePathSmoother\.ts$|
+            apps/web/src/world/paintState\.ts$|
+            apps/web/src/world/placement\.ts$|
+            apps/web/src/world/remoteFromTick\.ts$|
+            scripts/otel_investigate\.py$
+          )
+        pass_filenames: true

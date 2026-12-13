@@ -95,7 +95,7 @@ In-process impairment. Nothing touches the socket, QUIC, or TCP stack.
 | ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `NETWORK_GLITCH_LATENCY_MS`        | `0`        | Mean one-way delay (ms) on HTTP, WebSocket, and WebTransport                                                                   |
 | `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`        | ± uniform jitter around the mean (ms), sampled independently per packet                                                        |
-| `NETWORK_GLITCH_DROP_PERCENT`      | `0`        | WebTransport datagrams only. Drop chance 0–100. Reliable streams, WebSocket, and HTTP never drop                                |
+| `NETWORK_GLITCH_DROP_PERCENT`      | `0`        | WebTransport datagrams only. Drop chance 0–100. Reliable streams, WebSocket, and HTTP never drop                               |
 | `NETWORK_GLITCH_DUP_PERCENT`       | `0`        | WebSocket and WebTransport only. Duplicate chance 0–100 (second send after another delay)                                      |
 | `PRESENTATION_DELAY_MS`            | `100`      | Remote cursor/held lag in `Welcome` for client smoothers (`repaired` profile only)                                             |
 | `WORLD_SYNC_PROFILE`               | `repaired` | Downlink motion policy: `repaired` or `relay` (`raw`) — see [`docs/world-sync-profiles.md`](../../docs/world-sync-profiles.md) |

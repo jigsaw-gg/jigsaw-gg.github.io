@@ -1,0 +1,29 @@
+---
+description: Use module splitting when it is getting too big
+alwaysApply: false
+---
+
+When the pre-commit `module-size-limit` hook flags a file, split it roughly in half. Do it in a deliberate way: understand what the module does, how it fits the wider architecture, and which coherent components it contains—then split along those boundaries so the oversized file can be retired without scattering concerns.
+
+Sometimes a file is mostly boilerplate (generated mappings, large tables, repetitive config). In the worst case, mechanical splits like `module_part1` / `module_part2` are acceptable if a semantic split would be artificial.
+
+AVOID cutting away small pieces only to get under the limit.
+
+## Layout conventions (by language)
+
+**Python** — Prefer a package or subpackage for a large module: `feature/` with `__init__.py` re-exporting the public API, plus focused modules (`parsing.py`, `mutations.py`, `cli.py`). Keep shared private helpers in one place or a `_shared.py` only when truly cross-cutting.
+
+**TypeScript / TSX** — Prefer a feature folder next to related UI or domain code, e.g. `TaskGraph/` with `TaskGraph.tsx` as the main entry and siblings such as `types.ts`, `hooks.ts`, `graphLayout.ts`. Colocate tests as `*.test.ts(x)` beside the feature or under `__tests__/` consistently with the surrounding package.
+
+**Rust** — Prefer splitting a large `mod.rs` or single file into a submodule directory: `feature/mod.rs` plus `feature/parser.rs`, `feature/state.rs`, etc., with `pub use` at the module boundary for a stable API.
+
+## Naming
+
+- Name the primary file after the folder when it represents the main type or entry point.
+- Use short part filenames that describe responsibility (`Parsing`, `Mutations`, `Api`) without repeating the folder name when the basename is already unique in that crate or package.
+- Move code that clearly belongs to a neighboring feature into that feature's folder instead of growing an unrelated module.
+
+## After splitting
+
+- Run pre-commit (including `module-size-limit`) on the touched paths.
+- Remove any temporary `exclude` entry for that path in `.pre-commit-config.yaml` once the file is under the limit.

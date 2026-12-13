@@ -1,0 +1,12 @@
+[project]
+name = "jigsaw-gg-tooling"
+version = "0.0.0"
+description = "Local developer tooling for pre-commit hooks."
+requires-python = ">=3.12"
+dependencies = [
+    "pygments>=2.19.0",
+    "tiktoken>=0.12.0",
+]
+
+[tool.uv]
+package = false
