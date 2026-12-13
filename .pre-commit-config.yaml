@@ -95,14 +95,6 @@ repos:
             apps/web/src/network/syncSession\.ts$|
             apps/web/src/otel/details\.ts$|
             apps/web/src/play/useGameWorld\.ts$|
-            apps/web/src/ui/board/puzzleTable/PuzzleTable\.tsx$|
-            apps/web/src/ui/board/puzzleTable/cheatNeighbors\.ts$|
-            apps/web/src/ui/board/puzzleTable/puzzleTableDragPan\.ts$|
-            apps/web/src/ui/board/puzzleTable/puzzleTableGamepad\.ts$|
-            apps/web/src/ui/i18n/nicknames\.ts$|
-            apps/web/src/ui/pages/AboutPage\.tsx$|
-            apps/web/src/ui/pages/PlayPage\.tsx$|
-            apps/web/src/ui/pages/PuzzlesPage\.tsx$|
             apps/web/vite\.config\.ts$|
             apps/web/src/world/groups\.ts$|
             apps/web/src/world/localInput\.ts$|

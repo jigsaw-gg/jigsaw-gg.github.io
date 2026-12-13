@@ -1,0 +1,179 @@
+import { useEffect, useRef } from 'react'
+import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
+import type { Placement } from '../../../world/placement.ts'
+import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
+import type { PuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
+
+export function usePuzzleTableLifecycle(
+  board: PuzzleTableBoard,
+  interaction: PuzzleTableInteraction,
+  active: boolean,
+  sharedPlacements: Placement[],
+  yieldNonce: number,
+  onPointerGone: () => void,
+  onDragCancel: () => void,
+) {
+  const { placementsRef, setPlacements } = board
+  const {
+    publishPointerRef,
+    finishDragRef,
+    commitViewRef,
+    gamepadTickRef,
+    cruiseTickRef,
+    stickTickRef,
+    dragRef,
+    slideFrameRef,
+    cruiseFrameRef,
+    stickFrameRef,
+    winCameraFrameRef,
+    handoverTimerRef,
+    winHideTimerRef,
+    cruiseRef,
+    panRef,
+    selectionRef,
+    padGroupRef,
+    padHoverRef,
+    padPointerRef,
+    interestRef,
+    blinkRef,
+    offsetsRef,
+    setOffsets,
+    setDragGroup,
+    setPadGroup,
+    setPadHoverGroup,
+    setPadPointer,
+    setNear,
+    tableActions,
+  } = interaction
+  const { clearHandover, showCruiseStick, finishDrag } = tableActions
+  const yieldSeen = useRef(yieldNonce)
+
+  useEffect(() => {
+    publishPointerRef.current = tableActions.publishPointer
+  })
+  useEffect(() => {
+    finishDragRef.current = tableActions.finishDrag
+    commitViewRef.current = tableActions.commitView
+    gamepadTickRef.current = tableActions.gamepadTick
+    cruiseTickRef.current = tableActions.cruiseTick
+    stickTickRef.current = tableActions.stickPanTick
+  })
+  useEffect(() => {
+    if (!active) return
+    let frame = 0
+    let backup = 0
+    const loop = (now: number) => {
+      window.clearTimeout(backup)
+      gamepadTickRef.current(now)
+      frame = requestAnimationFrame(loop)
+      backup = window.setTimeout(() => {
+        cancelAnimationFrame(frame)
+        loop(performance.now())
+      }, 50)
+    }
+    frame = requestAnimationFrame(loop)
+    backup = window.setTimeout(() => {
+      cancelAnimationFrame(frame)
+      loop(performance.now())
+    }, 50)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(backup)
+    }
+    // gamepadTickRef is a stable ref, same list as the previous in-component loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+  useEffect(() => {
+    const onPageHide = () => {
+      if (!dragRef.current) return
+      finishDrag(true)
+    }
+    window.addEventListener('pagehide', onPageHide)
+    return () => window.removeEventListener('pagehide', onPageHide)
+  })
+
+  useEffect(() => {
+    return () => {
+      // Latest in-flight ids at unmount, not the zeros captured when this effect started.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      cancelAnimationFrame(slideFrameRef.current)
+      cancelAnimationFrame(cruiseFrameRef.current)
+      cancelAnimationFrame(stickFrameRef.current)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      cancelAnimationFrame(winCameraFrameRef.current)
+      window.clearTimeout(handoverTimerRef.current)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      window.clearTimeout(winHideTimerRef.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const yielded = yieldNonce !== yieldSeen.current
+    yieldSeen.current = yieldNonce
+    const shared = sharedPlacements
+    if (yielded) {
+      dragRef.current = null
+      clearHandover()
+      showCruiseStick(null)
+      setDragGroup(null)
+      selectionRef.current = null
+      padGroupRef.current = null
+      padHoverRef.current = null
+      padPointerRef.current = null
+      setPadGroup(null)
+      setPadHoverGroup(null)
+      setPadPointer(null)
+      interestRef.current = { x: 0, y: 0 }
+      setNear(null)
+      offsetsRef.current.clear()
+      setOffsets(new Map())
+      placementsRef.current = shared
+      setPlacements(shared)
+      onDragCancel()
+      return
+    }
+    const drag = dragRef.current
+    if (!drag) {
+      placementsRef.current = shared
+      setPlacements(shared)
+      return
+    }
+    const local = new Map(
+      placementsRef.current.map((piece) => [piece.id, piece]),
+    )
+    const merged = shared.map((piece) =>
+      drag.memberIds.has(piece.id) ? (local.get(piece.id) ?? piece) : piece,
+    )
+    placementsRef.current = merged
+    setPlacements(merged)
+    // Refs and setters are stable; list matches the previous in-component effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedPlacements, yieldNonce, onDragCancel])
+
+  useEffect(() => {
+    if (!active) {
+      cruiseRef.current = null
+      cancelAnimationFrame(cruiseFrameRef.current)
+      cruiseFrameRef.current = 0
+      panRef.current = null
+      cancelAnimationFrame(stickFrameRef.current)
+      stickFrameRef.current = 0
+      window.clearTimeout(handoverTimerRef.current)
+      handoverTimerRef.current = 0
+      if (dragRef.current?.pointerId === GAMEPAD_POINTER) {
+        finishDragRef.current(true)
+      }
+      selectionRef.current = null
+      padGroupRef.current = null
+      padHoverRef.current = null
+      padPointerRef.current = null
+      interestRef.current = { x: 0, y: 0 }
+      blinkRef.current = false
+      onPointerGone()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, onPointerGone])
+
+  useEffect(() => () => onPointerGone(), [onPointerGone])
+}

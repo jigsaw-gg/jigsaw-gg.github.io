@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { createGame, GameHttpError } from '../../play/lobby.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
@@ -16,14 +15,13 @@ import {
   createSessionId,
   DEFAULT_IMAGE_URL,
   DEFAULT_PIECE_COUNT,
-  GALLERY_IMAGE_URLS,
   playInvitePath,
   writeSession,
   type PuzzleSetup,
 } from '../../play/session.ts'
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
-import { parseGameSave, type LoadedGameSave } from '../../debug/gameSave.ts'
+import type { LoadedGameSave } from '../../debug/gameSave.ts'
 import { useDevModeEnabled } from '../useDevMode.ts'
 import {
   publishAutoCreatedSession,
@@ -32,6 +30,7 @@ import {
   subscribePreparedTestPrefs,
   writePreparedSettings,
 } from '../../debug/preparedTest.ts'
+import { PuzzleSetupForm } from './PuzzleSetupForm.tsx'
 
 function initialPuzzleFormState(): {
   playerName: string
@@ -82,10 +81,8 @@ export function PuzzlesPage() {
   } | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string | null>(null)
-  const [galleryOpen, setGalleryOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
-  const galleryButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -219,181 +216,36 @@ export function PuzzlesPage() {
     },
   })
 
-  function pickGalleryImage(url: string) {
-    setImageUrl(url)
-    setLoadedSave(null)
-    setGalleryOpen(false)
-    galleryButtonRef.current?.focus()
-  }
-
-  async function onSaveFile(file: File) {
-    const text = await file.text()
-    const save = parseGameSave(text)
-    if (!save) {
-      setLoadedSave(null)
-      setSaveError('That file is not a version 1 game save.')
-      return
-    }
-    setSaveError(null)
-    setLoadedSave({ name: file.name, save })
-    setImageUrl(save.imageUrl)
-    setPieceCount(String(save.pieceCount))
-    setSeed(save.seed)
-  }
-
   return (
     <main className="page page--puzzles">
       <div className="setup-layout">
-        <div className="setup-layout__form">
-          <h1>{text.title}</h1>
-          <p className="lede">{text.lede}</p>
-          <form
-            className="setup"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void start()
-            }}
-          >
-            <PlayerNameField
-              value={playerName}
-              onChange={setPlayerName}
-              autoFocus
-            />
-            <label className="field">
-              <span>{text.imageUrl}</span>
-              <input
-                value={imageUrl}
-                onChange={(event) => {
-                  setImageUrl(event.target.value)
-                  setLoadedSave(null)
-                }}
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </label>
-            <div className="gallery-pick">
-              <button
-                ref={galleryButtonRef}
-                type="button"
-                className="button"
-                aria-expanded={galleryOpen}
-                aria-controls={galleryOpen ? 'puzzle-gallery' : undefined}
-                onClick={() => setGalleryOpen((open) => !open)}
-              >
-                {text.gallery}
-              </button>
-              {galleryOpen && (
-                <ul className="gallery" id="puzzle-gallery">
-                  {GALLERY_IMAGE_URLS.map((url, index) => {
-                    const selected = imageUrl.trim() === url
-                    return (
-                      <li key={url}>
-                        <button
-                          type="button"
-                          className={
-                            selected
-                              ? 'gallery__choice gallery__choice--selected'
-                              : 'gallery__choice'
-                          }
-                          aria-pressed={selected}
-                          onClick={() => pickGalleryImage(url)}
-                        >
-                          <img src={url} alt={text.galleryImage(index + 1)} />
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-            <label className="field">
-              <span>{text.pieces}</span>
-              <input
-                value={pieceCount}
-                onChange={(event) => {
-                  setPieceCount(event.target.value)
-                  setLoadedSave(null)
-                }}
-                inputMode="numeric"
-              />
-            </label>
-            <dl className="facts setup__facts">
-              <div>
-                <dt>{text.imageSize}</dt>
-                <dd>
-                  {imageSize
-                    ? `${imageSize.width} × ${imageSize.height}`
-                    : imageFailed
-                      ? text.unavailable
-                      : text.loading}
-                </dd>
-              </div>
-              <div>
-                <dt>{text.arrangement}</dt>
-                <dd>
-                  {grid && actualPieces !== null
-                    ? `${grid.cols} × ${grid.rows} · ${text.pieceCount(actualPieces)}`
-                    : countOk
-                      ? imageFailed
-                        ? text.unavailable
-                        : text.loading
-                      : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>{text.seed}</dt>
-                <dd>{seed}</dd>
-              </div>
-            </dl>
-            {devMode ? (
-              <div className="dev-load">
-                <label className="button">
-                  Load save
-                  <input
-                    className="dev-load__file"
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      event.target.value = ''
-                      if (file) void onSaveFile(file)
-                    }}
-                  />
-                </label>
-                {loadedSave ? (
-                  <p className="muted">
-                    {loadedSave.name} — groups and piece positions will be
-                    restored.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            {saveSizeMismatch && (
-              <p className="banner banner--error" role="alert">
-                Image size does not match the save file.
-              </p>
-            )}
-            {saveError && (
-              <p className="banner banner--error" role="alert">
-                {saveError}
-              </p>
-            )}
-            {imageFailed && (
-              <p className="banner banner--error" role="alert">
-                {text.imageError}
-              </p>
-            )}
-            {startError && (
-              <p className="banner banner--error" role="alert">
-                {startError}
-              </p>
-            )}
-            <button type="submit" className="button" disabled={!canStart}>
-              {starting ? text.starting : text.start}
-            </button>
-          </form>
-        </div>
+        <PuzzleSetupForm
+          playerName={playerName}
+          setPlayerName={setPlayerName}
+          imageUrl={imageUrl}
+          setImageUrl={setImageUrl}
+          pieceCount={pieceCount}
+          setPieceCount={setPieceCount}
+          seed={seed}
+          setSeed={setSeed}
+          imageSize={imageSize}
+          imageFailed={imageFailed}
+          grid={grid}
+          actualPieces={actualPieces}
+          countOk={countOk}
+          devMode={devMode}
+          loadedSave={loadedSave}
+          setLoadedSave={setLoadedSave}
+          saveError={saveError}
+          setSaveError={setSaveError}
+          saveSizeMismatch={saveSizeMismatch}
+          startError={startError}
+          canStart={canStart}
+          starting={starting}
+          onStart={() => {
+            void start()
+          }}
+        />
         <div className="setup-preview">
           <div className="setup-preview__frame">
             {showPreview && (

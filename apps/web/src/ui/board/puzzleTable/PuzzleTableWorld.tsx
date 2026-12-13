@@ -1,0 +1,174 @@
+import type { PuzzleModel } from '../../../jigsaw/index.ts'
+import type { RemoteCursor } from '../../../play/useGameWorld.ts'
+import type { NearPair, Placement } from '../../../world/placement.ts'
+import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
+import { CheatNeighborArrows } from './CheatNeighborArrows.tsx'
+import { PadGroupHighlight } from './PadGroupHighlight.tsx'
+import { PieceCanvas } from './PieceCanvas.tsx'
+import { RemotePointer } from './RemotePointer.tsx'
+import { WireTrackOverlay } from './WireTrackOverlay.tsx'
+import type { PieceShape } from './cheatNeighbors.ts'
+import type { SlideOffset } from './puzzleTableShared.ts'
+import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
+
+export function PuzzleTableWorld({
+  model,
+  image,
+  layout,
+  view,
+  area,
+  placements,
+  offsets,
+  near,
+  pulses,
+  frontGroup,
+  raisedGroups,
+  dragGroup,
+  padGroup,
+  padHoverGroup,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  devMode,
+  showWireTracks,
+  wireTracks,
+  cheat,
+  cheatHoverId,
+  cheatShapes,
+  cursors,
+}: {
+  model: PuzzleModel
+  image: HTMLImageElement | null
+  layout: PuzzleTableBoard['layout']
+  view: PuzzleTableBoard['view']
+  area: PuzzleTableBoard['area']
+  placements: Placement[]
+  offsets: ReadonlyMap<string, SlideOffset>
+  near: NearPair | null
+  pulses: ReadonlyMap<string, number>
+  frontGroup: string | null
+  raisedGroups: readonly string[]
+  dragGroup: string | null
+  padGroup: string | null
+  padHoverGroup: string | null
+  onPointerDown: (
+    event: React.PointerEvent<HTMLCanvasElement>,
+    id: string,
+  ) => void
+  onPointerMove: (event: React.PointerEvent<HTMLCanvasElement>) => void
+  onPointerUp: (event: React.PointerEvent<HTMLCanvasElement>) => void
+  devMode: boolean
+  showWireTracks?: boolean
+  wireTracks?: readonly WireTraceTrack[]
+  cheat: boolean
+  cheatHoverId: string | null
+  cheatShapes: ReadonlyMap<string, PieceShape>
+  cursors: readonly RemoteCursor[]
+}) {
+  return (
+    <div
+      className="play-world"
+      style={{
+        width: layout.playW,
+        height: layout.playH,
+        transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+      }}
+    >
+      <div
+        className="play-limit"
+        aria-hidden="true"
+        style={{
+          left: area.minX - (area.maxX - area.minX),
+          top: area.minY - (area.maxY - area.minY),
+          width: (area.maxX - area.minX) * 3,
+          height: (area.maxY - area.minY) * 3,
+        }}
+      />
+      <div
+        className="play-field"
+        aria-hidden="true"
+        style={{
+          left: area.minX,
+          top: area.minY,
+          width: area.maxX - area.minX,
+          height: area.maxY - area.minY,
+        }}
+      />
+      {model.pieces.map((piece) => {
+        const placement = placements.find(
+          (item) => item.col === piece.col && item.row === piece.row,
+        )
+        if (!placement) return null
+        const slide = offsets.get(placement.id)
+        return (
+          <PieceCanvas
+            key={placement.id}
+            image={image}
+            piece={piece}
+            placement={placement}
+            layout={layout}
+            near={
+              near !== null &&
+              (placement.group === near.group ||
+                placement.group === near.neighborGroup)
+            }
+            pulse={pulses.get(placement.id) ?? 0}
+            offsetX={slide?.x ?? 0}
+            offsetY={slide?.y ?? 0}
+            raised={
+              placement.group === frontGroup ||
+              raisedGroups.includes(placement.group)
+            }
+            dragging={placement.group === dragGroup}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+          />
+        )
+      })}
+      {padGroup ? (
+        <PadGroupHighlight
+          placements={placements}
+          group={padGroup}
+          cellW={layout.cellW}
+          cellH={layout.cellH}
+          pad={layout.pad}
+          mode="selected"
+        />
+      ) : null}
+      {padHoverGroup && padHoverGroup !== padGroup ? (
+        <PadGroupHighlight
+          placements={placements}
+          group={padHoverGroup}
+          cellW={layout.cellW}
+          cellH={layout.cellH}
+          pad={layout.pad}
+          mode="hover"
+        />
+      ) : null}
+      {devMode && showWireTracks && wireTracks ? (
+        <WireTrackOverlay
+          tracks={wireTracks}
+          playW={layout.playW}
+          playH={layout.playH}
+          zoom={view.zoom}
+        />
+      ) : null}
+      {devMode && cheat && cheatHoverId ? (
+        <CheatNeighborArrows
+          hoverId={cheatHoverId}
+          placements={placements}
+          offsets={offsets}
+          shapes={cheatShapes}
+          cellW={layout.cellW}
+          cellH={layout.cellH}
+          playW={layout.playW}
+          playH={layout.playH}
+        />
+      ) : null}
+      {cursors.map((cursor) => (
+        <RemotePointer key={cursor.id} cursor={cursor} zoom={view.zoom} />
+      ))}
+    </div>
+  )
+}
