@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '../../core/devMode.ts'
 import type {
   MissingUpdates,
   PlayerPose,
@@ -8,6 +9,7 @@ import {
   type PoseRepair,
 } from '../../network/posePackets.ts'
 import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
+import { recordRecoveredWireCursors } from '../../world/wireTraceBuffer.ts'
 import { tickPlayers } from './playerPackets.ts'
 import type { WorldRun } from './runtime.ts'
 
@@ -57,7 +59,18 @@ export function applyPoseRepair(run: WorldRun, repair: PoseRepair): boolean {
     run.posePkt.set(pose.playerId, repair.head)
     return true
   })
-  if (fresh.length > 0) applyLivePoses(run, fresh)
+  if (fresh.length > 0) {
+    applyLivePoses(run, fresh)
+    if (isDevModeEnabled()) {
+      recordRecoveredWireCursors({
+        buffer: run.wireTraceBuffer,
+        localPlayerId: run.playerRef.current.id,
+        wireCursors: run.remoteCursorRef.current,
+        playerIds: fresh.map((pose) => pose.playerId),
+      })
+      run.setWireTracks(run.wireTraceBuffer.snapshot())
+    }
+  }
   return true
 }
 

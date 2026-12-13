@@ -7,6 +7,9 @@ const KIND_STROKE: Record<WireTraceTrack['kind'], string> = {
   piece_rest: 'rgba(148, 163, 184, 0.55)',
 }
 
+/** Pointer pose restored by GetMissingUpdates, not a live datagram. */
+const RECOVERED_CURSOR = '#ef4444'
+
 export function WireTrackOverlay({
   tracks,
   playW,
@@ -68,7 +71,7 @@ export function WireTrackOverlay({
                     width={cursorMark}
                     height={cursorMark}
                     fill="none"
-                    stroke={stroke}
+                    stroke={p.recovered ? RECOVERED_CURSOR : stroke}
                     strokeWidth={strokeWidth}
                   />
                 ))

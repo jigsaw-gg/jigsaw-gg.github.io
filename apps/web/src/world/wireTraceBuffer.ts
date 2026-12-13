@@ -9,12 +9,20 @@ const WIRE_TRACE_SEGMENT_MAX_MS = 400
 
 export type WireTraceKind = 'cursor' | 'held_anchor' | 'piece_rest'
 
+export type WireTracePoint = {
+  t: number
+  x: number
+  y: number
+  /** Position arrived on a missing-updates reply, not a live datagram. */
+  recovered?: boolean
+}
+
 export type WireTraceTrack = {
   key: string
   kind: WireTraceKind
   playerId?: string
   pieceId?: string
-  points: { t: number; x: number; y: number }[]
+  points: WireTracePoint[]
 }
 
 export type WirePieceDelta = {
@@ -44,6 +52,7 @@ export class WireTraceBuffer {
     y: number,
     t: number,
     maxJumpPx?: number,
+    recovered = false,
   ): void {
     let track = this.tracks.get(key)
     if (!track) {
@@ -58,6 +67,10 @@ export class WireTraceBuffer {
     }
     const points = track.points
     const last = points[points.length - 1]
+    if (recovered && last && last.x === x && last.y === y) {
+      last.recovered = true
+      return
+    }
     if (last && last.t === t && last.x === x && last.y === y) return
     if (last && last.x === x && last.y === y) return
     if (
@@ -69,7 +82,7 @@ export class WireTraceBuffer {
       const jump = Math.hypot(x - last.x, y - last.y)
       if (jump > maxJumpPx) return
     }
-    points.push({ t, x, y })
+    points.push(recovered ? { t, x, y, recovered: true } : { t, x, y })
     this.pruneTrack(track, t)
   }
 
@@ -140,6 +153,31 @@ export function recordWireTraceSamples(input: {
       dequantize(state.yQ),
       t,
       WIRE_TRACE_HELD_JUMP_PX,
+    )
+  }
+}
+
+/** Cursor sample filled in by GetMissingUpdates. Drawn as a red square. */
+export function recordRecoveredWireCursors(input: {
+  buffer: WireTraceBuffer
+  localPlayerId: string
+  wireCursors: ReadonlyMap<string, CursorTarget>
+  playerIds: readonly string[]
+  nowMs?: number
+}): void {
+  const t = input.nowMs ?? performance.now()
+  for (const playerId of input.playerIds) {
+    if (playerId === input.localPlayerId) continue
+    const wire = input.wireCursors.get(playerId)
+    if (!wire || wire.hide) continue
+    input.buffer.push(
+      `cursor:${playerId}`,
+      { kind: 'cursor', playerId },
+      wire.x,
+      wire.y,
+      t,
+      undefined,
+      true,
     )
   }
 }
