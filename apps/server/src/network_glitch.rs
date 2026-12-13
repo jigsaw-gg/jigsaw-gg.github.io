@@ -7,12 +7,12 @@
 //! TCP would retransmit, and the failure a caller could see is a stall that
 //! ends in reset or timeout, which this server does not synthesize.
 //!
-//! Outbound delay on play and relay pipes is applied in [`crate::glitch_egress`]
-//! (FIFO per stream: no reordering, no producer loss while egress sleeps).
-//! Inbound play/relay delay sleeps once before the room sees each frame.
+//! Play and relay delay is applied in [`crate::glitch_egress`]: each packet is
+//! released at `arrival + one sampled delay`, and the socket read loop does not
+//! sleep. A later packet is not queued behind an earlier packet's timer.
 //! Each lobby HTTP call sleeps once before the handler and once before the
-//! response is written. `/healthz` is not delayed.
-//! Welcome on `/game` and WebSocket ping/pong are never impaired.
+//! response is written (one shot per request, not a byte stream). `/healthz`
+//! is not delayed. Welcome on `/game` and WebSocket ping/pong are never impaired.
 
 use crate::config::Config;
 use rand::Rng;
@@ -72,7 +72,10 @@ impl NetworkGlitch {
             || self.dup_percent > 0.0
     }
 
-    /// One-way delay. Never drops. WebSocket ingress and lobby HTTP.
+    /// One-shot delay for a single lobby HTTP request or response.
+    /// Do not call this from a stream or datagram read loop — that serializes
+    /// every following packet behind this sleep. Play and relay paths schedule
+    /// through [`crate::glitch_egress`] instead.
     pub async fn delay_one_way(&self) {
         if !self.enabled() {
             return;
@@ -80,22 +83,9 @@ impl NetworkGlitch {
         self.apply_delay().await;
     }
 
-    /// WebTransport inbound: drop, otherwise delay.
-    /// `true` when the payload should be discarded.
-    pub async fn impair_inbound(&self) -> bool {
-        if !self.enabled() {
-            return false;
-        }
-        if self.should_drop() {
-            debug!("inbound drop (network glitch)");
-            return true;
-        }
-        self.apply_delay().await;
-        false
-    }
-
     /// Drop / duplicate rolls only (no delay — use [`crate::glitch_egress`]).
-    /// `allow_drop` is set for WebTransport. WebSocket passes `false`.
+    /// `allow_drop` is set for WebTransport datagrams. Reliable streams and
+    /// WebSocket pass `false`.
     pub fn decide_outbound(&self, label: &'static str, allow_drop: bool) -> OutboundPlan {
         if !self.enabled() {
             return OutboundPlan::Once;
@@ -109,15 +99,6 @@ impl NetworkGlitch {
         } else {
             OutboundPlan::Once
         }
-    }
-
-    pub async fn should_repeat_inbound(&self) -> bool {
-        if !self.enabled() || !self.should_duplicate() {
-            return false;
-        }
-        debug!("inbound duplicate (network glitch)");
-        self.apply_delay().await;
-        true
     }
 
     pub fn sample_delay(&self) -> Duration {

@@ -9,7 +9,7 @@ use tracing::{Instrument, info, warn};
 use crate::game::framing::{FrameReader, encode_frame};
 use crate::game::room::PlayerOut;
 use crate::game::store::GameStore;
-use crate::glitch_egress::GlitchOutboundPipe;
+use crate::glitch_egress::{GlitchInboundQueue, GlitchOutboundPipe};
 use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{
@@ -189,40 +189,55 @@ pub async fn handle_websocket_game(
             .instrument(send_span),
         );
 
-        let glitch_in = network_glitch;
-        while let Some(Ok(message)) = stream.next().await {
-            let payload = match message {
-                Message::Binary(b) => b,
-                Message::Text(t) => Bytes::from(t),
-                Message::Close(_) => break,
-                _ => continue,
-            };
-            reader.push(&payload);
-            loop {
-                match reader.next_frame() {
-                    Ok(Some(frame)) => {
-                        glitch_in.delay_one_way().await;
-                        if let Some(env) = client_envelope_from_frame(&frame) {
-                            store.touch_activity(&game_id);
-                            if let Some(room) = store.room(&game_id) {
-                                room.push_input(&player_id, env.clone()).await;
-                                let store_in = store.clone();
-                                let gid = game_id.clone();
-                                let pid = player_id.clone();
-                                if glitch_in.should_repeat_inbound().await
-                                    && let Some(room) = store_in.room(&gid)
-                                {
-                                    room.push_input(&pid, env.clone()).await;
+        let mut inbound = GlitchInboundQueue::reliable(network_glitch, "ws-game-in");
+        loop {
+            let deadline = inbound.next_deadline();
+            tokio::select! {
+                message = stream.next() => {
+                    let Some(Ok(message)) = message else { break };
+                    let payload = match message {
+                        Message::Binary(b) => b,
+                        Message::Text(t) => Bytes::from(t),
+                        Message::Close(_) => break,
+                        _ => continue,
+                    };
+                    reader.push(&payload);
+                    loop {
+                        match reader.next_frame() {
+                            Ok(Some(frame)) => {
+                                if let Some(env) = client_envelope_from_frame(&frame) {
+                                    inbound.accept(env);
                                 }
+                            }
+                            Ok(None) => break,
+                            Err(err) => {
+                                warn!(%player_id, %err, "bad StreamFrame on ws /game");
+                                break;
                             }
                         }
                     }
-                    Ok(None) => break,
-                    Err(err) => {
-                        warn!(%player_id, %err, "bad StreamFrame on ws /game");
-                        break;
+                    while let Some(env) = inbound.pop_ready() {
+                        deliver_client_envelope(&store, &game_id, &player_id, env).await;
                     }
                 }
+                _ = async {
+                    match deadline {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if deadline.is_some() => {
+                    while let Some(env) = inbound.pop_ready() {
+                        deliver_client_envelope(&store, &game_id, &player_id, env).await;
+                    }
+                }
+            }
+        }
+        while !inbound.is_idle() {
+            if let Some(at) = inbound.next_deadline() {
+                tokio::time::sleep_until(at).await;
+            }
+            while let Some(env) = inbound.pop_ready() {
+                deliver_client_envelope(&store, &game_id, &player_id, env).await;
             }
         }
 
@@ -234,6 +249,18 @@ pub async fn handle_websocket_game(
     }
     .instrument(span)
     .await
+}
+
+pub async fn deliver_client_envelope(
+    store: &GameStore,
+    game_id: &str,
+    player_id: &str,
+    env: ClientEnvelope,
+) {
+    store.touch_activity(game_id);
+    if let Some(room) = store.room(game_id) {
+        room.push_input(player_id, env).await;
+    }
 }
 
 pub fn client_envelope_from_frame(frame: &StreamFrame) -> Option<ClientEnvelope> {

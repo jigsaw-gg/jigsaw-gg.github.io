@@ -80,10 +80,10 @@ Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_
 
 In-process impairment. Nothing touches the socket, QUIC, or TCP stack.
 
-**Latency** (`NETWORK_GLITCH_LATENCY_MS` ± `NETWORK_GLITCH_LATENCY_JITTER_MS`) is a Rust delay on every direction that carries game traffic:
+**Latency** (`NETWORK_GLITCH_LATENCY_MS` ± `NETWORK_GLITCH_LATENCY_JITTER_MS`) is one sampled delay per packet, measured from when that packet is received or enqueued. The socket read loop does not sleep, so a later packet is not held behind an earlier packet's timer. Delivery time is `arrival + uniform(latency ± jitter)` (floored at 0). At 10 ticks/s with an 80 ms mean, tick 1 sent at 0.0 s leaves at 0.08 s, tick 2 sent at 0.1 s leaves at about 0.18–0.205 s, and so on. Jitter can reorder two packets only when the gap between them is smaller than the jitter window. Equal deadlines keep enqueue order.
 
-- Lobby HTTP (`/v1/game/*`, `/v1/relay/ping`, `/v1/build`, and the Connect-style aliases): one sampled delay before the handler, another before the response is written. A call is not dropped and is not answered twice.
-- WebSocket `/game` and `/ws`, and WebTransport `/game` and `/relay`: one sampled delay on the way in (before the room sees the payload) and a FIFO delay on the way out. Outbound order is preserved; producers are not blocked while a frame waits.
+- Lobby HTTP (`/v1/game/*`, `/v1/relay/ping`, `/v1/build`, and the Connect-style aliases): one sampled delay before the handler, another before the response is written. Each request is its own task. A call is not dropped and is not answered twice.
+- WebSocket `/game` and `/ws`, and WebTransport `/game` and `/relay` (reliable QUIC streams and datagrams, both directions): the same per-packet stamp. Producers are not blocked while a frame waits.
 
 `/healthz`, the `/game` Welcome frame, and WebSocket ping/pong are not delayed.
 
@@ -94,7 +94,7 @@ In-process impairment. Nothing touches the socket, QUIC, or TCP stack.
 | Env                                | Default    | Meaning                                                                                                                        |
 | ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `NETWORK_GLITCH_LATENCY_MS`        | `0`        | Mean one-way delay (ms) on HTTP, WebSocket, and WebTransport                                                                   |
-| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`        | ± uniform jitter around the mean (ms); FIFO per stream on play/relay                                                           |
+| `NETWORK_GLITCH_LATENCY_JITTER_MS` | `0`        | ± uniform jitter around the mean (ms), sampled independently per packet                                                        |
 | `NETWORK_GLITCH_DROP_PERCENT`      | `0`        | WebTransport datagrams only. Drop chance 0–100. Reliable streams, WebSocket, and HTTP never drop                                |
 | `NETWORK_GLITCH_DUP_PERCENT`       | `0`        | WebSocket and WebTransport only. Duplicate chance 0–100 (second send after another delay)                                      |
 | `PRESENTATION_DELAY_MS`            | `100`      | Remote cursor/held lag in `Welcome` for client smoothers (`repaired` profile only)                                             |

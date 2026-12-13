@@ -1,13 +1,15 @@
 use crate::game::GameStore;
 use crate::game::framing::{FrameReader, encode_frame};
-use crate::game::sync::{attach_play_session, client_envelope_from_frame, stream_kind};
-use crate::glitch_egress::GlitchOutboundPipe;
+use crate::game::sync::{
+    attach_play_session, client_envelope_from_frame, deliver_client_envelope, stream_kind,
+};
+use crate::glitch_egress::{GlitchInboundQueue, GlitchOutboundPipe};
 use crate::hub::{Hub, TransportKind};
 use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{
-    MotionDatagram, StreamKind, TransportKind as GameTransportKind, client_envelope,
-    motion_datagram,
+    ClientEnvelope, MotionDatagram, StreamKind, TransportKind as GameTransportKind,
+    client_envelope, motion_datagram,
 };
 use crate::tls::TlsMaterial;
 use anyhow::Context;
@@ -143,6 +145,10 @@ async fn handle_game_session(
         let mut input_pipe = GlitchOutboundPipe::reliable(glitch_out.clone(), "wt-game-input");
         let mut world_pipe = GlitchOutboundPipe::reliable(glitch_out.clone(), "wt-game-world");
         let mut motion_pipe = GlitchOutboundPipe::lossy(glitch_out, "wt-game-motion");
+        let mut inbound_stream: GlitchInboundQueue<ClientEnvelope> =
+            GlitchInboundQueue::reliable(glitch_in.clone(), "wt-game-stream");
+        let mut inbound_dgram: GlitchInboundQueue<Bytes> =
+            GlitchInboundQueue::lossy(glitch_in, "wt-game-datagram");
         let mut motion_rx = motion_rx.unwrap_or_else(|| {
             let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
             rx
@@ -167,21 +173,12 @@ async fn handle_game_session(
                                     }
                                     classified = true;
                                 }
-                                glitch_in.delay_one_way().await;
                                 if let Some(env) = client_envelope_from_frame(&frame) {
-                                    games2.touch_activity(&gid);
-                                    if let Some(room) = games2.room(&gid) {
-                                        room.push_input(&pid, env.clone()).await;
-                                        let games_dup = games2.clone();
-                                        let gid_dup = gid.clone();
-                                        let pid_dup = pid.clone();
-                                        if glitch_in.should_repeat_inbound().await
-                                            && let Some(room) = games_dup.room(&gid_dup)
-                                        {
-                                            room.push_input(&pid_dup, env.clone()).await;
-                                        }
-                                    }
+                                    inbound_stream.accept(env);
                                 }
+                            }
+                            while let Some(env) = inbound_stream.pop_ready() {
+                                deliver_client_envelope(&games2, &gid, &pid, env).await;
                             }
                         }
                         Ok(None) | Err(_) => break,
@@ -202,21 +199,12 @@ async fn handle_game_session(
                                     classified = true;
                                 }
                                 // World uplink: Resync / Pace only.
-                                glitch_in.delay_one_way().await;
                                 if let Some(env) = client_envelope_from_frame(&frame) {
-                                    games2.touch_activity(&gid);
-                                    if let Some(room) = games2.room(&gid) {
-                                        room.push_input(&pid, env.clone()).await;
-                                        let games_dup = games2.clone();
-                                        let gid_dup = gid.clone();
-                                        let pid_dup = pid.clone();
-                                        if glitch_in.should_repeat_inbound().await
-                                            && let Some(room) = games_dup.room(&gid_dup)
-                                        {
-                                            room.push_input(&pid_dup, env.clone()).await;
-                                        }
-                                    }
+                                    inbound_stream.accept(env);
                                 }
+                            }
+                            while let Some(env) = inbound_stream.pop_ready() {
+                                deliver_client_envelope(&games2, &gid, &pid, env).await;
                             }
                         }
                         Ok(None) | Err(_) => break,
@@ -295,13 +283,33 @@ async fn handle_game_session(
                         }
                     }
                 }
+                _ = async {
+                    match inbound_stream.next_deadline() {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if inbound_stream.next_deadline().is_some() => {
+                    while let Some(env) = inbound_stream.pop_ready() {
+                        deliver_client_envelope(&games2, &gid, &pid, env).await;
+                    }
+                }
+                _ = async {
+                    match inbound_dgram.next_deadline() {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                }, if inbound_dgram.next_deadline().is_some() => {
+                    while let Some(bytes) = inbound_dgram.pop_ready() {
+                        ingest_motion_datagram(&games2, &gid, &pid, bytes.as_ref()).await;
+                    }
+                }
                 result = datagrams.receive_datagram() => {
                     match result {
                         Ok(dgram) => {
-                            if glitch_in.impair_inbound().await {
-                                continue;
+                            inbound_dgram.accept(Bytes::copy_from_slice(dgram.as_ref()));
+                            while let Some(bytes) = inbound_dgram.pop_ready() {
+                                ingest_motion_datagram(&games2, &gid, &pid, bytes.as_ref()).await;
                             }
-                            ingest_motion_datagram(&games2, &gid, &pid, dgram.as_ref()).await;
                         }
                         Err(err) => {
                             warn!(%player_id, error = %err, "play datagram receive failed");
@@ -309,6 +317,21 @@ async fn handle_game_session(
                         }
                     }
                 }
+            }
+        }
+
+        while !inbound_stream.is_idle() || !inbound_dgram.is_idle() {
+            if let Some(at) = inbound_stream.next_deadline() {
+                tokio::time::sleep_until(at).await;
+            }
+            while let Some(env) = inbound_stream.pop_ready() {
+                deliver_client_envelope(&games2, &gid, &pid, env).await;
+            }
+            if let Some(at) = inbound_dgram.next_deadline() {
+                tokio::time::sleep_until(at).await;
+            }
+            while let Some(bytes) = inbound_dgram.pop_ready() {
+                ingest_motion_datagram(&games2, &gid, &pid, bytes.as_ref()).await;
             }
         }
 
@@ -402,24 +425,20 @@ async fn handle_relay_session(
     });
 
     let mut buffer = vec![0u8; hub.max_payload_bytes()].into_boxed_slice();
-    let glitch_in = network_glitch;
+    let mut inbound_dgram: GlitchInboundQueue<Bytes> =
+        GlitchInboundQueue::lossy(network_glitch.clone(), "wt-relay-datagram");
+    let mut inbound_stream: GlitchInboundQueue<Bytes> =
+        GlitchInboundQueue::reliable(network_glitch, "wt-relay-stream");
 
     loop {
+        let dgram_deadline = inbound_dgram.next_deadline();
+        let stream_deadline = inbound_stream.next_deadline();
         tokio::select! {
             result = connection.receive_datagram() => {
                 match result {
                     Ok(dgram) => {
-                        if glitch_in.impair_inbound().await {
-                            continue;
-                        }
-                        let payload = Bytes::copy_from_slice(&dgram);
-                        let hub_in = hub.clone();
-                        let cid = client_id.clone();
-                        let room_in = room.clone();
-                        hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                        if glitch_in.should_repeat_inbound().await {
-                            hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                        }
+                        inbound_dgram.accept(Bytes::copy_from_slice(&dgram));
+                        relay_release(&hub, &client_id, &room, &mut inbound_dgram).await;
                     }
                     Err(err) => {
                         warn!(%client_id, error = %err, "datagram receive failed");
@@ -432,16 +451,9 @@ async fn handle_relay_session(
                     Ok((mut send, mut recv)) => {
                         match recv.read(&mut buffer).await {
                             Ok(Some(n)) => {
-                                glitch_in.delay_one_way().await;
-                                let payload = Bytes::copy_from_slice(&buffer[..n]);
-                                let hub_in = hub.clone();
-                                let cid = client_id.clone();
-                                let room_in = room.clone();
-                                hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                                if glitch_in.should_repeat_inbound().await {
-                                    hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                                }
+                                inbound_stream.accept(Bytes::copy_from_slice(&buffer[..n]));
                                 let _ = send.write_all(b"ok").await;
+                                relay_release(&hub, &client_id, &room, &mut inbound_stream).await;
                             }
                             Ok(None) => {}
                             Err(err) => {
@@ -461,15 +473,8 @@ async fn handle_relay_session(
                     Ok(mut recv) => {
                         match recv.read(&mut buffer).await {
                             Ok(Some(n)) => {
-                                glitch_in.delay_one_way().await;
-                                let payload = Bytes::copy_from_slice(&buffer[..n]);
-                                let hub_in = hub.clone();
-                                let cid = client_id.clone();
-                                let room_in = room.clone();
-                                hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                                if glitch_in.should_repeat_inbound().await {
-                                    hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                                }
+                                inbound_stream.accept(Bytes::copy_from_slice(&buffer[..n]));
+                                relay_release(&hub, &client_id, &room, &mut inbound_stream).await;
                             }
                             Ok(None) => {}
                             Err(err) => {
@@ -484,13 +489,51 @@ async fn handle_relay_session(
                     }
                 }
             }
+            _ = async {
+                match dgram_deadline {
+                    Some(at) => tokio::time::sleep_until(at).await,
+                    None => std::future::pending::<()>().await,
+                }
+            }, if dgram_deadline.is_some() => {
+                relay_release(&hub, &client_id, &room, &mut inbound_dgram).await;
+            }
+            _ = async {
+                match stream_deadline {
+                    Some(at) => tokio::time::sleep_until(at).await,
+                    None => std::future::pending::<()>().await,
+                }
+            }, if stream_deadline.is_some() => {
+                relay_release(&hub, &client_id, &room, &mut inbound_stream).await;
+            }
         }
+    }
+
+    while !inbound_dgram.is_idle() || !inbound_stream.is_idle() {
+        if let Some(at) = inbound_dgram.next_deadline() {
+            tokio::time::sleep_until(at).await;
+        }
+        relay_release(&hub, &client_id, &room, &mut inbound_dgram).await;
+        if let Some(at) = inbound_stream.next_deadline() {
+            tokio::time::sleep_until(at).await;
+        }
+        relay_release(&hub, &client_id, &room, &mut inbound_stream).await;
     }
 
     send_task.abort();
     hub.leave(&room_out, &client_id_out);
     info!(client_id = %client_id_out, room = %room_out, "WebTransport relay client disconnected");
     Ok(())
+}
+
+async fn relay_release(
+    hub: &Hub,
+    client_id: &str,
+    room: &str,
+    inbound: &mut GlitchInboundQueue<Bytes>,
+) {
+    while let Some(payload) = inbound.pop_ready() {
+        hub.broadcast(client_id, room, payload).await;
+    }
 }
 
 fn parse_path_query(path: &str, default_room: &str) -> (String, Option<String>) {

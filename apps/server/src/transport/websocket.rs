@@ -1,6 +1,6 @@
 use crate::game::GameStore;
 use crate::game::handle_websocket_game;
-use crate::glitch_egress::GlitchOutboundPipe;
+use crate::glitch_egress::{GlitchInboundQueue, GlitchOutboundPipe};
 use crate::hub::{Hub, TransportKind};
 use crate::network_glitch::NetworkGlitch;
 use crate::transport::http_api::{self, HttpApiState};
@@ -148,35 +148,44 @@ async fn handle_socket(socket: WebSocket, state: Arc<HttpState>, query: WsQuery)
         }
     });
 
-    let glitch_in = state.network_glitch.clone();
-    while let Some(Ok(message)) = stream.next().await {
-        match message {
-            Message::Binary(payload) => {
-                glitch_in.delay_one_way().await;
-                let hub_in = hub.clone();
-                let cid = client_id.clone();
-                let room_in = room.clone();
-                hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                if glitch_in.should_repeat_inbound().await {
-                    hub_in.broadcast(&cid, &room_in, payload.clone()).await;
+    let mut inbound = GlitchInboundQueue::reliable(state.network_glitch.clone(), "ws-relay-in");
+    loop {
+        let deadline = inbound.next_deadline();
+        tokio::select! {
+            message = stream.next() => {
+                let Some(Ok(message)) = message else { break };
+                match message {
+                    Message::Binary(payload) => inbound.accept(payload),
+                    Message::Text(text) => inbound.accept(Bytes::from(text)),
+                    Message::Ping(payload) => {
+                        debug!(%client_id, bytes = payload.len(), "ws ping");
+                        continue;
+                    }
+                    Message::Close(_) => break,
+                    Message::Pong(_) => continue,
+                }
+                while let Some(payload) = inbound.pop_ready() {
+                    hub.broadcast(&client_id, &room, payload).await;
                 }
             }
-            Message::Text(text) => {
-                glitch_in.delay_one_way().await;
-                let payload = Bytes::from(text);
-                let hub_in = hub.clone();
-                let cid = client_id.clone();
-                let room_in = room.clone();
-                hub_in.broadcast(&cid, &room_in, payload.clone()).await;
-                if glitch_in.should_repeat_inbound().await {
-                    hub_in.broadcast(&cid, &room_in, payload).await;
+            _ = async {
+                match deadline {
+                    Some(at) => tokio::time::sleep_until(at).await,
+                    None => std::future::pending::<()>().await,
+                }
+            }, if deadline.is_some() => {
+                while let Some(payload) = inbound.pop_ready() {
+                    hub.broadcast(&client_id, &room, payload).await;
                 }
             }
-            Message::Ping(payload) => {
-                debug!(%client_id, bytes = payload.len(), "ws ping");
-            }
-            Message::Close(_) => break,
-            Message::Pong(_) => {}
+        }
+    }
+    while !inbound.is_idle() {
+        if let Some(at) = inbound.next_deadline() {
+            tokio::time::sleep_until(at).await;
+        }
+        while let Some(payload) = inbound.pop_ready() {
+            hub.broadcast(&client_id, &room, payload).await;
         }
     }
 
