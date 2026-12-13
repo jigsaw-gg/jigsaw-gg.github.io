@@ -40,12 +40,17 @@ flowchart LR
 
 Implementation map:
 
-| Layer                           | repaired                                                                                                                                          | relay                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server motion                   | [`Trajectory`](../apps/server/src/game/motion/integrate.rs) integrate + parking                                                                   | Last sample in `relay_cursor` / `relay_held`                                                                                                            |
-| Server tick rate                | 10 Hz (100 ms)                                                                                                                                    | 20 Hz (50 ms) + optional extra pose-only ticks on sample change                                                                                         |
-| Welcome `presentation_delay_ms` | `PRESENTATION_DELAY_MS` (default **100**)                                                                                                         | **0**                                                                                                                                                   |
-| Client driver                   | [`RepairedRemoteSyncDriver`](../apps/web/src/world/remoteSync/driver.ts) → [`applyRemoteTickMaps`](../apps/web/src/world/remoteFromTick/index.ts) | [`RelayRemoteSyncDriver`](../apps/web/src/world/remoteSync/driver.ts) → [`applyRelayRemoteTickMaps`](../apps/web/src/world/remoteSync/relayFromTick.ts) |
+| Layer                           | repaired                                                                              | relay                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Server motion                   | [`Trajectory`][motion] integrate + parking                                            | Last sample in `relay_cursor` / `relay_held`                                           |
+| Server tick rate                | 10 Hz (100 ms)                                                                        | 20 Hz (50 ms) + optional extra pose-only ticks on sample change                        |
+| Welcome `presentation_delay_ms` | `PRESENTATION_DELAY_MS` (default **100**)                                             | **0**                                                                                  |
+| Client driver                   | [`RepairedRemoteSyncDriver`][sync-driver] → [`applyRemoteTickMaps`][remote-from-tick] | [`RelayRemoteSyncDriver`][sync-driver] → [`applyRelayRemoteTickMaps`][relay-from-tick] |
+
+[motion]: ../apps/server/src/game/motion/integrate.rs
+[sync-driver]: ../apps/web/src/world/remoteSync/driver.ts
+[remote-from-tick]: ../apps/web/src/world/remoteFromTick/index.ts
+[relay-from-tick]: ../apps/web/src/world/remoteSync/relayFromTick.ts
 
 ---
 
