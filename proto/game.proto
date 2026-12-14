@@ -398,7 +398,9 @@ message MotionSample {
   int32 vy_q = 8;
   int32 ax_q = 9;
   int32 ay_q = 10;
-  // Client send timestamp (performance.now-style ms, monotonic per client).
+  // Mover clock when this knot was sampled (performance.now ms), not when
+  // the datagram was flushed. Observers pair a held sample with the cursor
+  // at this same instant so a newer cursor is not glued to an older piece.
   uint32 client_time_ms = 11;
 }
 

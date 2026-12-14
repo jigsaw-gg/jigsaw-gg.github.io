@@ -30,6 +30,11 @@ export interface MotionPacket {
   vy: number
   ax: number
   ay: number
+  /**
+   * Mover `performance.now()` when this knot was sampled.
+   * `packetToSample` copies it to `MotionSample.client_time_ms`.
+   */
+  sampleTimeMs?: number
 }
 
 export interface MotionSenderOptions {
@@ -183,6 +188,7 @@ export class MotionSender {
       vy: qvy,
       ax: qax,
       ay: qay,
+      sampleTimeMs: Math.max(0, Math.round(sample.t)),
     }
     this.basis = {
       x: qx / MOTION_Q,

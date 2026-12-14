@@ -112,6 +112,7 @@ function applyLivePoses(run: WorldRun, players: readonly PlayerPose[]): void {
     presentation: run.remotePresentationRef.current,
     presentationDelayMs: run.presentationDelayMsRef.current,
     nowMs: now,
+    sessionId: run.sessionId,
   })
   emitRemoteReleaseTickEdges({
     sessionId: run.sessionId,

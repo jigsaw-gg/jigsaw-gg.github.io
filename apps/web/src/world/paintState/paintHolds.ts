@@ -129,7 +129,7 @@ function paintHeldPieces(
     a[0] < b[0] ? 1 : -1,
   )) {
     const phase = input.presentation.get(playerId)?.kind
-    if (phase === 'approaching_grab') continue
+    if (phase === 'approaching_grab' || phase === 'offset_pending') continue
     applyHoldOverlay(
       playerId,
       held.anchorId,

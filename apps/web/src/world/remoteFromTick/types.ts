@@ -11,6 +11,10 @@ export type TickPlayerPose = {
   playerId: string
   cursor: MotionPacket | null
   held: MotionPacket | null
+  /** Mover sample clock for the cursor knot (`MotionSample.client_time_ms`). */
+  cursorClientTimeMs?: number
+  /** Mover sample clock for the held knot (`MotionSample.client_time_ms`). */
+  heldClientTimeMs?: number
   heldMemberIndices: readonly number[]
   heldAnchorPieceIndex: number
   heldGroupId: number

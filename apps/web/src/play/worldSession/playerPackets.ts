@@ -6,6 +6,8 @@ export function tickPlayers(players: readonly PlayerPose[]) {
     playerId: pose.playerId,
     cursor: pose.cursor ? sampleToPacket(pose.cursor) : null,
     held: pose.held ? sampleToPacket(pose.held) : null,
+    cursorClientTimeMs: pose.cursor?.clientTimeMs || undefined,
+    heldClientTimeMs: pose.held?.clientTimeMs || undefined,
     heldMemberIndices: pose.heldMemberIndices,
     heldAnchorPieceIndex: pose.heldAnchorPieceIndex,
     heldGroupId: pose.heldGroupId,

@@ -64,6 +64,17 @@ export function fillPresentationDetails(
       put(2, `remote=${str(a, 'remotePlayerId') ?? '?'}`)
       put(3, pairXY(a, 'paintedX', 'paintedY'))
       return true
+    case 'game_relay_pose_pair_diag':
+      put(
+        1,
+        `${flag(a, 'offsetLocked') ? 'locked' : 'open'} glue wireΔ ${num(a, 'wireOffsetDriftPx') ?? '?'}px appliedΔ ${num(a, 'appliedChangedPx') ?? '?'}px`,
+      )
+      put(
+        2,
+        `${str(a, 'pairMode') ?? '?'} skew ${num(a, 'pairSkewMs') ?? num(a, 'clientTimeSkewMs') ?? '?'}ms cursor Δ${num(a, 'cursorMovedPx') ?? '?'} held Δ${num(a, 'heldMovedPx') ?? '?'}`,
+      )
+      put(3, pairXY(a, 'appliedOffsetX', 'appliedOffsetY'))
+      return true
     case 'game_presentation_glue_break':
       put(1, `glue break ${num(a, 'glueGapPx') ?? '?'}px`)
       put(

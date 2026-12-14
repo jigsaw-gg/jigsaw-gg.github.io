@@ -150,6 +150,7 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     presentation: run.remotePresentationRef.current,
     presentationDelayMs: run.presentationDelayMsRef.current,
     nowMs: snapNow,
+    sessionId: run.sessionId,
   })
   emitRemoteReleaseTickEdges({
     sessionId: run.sessionId,

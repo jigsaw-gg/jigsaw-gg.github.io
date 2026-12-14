@@ -22,7 +22,10 @@ export function packetToSample(packet: MotionPacket): MotionSample {
     vyQ: Math.round(packet.vy),
     axQ: Math.round(packet.ax),
     ayQ: Math.round(packet.ay),
-    clientTimeMs: Math.max(0, Math.round(performance.now())),
+    clientTimeMs: Math.max(
+      0,
+      Math.round(packet.sampleTimeMs ?? performance.now()),
+    ),
   })
 }
 

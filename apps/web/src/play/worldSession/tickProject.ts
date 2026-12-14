@@ -45,6 +45,7 @@ export function projectWorldTick(
       presentation: run.remotePresentationRef.current,
       presentationDelayMs: run.presentationDelayMsRef.current,
       nowMs: accepted.tickNow,
+      sessionId: run.sessionId,
     })
   emitRemoteReleaseTickEdges({
     sessionId: run.sessionId,

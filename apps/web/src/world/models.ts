@@ -22,14 +22,27 @@ export interface RemoteHeld {
   anchorId: string
   group: string
   members: string[]
-  /** Server held anchor minus cursor (world px); applied to painted cursor. */
+  /** Grab offset applied to the painted cursor (world px). */
   offsetX: number
   offsetY: number
+  /**
+   * Relay: offset was taken from a cursor and held sample at the same
+   * mover-clock instant and must stay fixed for the rest of this hold.
+   */
+  offsetLocked?: boolean
 }
 
 /** One presentation clock per remote player (cursor smoother targets). */
 export type RemotePresentationPhase =
   | { kind: 'holding' }
+  | {
+      /**
+       * Relay hold before the grab offset is known. The cursor stays on
+       * the wire; the piece stays on the board until the offset locks.
+       */
+      kind: 'offset_pending'
+      sinceMs: number
+    }
   | {
       kind: 'approaching_grab'
       anchorId: string
@@ -83,4 +96,9 @@ export type CursorTarget = {
   ax?: number
   ay?: number
   wireAtMs?: number
+  /**
+   * Recent absolute cursor knots on the mover clock, oldest first.
+   * Relay uses these to pair a held sample with the cursor at that time.
+   */
+  samples?: readonly { x: number; y: number; t: number }[]
 }

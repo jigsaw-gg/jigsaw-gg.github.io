@@ -29,6 +29,7 @@ export type RemoteTickApplyInput = {
   presentationDelayMs: number
   nowMs?: number
   feedCursors?: boolean
+  sessionId?: string
 }
 
 export type RemoteTickApplyResult = {
@@ -94,6 +95,7 @@ class RelayRemoteSyncDriver implements RemoteSyncDriver {
       prevHeld: input.prevHeld,
       presentation: input.presentation,
       nowMs: now,
+      sessionId: input.sessionId,
     })
 
     if (input.feedCursors !== false) {
