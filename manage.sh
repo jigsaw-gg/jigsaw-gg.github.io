@@ -36,6 +36,21 @@ elif [[ "$1" == "gen-proto" ]]; then
     bash "$ROOT_DIRECTORY_FULL_PATH/scripts/gen-proto.sh" "$@"
     exit $?
 
+elif [[ "$1" == "build" ]]; then
+    shift
+    cd "$ROOT_DIRECTORY_FULL_PATH" || exit 1
+    npm run build || exit $?
+    cargo build --manifest-path "$SERVER_MANIFEST" --config 'build.warnings="deny"' "$@"
+    exit $?
+
+elif [[ "$1" == "test" ]]; then
+    shift
+    cd "$ROOT_DIRECTORY_FULL_PATH" || exit 1
+    # Binary crate: --all-targets covers the bin, its unit tests, and any
+    # integration tests. There is no library, so doctests are not a target.
+    cargo test --manifest-path "$SERVER_MANIFEST" --all-targets --config 'build.warnings="deny"' "$@"
+    exit $?
+
 elif [[ "$1" == "build-compose" ]]; then
     shift
     docker compose build

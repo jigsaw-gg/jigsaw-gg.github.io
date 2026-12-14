@@ -78,3 +78,21 @@ repos:
             apps/web/src/network/gen/game_pb\.ts$
           )
         pass_filenames: true
+
+  # Commit gate: production web build, server build, and the full server test
+  # suite. always_run so a commit cannot skip them by touching unrelated files.
+  - repo: local
+    hooks:
+      - id: build
+        name: build (web + server)
+        entry: bash ./manage.sh build
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: test
+        name: server tests
+        entry: bash ./manage.sh test
+        language: system
+        pass_filenames: false
+        always_run: true

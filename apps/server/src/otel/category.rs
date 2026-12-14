@@ -144,12 +144,13 @@ mod tests {
     }
 
     #[test]
-    fn empty_allowlist_disables_all() {
+    fn empty_allowlist_enables_all() {
+        // Same as the browser client: empty, `all`, and `*` enable every category.
         let enabled = EnabledCategories::from_allowlist("");
-        assert!(!enabled.is_enabled(Category::Bootstrap));
-        assert!(!enabled.is_enabled(Category::Networking));
-        assert!(!enabled.is_enabled(Category::PieceLogic));
-        assert!(!enabled.is_enabled(Category::Input));
+        assert!(enabled.is_enabled(Category::Bootstrap));
+        assert!(enabled.is_enabled(Category::Networking));
+        assert!(enabled.is_enabled(Category::PieceLogic));
+        assert!(enabled.is_enabled(Category::Input));
     }
 
     #[test]
