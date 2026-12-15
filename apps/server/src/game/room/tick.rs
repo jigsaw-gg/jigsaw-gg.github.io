@@ -151,9 +151,12 @@ pub(super) fn tick_once(st: &mut RoomState) {
     }
 }
 
-pub(super) fn maybe_push_relay_pose_tick(st: &mut RoomState) {
-    if st.poses_suppressed() || st.sync_profile != SyncProfile::Relay || !st.relay_extra_pose_ticks
-    {
+/// Pose-only tick after a cursor or held sample. Both profiles. The board
+/// tick stays on its own timer. Off while poses are suppressed, while a
+/// scenario is applying cursor and held together, and while network glitch
+/// has disabled extra pushes.
+pub(super) fn maybe_push_pose_tick(st: &mut RoomState) {
+    if st.pose_push_deferred || st.poses_suppressed() || !st.relay_extra_pose_ticks {
         return;
     }
     let now = Instant::now();
@@ -163,11 +166,11 @@ pub(super) fn maybe_push_relay_pose_tick(st: &mut RoomState) {
         return;
     }
     st.relay_last_pose_push = Some(now);
-    broadcast_relay_pose_tick(st);
+    broadcast_pose_tick(st);
 }
 
-/// Pose-only tick so relay observers see cursor/held motion between timer ticks.
-pub(super) fn broadcast_relay_pose_tick(st: &mut RoomState) {
+/// Pose-only tick so observers see cursor/held motion between board ticks.
+pub(super) fn broadcast_pose_tick(st: &mut RoomState) {
     if st.poses_suppressed() || st.players.values().all(|p| p.out.is_none()) {
         return;
     }

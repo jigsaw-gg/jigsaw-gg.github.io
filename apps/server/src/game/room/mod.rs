@@ -87,10 +87,12 @@ pub struct RoomState {
     session_started_at: Instant,
     presentation_delay_ms: u32,
     sync_profile: SyncProfile,
-    /// Rate-limit relay pose-only ticks between the fixed ticker.
+    /// Rate-limit pose-only ticks between board ticks (both profiles).
     relay_last_pose_push: Option<Instant>,
     /// When false, rely on the room ticker only (keeps world rate sane under NETWORK_GLITCH).
     relay_extra_pose_ticks: bool,
+    /// Scenario applies cursor and held, then pushes one pose for the pair.
+    pose_push_deferred: bool,
     scenario: Option<ScenarioDriver>,
     /// While set, pose fanout is skipped. The reliable board tick still goes out.
     scenario_drop_until: Option<Instant>,
@@ -129,6 +131,7 @@ impl RoomState {
             sync_profile,
             relay_last_pose_push: None,
             relay_extra_pose_ticks,
+            pose_push_deferred: false,
             scenario: ScenarioDriver::from_code(visual_scenario),
             scenario_drop_until: None,
         }

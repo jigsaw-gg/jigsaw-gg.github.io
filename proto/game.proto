@@ -198,9 +198,9 @@ enum VisualScenario {
   // Pointer starts at the left-top piece and moves to the center of the
   // axis-aligned box occupied by pieces. The outbound pose that first
   // carries the final resting position is not sent (WebTransport pose
-  // datagram, or the player list on a WebSocket tick), nor are relay pose
-  // pushes until the next timer tick. The reliable board tick still goes
-  // out. Ticks after that include the resting pose.
+  // datagram, or the player list on a WebSocket tick). Extra pose pushes
+  // stay dropped for the next 40 ms. The reliable board tick still goes
+  // out. Later samples include the resting pose.
   VISUAL_SCENARIO_PACKET_LOSS_FINAL_REST = 1;
   // Pointer starts at the leftmost piece nearest the vertical middle of the
   // piece box and travels right for one sine period. Peak deviation is half
@@ -607,6 +607,8 @@ message Welcome {
   BoardSnapshot board = 2;
   repeated PlayerInfo players = 3;
   repeated HeldGroup holdings = 4;
+  // Board tick rate. Pose datagrams may arrive faster when a cursor or held
+  // sample changes (minimum 20 ms), on both sync profiles.
   uint32 tick_hz = 5;
   uint32 heartbeat_timeout_ms = 6;
   // True when this session uses two QUIC bidi streams (input + world).
@@ -618,10 +620,12 @@ message Welcome {
   WorldSyncProfile sync_profile = 10;
 }
 
-// Fixed-rate (~10 Hz) consolidated world view after conflict resolution and
-// server-side motion repair.
+// Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
+// resolution and server-side motion repair.
 // On WebTransport, `players` is empty: live cursors travel in PoseFanout
 // datagrams. On WebSocket, `players` is the live cursor/held channel.
+// Between board ticks, a cursor or held sample can also emit a pose-only
+// Tick (empty piece_deltas) or a PoseFanout datagram. The board stays here.
 message Tick {
   uint64 tick_id = 1;
   uint64 board_rev = 2;

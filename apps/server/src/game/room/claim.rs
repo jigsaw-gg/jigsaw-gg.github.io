@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::fanout::send_input_to;
-use super::tick::maybe_push_relay_pose_tick;
+use super::tick::maybe_push_pose_tick;
 use super::{Hold, RoomState, now_ms};
 use crate::game::motion::Trajectory;
 use crate::game::rotation::rotate_members;
@@ -147,7 +147,6 @@ pub(super) fn handle_move_held(
         if let Some(p) = st.players.get_mut(player_id) {
             if st.sync_profile == SyncProfile::Relay {
                 p.relay_held = Some(sample);
-                maybe_push_relay_pose_tick(st);
             } else {
                 p.held.push_sample(&sample, now);
             }
@@ -161,6 +160,7 @@ pub(super) fn handle_move_held(
                 h.members = mv.member_piece_indices;
             }
         }
+        maybe_push_pose_tick(st);
     }
 }
 

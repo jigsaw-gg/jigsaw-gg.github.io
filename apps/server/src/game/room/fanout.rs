@@ -32,9 +32,9 @@ pub(super) fn deliver_tick(st: &mut RoomState, player_id: &str, mut tick: Tick) 
     send_world_tick(st, player_id, tick);
 }
 
-/// Relay pose push. WebTransport sends only a datagram, and only when a pose
-/// changed (a lost sample must not stall the next one). WebSocket still gets
-/// a pose tick on the stream.
+/// Pose push between board ticks. WebTransport sends only a datagram, and
+/// only when a pose changed (a lost sample must not stall the next one).
+/// WebSocket still gets a pose tick on the stream.
 pub(super) fn deliver_pose_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
     if st.poses_suppressed() {
         return;

@@ -6,7 +6,7 @@ use super::claim::{handle_claim, handle_move_held, handle_release, handle_rotate
 use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
 use super::merge::handle_merge;
 use super::pose::{reply_missing_updates, send_pose_snapshot_to};
-use super::tick::maybe_push_relay_pose_tick;
+use super::tick::maybe_push_pose_tick;
 use super::{RoomState, now_ms};
 use crate::game::sync_profile::SyncProfile;
 use crate::otel;
@@ -65,11 +65,11 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
                 if let Some(p) = st.players.get_mut(player_id) {
                     if st.sync_profile == SyncProfile::Relay {
                         p.relay_cursor = Some(sample);
-                        maybe_push_relay_pose_tick(st);
                     } else {
                         p.cursor.push_sample(&sample, now);
                     }
                 }
+                maybe_push_pose_tick(st);
             }
         }
         client_envelope::Body::Claim(claim) => {

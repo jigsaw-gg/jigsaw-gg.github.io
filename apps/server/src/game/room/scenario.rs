@@ -6,6 +6,7 @@ use tracing::{debug, info};
 
 use super::fanout::{broadcast_world, build_presence_frame};
 use super::input::apply_client_input;
+use super::tick::maybe_push_pose_tick;
 use super::{PlayerRuntime, RoomState};
 use crate::game::constants::MOTION_Q;
 use crate::game::pose_delta::RecipientSync;
@@ -16,7 +17,7 @@ use crate::proto::game::v1::{
 };
 
 /// Shorter than both world tick intervals (50 ms relay, 100 ms repaired) so the
-/// next timer tick still sends the pose, and long enough that an extra relay
+/// next timer tick still sends the pose, and long enough that an extra pose
 /// push in this gap stays dropped. The scenario does not ask which profile is on.
 const POSE_DROP_HOLD: Duration = Duration::from_millis(40);
 
@@ -76,14 +77,18 @@ impl RoomState {
         };
         if sample.suppress_outbound {
             // Arm before the cursor is applied so this tick's pose datagram,
-            // including a relay push from the same sample, is not sent.
+            // including an extra push from the same sample, is not sent.
             self.scenario_drop_until = Some(now + POSE_DROP_HOLD);
             debug!(game_id = %self.game_id, "visual scenario dropped final-rest pose");
         }
+        // Cursor and held share one pose, so the grab offset is one sample.
+        self.pose_push_deferred = true;
         self.send_bot_cursor(sample);
         if let Some(grab) = sample.grab {
             self.send_bot_grab(grab);
         }
+        self.pose_push_deferred = false;
+        maybe_push_pose_tick(self);
     }
 
     fn ensure_scenario_bot(&mut self) -> bool {

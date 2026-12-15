@@ -43,7 +43,7 @@ Implementation map:
 | Layer                           | repaired                                                                              | relay                                                                                  |
 | ------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Server motion                   | [`Trajectory`][motion] integrate + parking                                            | Last sample in `relay_cursor` / `relay_held`                                           |
-| Server tick rate                | 10 Hz (100 ms)                                                                        | 20 Hz (50 ms) + optional extra pose-only ticks on sample change                        |
+| Server tick rate                | 10 Hz board (100 ms) + pose push on sample change (min 20 ms)                         | 20 Hz (50 ms) + optional extra pose-only ticks on sample change                        |
 | Welcome `presentation_delay_ms` | `PRESENTATION_DELAY_MS` (default **100**)                                             | **0**                                                                                  |
 | Client driver                   | [`RepairedRemoteSyncDriver`][sync-driver] → [`applyRemoteTickMaps`][remote-from-tick] | [`RelayRemoteSyncDriver`][sync-driver] → [`applyRelayRemoteTickMaps`][relay-from-tick] |
 
@@ -61,7 +61,7 @@ Implementation map:
 - **Ingress:** Cursor and `MoveHeld` samples are pushed into per-player trajectories (`push_sample`). Relative vs absolute semantics follow [`MotionSample`](../proto/game.proto) comments; gaps are blended on the server.
 - **Ticks:** Before each tick, the sim advances trajectories (`advance_room_motion`). Downlink poses come from `broadcast_sample` at server time.
 - **Parking:** If mover ingress is older than ~**220 ms** (`MOTION_INGRESS_STALE_MS`), broadcast poses park between the last knot and the integrated pose. `PlayerPose.cursor_motion_stale` / `held_motion_stale` tell observers to stop forward chase even when ticks still arrive.
-- **Rate:** **10 Hz** world ticks. On WebTransport, live poses are sparse numbered `PoseFanout` datagrams (an empty keepalive rides the timer). WebSocket keeps those poses on the tick. Periodic **PoseSnapshot** on the reliable world stream (~1 Hz at 10 Hz ticks).
+- **Rate:** **10 Hz** board ticks. Integration (`advance_room_motion`) stays on that timer. When network glitch is off, a cursor or held sample also pushes a pose-only tick, at most every **20 ms**, so observers are not waiting for the board edge. On WebTransport, live poses are sparse numbered `PoseFanout` datagrams (an empty keepalive rides the board timer). WebSocket keeps those poses on the tick. Periodic **PoseSnapshot** on the reliable world stream (~1 Hz at 10 Hz ticks).
 - **Welcome:** `presentation_delay_ms` = server `PRESENTATION_DELAY_MS` (CLI/env, default **100** ms). Observers use this for remote cursor/held presentation smoothing.
 
 ### Client behavior
@@ -110,7 +110,7 @@ Implementation map:
 
 - No trajectory integration or parking. A lost pose datagram is not replayed; `GetMissingUpdates` on the reliable world stream returns the current pose of players still stale, so the gap shows up as a jump to that pose rather than the missed knots.
 - Relative uplink samples are not integrated server-side — behavior depends on what the mover last sent absolutely.
-- Extra pose pushes are **off** while [network glitch](../apps/server/README.md#network-glitch-local-lag-testing) impairment is enabled (`relay_extra_pose_ticks = false` when glitch is on).
+- Extra pose pushes are **off** on both profiles while [network glitch](../apps/server/README.md#network-glitch-local-lag-testing) impairment is enabled (`relay_extra_pose_ticks = false` when glitch is on).
 - Relay board/commit semantics differ from repaired; do not mix profiles across tabs in the same playtest without expecting inconsistent UX.
 - Not the default for GitHub Pages production bundles unless you configure both server and client builds explicitly.
 

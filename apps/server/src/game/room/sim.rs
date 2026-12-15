@@ -8,7 +8,9 @@ use super::fanout::{broadcast_world, build_presence_frame};
 use super::input::apply_client_input;
 use super::tick::{force_release_player, tick_once};
 use super::{AttachResult, PlayerRuntime, RoomCommand, RoomState};
-use crate::game::constants::{HEARTBEAT_TIMEOUT_MS, RELAY_TICK_HZ, TICK_HZ, TICK_INTERVAL};
+use crate::game::constants::{
+    HEARTBEAT_TIMEOUT_MS, RELAY_POSE_PUSH_MIN, RELAY_TICK_HZ, TICK_HZ, TICK_INTERVAL,
+};
 use crate::game::motion::Trajectory;
 use crate::game::pose_delta::RecipientSync;
 use crate::game::sync_profile::SyncProfile;
@@ -21,16 +23,24 @@ pub(super) async fn run_sim(
     mut cmd_rx: mpsc::Receiver<RoomCommand>,
 ) {
     info!(%game_id, "room sim started");
-    let tick_every = {
+    let (tick_every, pose_cadence) = {
         let st = state.lock().await;
-        if st.sync_profile == SyncProfile::Relay {
+        let tick_every = if st.sync_profile == SyncProfile::Relay {
             crate::game::constants::RELAY_TICK_INTERVAL
         } else {
             TICK_INTERVAL
-        }
+        };
+        let pose_cadence = st.sync_profile == SyncProfile::Repaired && st.relay_extra_pose_ticks;
+        (tick_every, pose_cadence)
     };
     let mut ticker = tokio::time::interval(tick_every);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut pose_ticker = tokio::time::interval(RELAY_POSE_PUSH_MIN);
+    pose_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    if pose_cadence {
+        // The interval completes immediately. The board ticker owns startup.
+        pose_ticker.tick().await;
+    }
 
     loop {
         tokio::select! {
@@ -42,6 +52,10 @@ pub(super) async fn run_sim(
             _ = ticker.tick() => {
                 let mut st = state.lock().await;
                 tick_once(&mut st);
+            }
+            _ = pose_ticker.tick(), if pose_cadence => {
+                let mut st = state.lock().await;
+                st.drive_scenario(Instant::now());
             }
         }
     }

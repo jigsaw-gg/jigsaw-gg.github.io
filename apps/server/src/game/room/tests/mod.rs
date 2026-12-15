@@ -19,6 +19,10 @@ const CELL_W_Q: i32 = 200 * MOTION_Q;
 const CELL_H_Q: i32 = 160 * MOTION_Q;
 
 fn room(rotation_enabled: bool) -> RoomState {
+    room_extra(rotation_enabled, true)
+}
+
+fn room_extra(rotation_enabled: bool, extra_pose_ticks: bool) -> RoomState {
     let setup = PuzzleSetup {
         image_url: "https://example.test/p.png".into(),
         image_width: 600,
@@ -27,7 +31,16 @@ fn room(rotation_enabled: bool) -> RoomState {
         seed: 3,
         rotation_enabled,
     };
-    let mut st = RoomState::new("g".into(), setup, 3, 2, 100, SyncProfile::Repaired, true, 0);
+    let mut st = RoomState::new(
+        "g".into(),
+        setup,
+        3,
+        2,
+        100,
+        SyncProfile::Repaired,
+        extra_pose_ticks,
+        0,
+    );
     for p in &mut st.board.pieces {
         p.rotation = 0;
     }
@@ -289,4 +302,88 @@ fn grab_skew_claims_before_the_held_sample() {
     assert!((y - geom.left_top.1).abs() < 0.05);
     let held = pose.held.as_ref().unwrap();
     assert!(held.hide, "held sample waits until the drag");
+}
+
+#[test]
+fn repaired_cursor_pushes_a_pose_before_the_board_tick() {
+    use std::time::Instant;
+
+    use crate::proto::game::v1::{CursorUpdate, MotionSample};
+
+    let mut st = room(false);
+    let mut world = attach_world(&mut st, "mover");
+    let _ = world_ticks(&mut world);
+
+    send(
+        &mut st,
+        "mover",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 320,
+                y_q: 64,
+                client_time_ms: 42,
+                ..Default::default()
+            }),
+        }),
+    );
+    let ticks = world_ticks(&mut world);
+    assert_eq!(ticks.len(), 1, "pose tick without a board tick");
+    let tick = &ticks[0];
+    assert!(tick.piece_deltas.is_empty());
+    assert_eq!(tick.tick_id, 1);
+    let pose = tick
+        .players
+        .iter()
+        .find(|p| p.player_id == "mover")
+        .expect("mover pose");
+    let cursor = pose.cursor.as_ref().unwrap();
+    assert_eq!(cursor.x_q, 320);
+    assert_eq!(cursor.y_q, 64);
+    assert_eq!(cursor.client_time_ms, 42);
+
+    st.relay_last_pose_push = Some(Instant::now());
+    send(
+        &mut st,
+        "mover",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 640,
+                y_q: 64,
+                client_time_ms: 50,
+                ..Default::default()
+            }),
+        }),
+    );
+    assert!(
+        world_ticks(&mut world).is_empty(),
+        "a second sample inside 20 ms stays on the trajectory until the next push"
+    );
+}
+
+#[test]
+fn repaired_cursor_does_not_push_when_extra_poses_are_off() {
+    use crate::proto::game::v1::{CursorUpdate, MotionSample};
+
+    let mut st = room_extra(false, false);
+    let mut world = attach_world(&mut st, "mover");
+    let _ = world_ticks(&mut world);
+    send(
+        &mut st,
+        "mover",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 320,
+                y_q: 64,
+                client_time_ms: 42,
+                ..Default::default()
+            }),
+        }),
+    );
+    assert!(world_ticks(&mut world).is_empty());
 }

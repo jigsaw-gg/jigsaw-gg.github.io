@@ -1578,6 +1578,9 @@ export type Welcome = Message<'game.v1.Welcome'> & {
   holdings: HeldGroup[]
 
   /**
+   * Board tick rate. Pose datagrams may arrive faster when a cursor or held
+   * sample changes (minimum 20 ms), on both sync profiles.
+   *
    * @generated from field: uint32 tick_hz = 5;
    */
   tickHz: number
@@ -1622,10 +1625,12 @@ export const WelcomeSchema: GenMessage<Welcome> =
   messageDesc(file_game, 35)
 
 /**
- * Fixed-rate (~10 Hz) consolidated world view after conflict resolution and
- * server-side motion repair.
+ * Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
+ * resolution and server-side motion repair.
  * On WebTransport, `players` is empty: live cursors travel in PoseFanout
  * datagrams. On WebSocket, `players` is the live cursor/held channel.
+ * Between board ticks, a cursor or held sample can also emit a pose-only
+ * Tick (empty piece_deltas) or a PoseFanout datagram. The board stays here.
  *
  * @generated from message game.v1.Tick
  */
@@ -2009,9 +2014,9 @@ export const VisualScenario = {
    * Pointer starts at the left-top piece and moves to the center of the
    * axis-aligned box occupied by pieces. The outbound pose that first
    * carries the final resting position is not sent (WebTransport pose
-   * datagram, or the player list on a WebSocket tick), nor are relay pose
-   * pushes until the next timer tick. The reliable board tick still goes
-   * out. Ticks after that include the resting pose.
+   * datagram, or the player list on a WebSocket tick). Extra pose pushes
+   * stay dropped for the next 40 ms. The reliable board tick still goes
+   * out. Later samples include the resting pose.
    *
    * @generated from enum value: VISUAL_SCENARIO_PACKET_LOSS_FINAL_REST = 1;
    */
