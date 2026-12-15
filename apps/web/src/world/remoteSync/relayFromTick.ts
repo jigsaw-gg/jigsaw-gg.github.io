@@ -1,6 +1,9 @@
 import { grabOffsetTrustworthy } from '../grabPresentation.ts'
 import { idFromIndex, pieceIndex } from '../groups/index.ts'
-import { emitRelayPosePairDiag } from './relayPosePairDiag.ts'
+import {
+  emitRelayPosePairDiag,
+  type RelayPairMode,
+} from './relayPosePairDiag.ts'
 import {
   extendCursorHistory,
   matchHeldToCursor,
