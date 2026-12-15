@@ -41,12 +41,11 @@ function ensureSmoother(
 }
 
 /**
- * Accepted wire this far from the painted hold is the real cursor.
- * Ingress already dropped a one-tick spike, so snap the piece onto it.
+ * Painted cursor diverged too far from wire while tracking — snap onto the
+ * accepted sample. A hold does not snap: the wire between ticks is the path
+ * the render delay should play, and wiping it freezes the piece until the
+ * next large gap.
  */
-const HOLD_CURSOR_WIRE_JUMP_PX = 260
-
-/** Painted cursor diverged too far from wire — snap onto the accepted sample. */
 const TRACKING_RESYNC_GAP_PX = 384
 
 function feedCursorTarget(
@@ -65,22 +64,6 @@ function feedCursorTarget(
   }
   if (wire.hide) return null
   const painted = smooth.paintedPose()
-  if (painted && phase?.kind === 'holding') {
-    const jump = Math.hypot(wire.x - painted.x, wire.y - painted.y)
-    if (jump > HOLD_CURSOR_WIRE_JUMP_PX) {
-      smooth.jumpToTarget(wire.x, wire.y, nowMs)
-      return {
-        playerId,
-        phase: 'holding',
-        jumpPx: jump,
-        paintedX: painted.x,
-        paintedY: painted.y,
-        wireX: wire.x,
-        wireY: wire.y,
-        resync: true,
-      }
-    }
-  }
   if (painted && phase?.kind === 'tracking') {
     const wireGap = Math.hypot(wire.x - painted.x, wire.y - painted.y)
     if (wireGap > TRACKING_RESYNC_GAP_PX) {
@@ -207,7 +190,6 @@ export function driveCursorSmoothers(
     const tickPose = posesByPlayer.get(playerId)
     if (tickPose?.cursorMotionStale) {
       liveWireCursorIds.add(playerId)
-      ensureSmoother(input.cursorSmooth, playerId, input.presentationDelayMs)
       continue
     }
     liveWireCursorIds.add(playerId)

@@ -109,6 +109,9 @@ impl Trajectory {
     }
 
     pub fn push_sample(&mut self, sample: &MotionSample, server_now_ms: f64) {
+        // Gap before this knot. A blend cannot finish inside `CORRECTION_MIN_MS`,
+        // so a faster stream has to adopt the knot or the pose falls behind it.
+        let since_prev_ms = server_now_ms - self.last_ingress_ms;
         self.last_ingress_ms = server_now_ms;
         // hide clears / conceals the trajectory; coordinates are not a world pose.
         if sample.hide {
@@ -173,7 +176,8 @@ impl Trajectory {
         let err_y = y - self.y;
         let err = (err_x * err_x + err_y * err_y).sqrt();
 
-        if err < 1.0 / MOTION_Q as f32 || sample.anchor {
+        let continuous = since_prev_ms < f64::from(CORRECTION_MIN_MS);
+        if err < 1.0 / MOTION_Q as f32 || sample.anchor || continuous {
             self.x = x;
             self.y = y;
             self.vx = if sample.anchor { 0.0 } else { vx };

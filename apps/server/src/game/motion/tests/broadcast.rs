@@ -57,6 +57,29 @@ fn downlink_carries_the_accepted_knot_clock() {
 }
 
 #[test]
+fn continuous_samples_follow_the_knot() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 0.0, 0.0, 1), 1_000.0);
+    t.push_sample(&sample_at(true, false, false, 120.0, 40.0, 2), 1_030.0);
+    t.push_sample(&sample_at(true, false, false, 240.0, 80.0, 3), 1_060.0);
+    let out = t.to_sample();
+    assert!((dequantize(out.x_q) - 240.0).abs() < 1.0);
+    assert!((dequantize(out.y_q) - 80.0).abs() < 1.0);
+}
+
+#[test]
+fn spaced_samples_still_blend() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 0.0, 0.0, 1), 1_000.0);
+    t.push_sample(&sample_at(true, false, false, 400.0, 0.0, 2), 1_100.0);
+    let out = t.to_sample();
+    assert!(
+        dequantize(out.x_q) < 200.0,
+        "a gap still blends instead of jumping to the knot"
+    );
+}
+
+#[test]
 fn blended_pose_wears_the_new_knot_clock() {
     let mut t = Trajectory::default();
     t.push_sample(&sample_at(true, false, false, 0.0, 0.0, 1_111), 1_000.0);
