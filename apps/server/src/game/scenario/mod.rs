@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use crate::proto::game::v1::VisualScenario;
-use script::{BoardGeom, script};
+use script::{script, BoardGeom};
 
 mod script;
 
@@ -53,6 +53,8 @@ pub(crate) struct ScenarioSample {
     pub y: f32,
     pub vx: f32,
     pub vy: f32,
+    /// Script clock, milliseconds since the scenario went live.
+    pub client_time_ms: u32,
     pub suppress_outbound: bool,
 }
 
@@ -116,6 +118,7 @@ impl ScenarioDriver {
             y: pose.y,
             vx: pose.vx,
             vy: pose.vy,
+            client_time_ms: elapsed_ms.round().max(0.0) as u32,
             suppress_outbound,
         })
     }

@@ -5,10 +5,17 @@ use std::time::{Duration, Instant};
 use tracing::{debug, info};
 
 use super::fanout::{broadcast_world, build_presence_frame};
-use super::{PlayerRuntime, RoomState, now_ms};
+use super::input::apply_client_input;
+use super::{PlayerRuntime, RoomState};
+use crate::game::constants::MOTION_Q;
 use crate::game::pose_delta::RecipientSync;
-use crate::game::scenario::{self, SCENARIO_BOT_ID, SCENARIO_BOT_NAME};
-use crate::game::sync_profile::SyncProfile;
+use crate::game::scenario::{self, ScenarioSample, SCENARIO_BOT_ID, SCENARIO_BOT_NAME};
+use crate::proto::game::v1::{client_envelope, ClientEnvelope, CursorUpdate, MotionSample};
+
+/// Shorter than both world tick intervals (50 ms relay, 100 ms repaired) so the
+/// next timer tick still sends the pose, and long enough that an extra relay
+/// push in this gap stays dropped. The scenario does not ask which profile is on.
+const POSE_DROP_HOLD: Duration = Duration::from_millis(40);
 
 pub(in crate::game::room) fn player_visible(player: &PlayerRuntime) -> bool {
     player.online && (player.out.is_some() || player.bot)
@@ -64,14 +71,13 @@ impl RoomState {
         let Some(sample) = self.scenario.as_mut().and_then(|driver| driver.sample(now)) else {
             return;
         };
-        self.publish_bot_cursor(sample.x, sample.y, sample.vx, sample.vy);
         if sample.suppress_outbound {
-            // Shorter than one tick so the next timer tick delivers the rest
-            // pose, while relay pushes in between stay dropped.
-            let hold = tick_interval_of(self) / 2;
-            self.scenario_drop_until = Some(now + hold.max(Duration::from_millis(1)));
+            // Arm before the cursor is applied so this tick's pose datagram,
+            // including a relay push from the same sample, is not sent.
+            self.scenario_drop_until = Some(now + POSE_DROP_HOLD);
             debug!(game_id = %self.game_id, "visual scenario dropped final-rest pose");
         }
+        self.send_bot_cursor(sample);
     }
 
     fn ensure_scenario_bot(&mut self) -> bool {
@@ -99,28 +105,48 @@ impl RoomState {
         true
     }
 
-    fn publish_bot_cursor(&mut self, x: f32, y: f32, vx: f32, vy: f32) {
-        let Some(player) = self.players.get_mut(SCENARIO_BOT_ID) else {
-            return;
+    /// Same cursor envelope a remote player sends. The active sync profile
+    /// ingests it; this path does not branch on the profile.
+    fn send_bot_cursor(&mut self, sample: ScenarioSample) {
+        let seq = {
+            let Some(player) = self.players.get(SCENARIO_BOT_ID) else {
+                return;
+            };
+            if !player.bot {
+                return;
+            }
+            player.last_motion_seq.saturating_add(1).max(1)
         };
-        if !player.bot {
-            return;
-        }
-        player.online = true;
-        player.last_seen = Instant::now();
-        let now = now_ms() as f64;
-        if self.sync_profile == SyncProfile::Relay {
-            player.relay_cursor = Some(player.cursor.snap_absolute(x, y, vx, vy, now));
-        } else {
-            player.cursor.snap_absolute(x, y, vx, vy, now);
-        }
+        let clock = sample.client_time_ms;
+        let envelope = ClientEnvelope {
+            game_id: self.game_id.clone(),
+            player_id: SCENARIO_BOT_ID.to_string(),
+            seq,
+            client_time_ms: clock as i64,
+            body: Some(client_envelope::Body::Cursor(CursorUpdate {
+                motion: Some(cursor_sample(sample)),
+            })),
+        };
+        apply_client_input(self, SCENARIO_BOT_ID, envelope);
     }
 }
 
-fn tick_interval_of(st: &RoomState) -> Duration {
-    if st.sync_profile == SyncProfile::Relay {
-        crate::game::constants::RELAY_TICK_INTERVAL
-    } else {
-        crate::game::constants::TICK_INTERVAL
+fn cursor_sample(sample: ScenarioSample) -> MotionSample {
+    MotionSample {
+        hide: false,
+        anchor: false,
+        absolute: true,
+        x_q: quantize_px(sample.x),
+        y_q: quantize_px(sample.y),
+        dt_ms: 0,
+        vx_q: quantize_px(sample.vx),
+        vy_q: quantize_px(sample.vy),
+        ax_q: 0,
+        ay_q: 0,
+        client_time_ms: sample.client_time_ms,
     }
+}
+
+fn quantize_px(px: f32) -> i32 {
+    (px * MOTION_Q as f32).round() as i32
 }

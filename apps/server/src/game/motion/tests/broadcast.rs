@@ -1,54 +1,6 @@
-use super::*;
+use super::super::*;
+use super::{sample, sample_at};
 use crate::game::constants::TRAJECTORY_IDLE_CLAMP_MS;
-
-fn sample(absolute: bool, anchor: bool, hide: bool, x_px: f32, y_px: f32) -> MotionSample {
-    MotionSample {
-        hide,
-        anchor,
-        absolute,
-        x_q: quantize(x_px),
-        y_q: quantize(y_px),
-        dt_ms: 16,
-        vx_q: 0,
-        vy_q: 0,
-        ax_q: 0,
-        ay_q: 0,
-        client_time_ms: 0,
-    }
-}
-
-#[test]
-fn relative_without_basis_is_ignored() {
-    let mut t = Trajectory::default();
-    t.push_sample(&sample(false, false, false, 10.0, 20.0), 1.0);
-    assert!(!t.has_sample);
-    assert!(t.to_sample().hide);
-}
-
-#[test]
-fn absolute_then_relative_accumulates() {
-    let mut t = Trajectory::default();
-    t.push_sample(&sample(true, false, false, 100.0, 50.0), 1.0);
-    t.push_sample(&sample(false, false, false, 5.0, -2.0), 2.0);
-    assert!(t.has_sample);
-    // Relative deltas resolve against the prior knot basis immediately.
-    assert!((t.basis_x - 105.0).abs() < 1e-3);
-    assert!((t.basis_y - 48.0).abs() < 1e-3);
-    // Finish correction before trajectory idle-clamp stops the blend (~180 ms).
-    t.advance_to(2.0 + 100.0);
-    assert!((t.x - 105.0).abs() < 1e-3);
-    assert!((t.y - 48.0).abs() < 1e-3);
-}
-
-#[test]
-fn anchor_forces_absolute_even_when_absolute_false() {
-    let mut t = Trajectory::default();
-    // Would be ignored as relative without basis if anchor were not absolute.
-    t.push_sample(&sample(false, true, false, 40.0, 60.0), 1.0);
-    assert!(t.has_sample);
-    assert!((t.x - 40.0).abs() < 1e-3);
-    assert!((t.y - 60.0).abs() < 1e-3);
-}
 
 #[test]
 fn broadcast_resting_keeps_integrated_pose_when_ingress_stale() {
@@ -87,27 +39,65 @@ fn broadcast_parks_when_ingress_stale() {
 }
 
 #[test]
-fn hide_clears_basis_so_relative_needs_absolute_again() {
-    let mut t = Trajectory::default();
-    t.push_sample(&sample(true, false, false, 10.0, 10.0), 1.0);
-    t.push_sample(&sample(true, false, true, 0.0, 0.0), 2.0);
-    assert!(!t.has_sample);
-    assert!(t.hide);
-    t.push_sample(&sample(false, false, false, 3.0, 3.0), 3.0);
-    assert!(!t.has_sample);
-    t.push_sample(&sample(true, false, false, 7.0, 8.0), 4.0);
-    assert!(t.has_sample);
-    assert!((t.x - 7.0).abs() < 1e-3);
-    assert!((t.y - 8.0).abs() < 1e-3);
-}
-
-#[test]
 fn downlink_sample_is_always_absolute() {
     let mut t = Trajectory::default();
     t.push_sample(&sample(true, false, false, 1.0, 2.0), 1.0);
     let out = t.to_sample();
     assert!(out.absolute);
     assert!(!out.hide);
+}
+
+#[test]
+fn downlink_carries_the_accepted_knot_clock() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 10.0, 20.0, 1_000), 1_000.0);
+    let live = t.to_sample();
+    assert_eq!(live.client_time_ms, 1_000);
+    assert!((dequantize(live.x_q) - 10.0).abs() < 1e-3);
+}
+
+#[test]
+fn blended_pose_wears_the_new_knot_clock() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 0.0, 0.0, 1_111), 1_000.0);
+    // Far enough from the prediction to blend, close enough that the blend
+    // finishes before the idle clamp drops the correction.
+    t.push_sample(&sample_at(true, false, false, 1.0, 0.0, 2_222), 1_100.0);
+    let (mid, stale) = t.broadcast_sample(1_100.0);
+    assert!(!stale);
+    assert_eq!(mid.client_time_ms, 2_222);
+    assert!(
+        dequantize(mid.x_q) < 0.5,
+        "blend has not reached the new knot"
+    );
+
+    t.advance_to(1_200.0);
+    let (done, _) = t.broadcast_sample(1_200.0);
+    assert_eq!(done.client_time_ms, 2_222);
+    assert!((dequantize(done.x_q) - 1.0).abs() < 1e-2);
+}
+
+#[test]
+fn parked_midpoint_has_no_mover_clock() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 0.0, 0.0, 3_333), 1_000.0);
+    t.vx = 320.0;
+    t.advance_to(1_150.0);
+    let (parked, stale) =
+        t.broadcast_sample(1_000.0 + crate::game::constants::MOTION_INGRESS_STALE_MS + 1.0);
+    assert!(stale);
+    assert_eq!(parked.client_time_ms, 0);
+    let mid = (t.ingress_x + t.x) * 0.5;
+    assert!((dequantize(parked.x_q) - mid).abs() < 1e-2);
+}
+
+#[test]
+fn snap_absolute_clears_mover_clock() {
+    let mut t = Trajectory::default();
+    t.push_sample(&sample_at(true, false, false, 1.0, 2.0, 4_444), 1.0);
+    let out = t.snap_absolute(40.0, -5.0, 12.0, -3.0, 50.0);
+    assert_eq!(out.client_time_ms, 0);
+    assert_eq!(t.to_sample().client_time_ms, 0);
 }
 
 #[test]

@@ -401,6 +401,11 @@ message MotionSample {
   // Mover clock when this knot was sampled (performance.now ms), not when
   // the datagram was flushed. Observers pair a held sample with the cursor
   // at this same instant so a newer cursor is not glued to an older piece.
+  // Relay rebroadcasts the sample unchanged. Repaired downlink copies the
+  // clock of the knot just accepted, including while the pose is still
+  // blending toward that knot, so a blend is not labeled with the knot it
+  // left. The field is 0 on a parking midpoint, a hide, or a snap that
+  // did not come from a client sample.
   uint32 client_time_ms = 11;
 }
 

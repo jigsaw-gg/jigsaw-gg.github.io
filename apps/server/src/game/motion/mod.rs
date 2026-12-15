@@ -35,6 +35,9 @@ pub struct Trajectory {
     /// World pose at the last accepted client knot (basis for parking).
     ingress_x: f32,
     ingress_y: f32,
+    /// `MotionSample.client_time_ms` of the knot just accepted. 0 when the
+    /// pose has no mover clock (hide, or `snap_absolute`).
+    knot_client_time_ms: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -70,13 +73,13 @@ impl Default for Trajectory {
             last_ingress_ms: 0.0,
             ingress_x: 0.0,
             ingress_y: 0.0,
+            knot_client_time_ms: 0,
         }
     }
 }
 
 impl Trajectory {
-    /// Exact world pose, no blend. Used by scripted visual scenarios so each
-    /// tick broadcasts the sample the script asked for.
+    /// Exact world pose, no blend and no mover clock. Not a client sample.
     pub fn snap_absolute(
         &mut self,
         x: f32,
@@ -100,6 +103,8 @@ impl Trajectory {
         self.hide = false;
         self.has_sample = true;
         self.correction = None;
+        // This pose did not come from a client knot.
+        self.knot_client_time_ms = 0;
         self.to_sample()
     }
 
@@ -115,6 +120,7 @@ impl Trajectory {
             self.ax = 0.0;
             self.ay = 0.0;
             self.t_ms = server_now_ms;
+            self.knot_client_time_ms = 0;
             return;
         }
 
@@ -139,10 +145,13 @@ impl Trajectory {
         };
 
         // Knot basis advances immediately; broadcast pose may blend toward it.
+        // The clock moves with the knot just accepted, so a blend is not
+        // still labeled with the knot it left.
         self.basis_x = x;
         self.basis_y = y;
         self.ingress_x = x;
         self.ingress_y = y;
+        self.knot_client_time_ms = sample.client_time_ms;
 
         if !self.has_sample {
             self.x = x;

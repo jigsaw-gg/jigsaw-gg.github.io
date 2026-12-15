@@ -10,7 +10,7 @@ import { sampleToPacket } from '../motionCodec.ts'
 import { RELAY_LAG_AT_TICK_MS } from './constants.ts'
 import type { WorldRun } from './runtime.ts'
 
-/** Keep 0. Repaired downlink still sends client_time_ms = 0. */
+/** 0 means this pose has no mover clock (park, hide, or a scripted snap). */
 function clockMs(value: number | undefined): number | undefined {
   if (value == null || !Number.isFinite(value)) return undefined
   return value

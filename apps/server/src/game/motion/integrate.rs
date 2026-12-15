@@ -67,7 +67,11 @@ impl super::Trajectory {
             vy_q: quantize(self.vy),
             ax_q: quantize(self.ax),
             ay_q: quantize(self.ay),
-            client_time_ms: 0,
+            client_time_ms: if self.hide || !self.has_sample {
+                0
+            } else {
+                self.knot_client_time_ms
+            },
         }
     }
 
@@ -104,6 +108,7 @@ impl super::Trajectory {
             vy_q: 0,
             ax_q: 0,
             ay_q: 0,
+            // Midpoint is not either knot. Leave the mover clock unset.
             client_time_ms: 0,
         };
         (sample, true)
