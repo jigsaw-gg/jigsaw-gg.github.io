@@ -12,8 +12,14 @@ import type {
 
 /** Resting anchor matches painted hold — drop release overlay. */
 export const SETTLE_PX = 6
-/** While wire `resting` lags the painted hold, freeze cursor chase (relay release handoff). */
-const settlingCursorFrozen = new Set<string>()
+/**
+ * How long a release may keep the painted cursor still while resting
+ * catches up. After this, a piece that is still off its rest pose chases it.
+ */
+const SETTLE_HANDOFF_MS = 180
+/** Wire already at the rest-derived cursor — paint is the outlier, so chase now. */
+const SETTLE_WIRE_AGREES_PX = 96
+const settlingFrozenSince = new Map<string, number>()
 
 export function cursorsEqual(
   left: readonly RemoteCursor[],
@@ -124,19 +130,31 @@ export function paintRemoteCursors(input: PaintFrameInput): {
         let targetX = boardTargetX
         let targetY = boardTargetY
         if (painted != null && restGapPx > SETTLE_PX) {
-          if (!settlingCursorFrozen.has(id)) {
-            smooth.commitPresentedPose(input.now)
-            settlingCursorFrozen.add(id)
+          const since = settlingFrozenSince.get(id)
+          const wireAgrees =
+            !wire.hide &&
+            Math.hypot(wire.x - boardTargetX, wire.y - boardTargetY) <=
+              SETTLE_WIRE_AGREES_PX
+          const handoffOver =
+            since != null && input.now - since >= SETTLE_HANDOFF_MS
+          if (wireAgrees || handoffOver) {
+            settlingFrozenSince.delete(id)
+            smooth.jumpToTarget(boardTargetX, boardTargetY, input.now)
+          } else {
+            if (since == null) {
+              smooth.commitPresentedPose(input.now)
+              settlingFrozenSince.set(id, input.now)
+            }
+            targetX = painted.x
+            targetY = painted.y
           }
-          targetX = painted.x
-          targetY = painted.y
         } else {
-          settlingCursorFrozen.delete(id)
+          settlingFrozenSince.delete(id)
         }
         smooth.setTarget(targetX, targetY, input.now)
       }
-    } else if (settlingCursorFrozen.has(id)) {
-      settlingCursorFrozen.delete(id)
+    } else if (settlingFrozenSince.has(id)) {
+      settlingFrozenSince.delete(id)
     }
 
     if (phase?.kind === 'approaching_grab' && smooth) {

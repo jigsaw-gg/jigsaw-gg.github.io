@@ -37,7 +37,7 @@ export type WireCursorReject = {
   paintedY: number
   wireX: number
   wireY: number
-  /** Smoothing was reset to chase wire (`tracking` only). */
+  /** Smoothing was reset onto the accepted wire. */
   resync?: boolean
 }
 

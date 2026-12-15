@@ -40,10 +40,13 @@ function ensureSmoother(
   return smooth
 }
 
-/** Reject one glitch-reordered cursor sample; keeps held piece glued to pointer. */
+/**
+ * Accepted wire this far from the painted hold is the real cursor.
+ * Ingress already dropped a one-tick spike, so snap the piece onto it.
+ */
 const HOLD_CURSOR_WIRE_JUMP_PX = 260
 
-/** Painted cursor diverged too far from wire — snap chase target. */
+/** Painted cursor diverged too far from wire — snap onto the accepted sample. */
 const TRACKING_RESYNC_GAP_PX = 384
 
 function feedCursorTarget(
@@ -65,6 +68,7 @@ function feedCursorTarget(
   if (painted && phase?.kind === 'holding') {
     const jump = Math.hypot(wire.x - painted.x, wire.y - painted.y)
     if (jump > HOLD_CURSOR_WIRE_JUMP_PX) {
+      smooth.jumpToTarget(wire.x, wire.y, nowMs)
       return {
         playerId,
         phase: 'holding',
@@ -73,14 +77,14 @@ function feedCursorTarget(
         paintedY: painted.y,
         wireX: wire.x,
         wireY: wire.y,
+        resync: true,
       }
     }
   }
   if (painted && phase?.kind === 'tracking') {
     const wireGap = Math.hypot(wire.x - painted.x, wire.y - painted.y)
     if (wireGap > TRACKING_RESYNC_GAP_PX) {
-      smooth.commitPresentedPose(nowMs)
-      smooth.setTarget(wire.x, wire.y, nowMs)
+      smooth.jumpToTarget(wire.x, wire.y, nowMs)
       return {
         playerId,
         phase: 'tracking',

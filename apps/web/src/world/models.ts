@@ -101,4 +101,10 @@ export type CursorTarget = {
    * Relay uses these to pair a held sample with the cursor at that time.
    */
   samples?: readonly { x: number; y: number; t: number }[]
+  /**
+   * Last cursor sample dropped as a one-tick jump. The next sample that is
+   * still outside the jump gate replaces the baseline; a sample that returns
+   * inside the gate clears this.
+   */
+  pendingJump?: { x: number; y: number }
 }
