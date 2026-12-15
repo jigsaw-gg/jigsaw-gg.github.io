@@ -38,6 +38,7 @@ export function emitRelayPosePairDiag(input: {
   offsetLocked: boolean
   offsetJustLocked: boolean
   pairMode: RelayPairMode
+  syncProfile?: string
   /** Held sample clock minus the cursor clock used for the pair. 0 when lerped. */
   pairSkewMs: number | undefined
 }): void {
@@ -80,6 +81,7 @@ export function emitRelayPosePairDiag(input: {
 
   event('presentation', 'game_relay_pose_pair_diag', {
     [GLUE_DIAG_MARKER_ATTR]: GLUE_DIAG_SESSION_MARKER,
+    syncProfile: input.syncProfile,
     ...(input.sessionId ? { [SESSION_ID_ATTR]: input.sessionId } : {}),
     remotePlayerId: input.playerId,
     pieceid: input.anchorId,

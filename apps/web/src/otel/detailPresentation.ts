@@ -1,6 +1,5 @@
-import { SESSION_ELAPSED_MS_ATTR } from './attrs.ts'
 import type { DetailAttrs, DetailPut } from './detailFormat.ts'
-import { flag, num, pairXY, player, session, str } from './detailFormat.ts'
+import { flag, num, pairXY, str } from './detailFormat.ts'
 
 export function fillPresentationDetails(
   operationName: string,
@@ -30,14 +29,17 @@ export function fillPresentationDetails(
       put(3, pairXY(a, 'wireX', 'wireY'))
       return true
     case 'game_relay_observer_lag':
-      put(1, `${str(a, 'kind') ?? 'observer'}: lag wire→paint`)
+      put(
+        1,
+        `${str(a, 'syncProfile') ?? 'relay'} ${str(a, 'kind') ?? 'observer'}: lag wire→paint`,
+      )
       put(
         2,
         `remote=${str(a, 'remotePlayerId') ?? '?'}${str(a, 'pieceid') ? ` piece=${str(a, 'pieceid')}` : ''}`,
       )
       put(
         3,
-        `msSinceWire=${str(a, 'msSinceWireApply') ?? '?'} gapPx=${str(a, 'wirePaintGapPx') ?? str(a, 'restGapPx') ?? '?'}`,
+        `msSinceWire=${str(a, 'msSinceWireApply') ?? '?'} gapPx=${str(a, 'wirePaintGapPx') ?? str(a, 'restGapPx') ?? '?'} cursorT=${str(a, 'wireClientTimeMs') ?? '?'} heldT=${str(a, 'heldClientTimeMs') ?? '?'}`,
       )
       return true
     case 'game_presentation_parking':
@@ -71,7 +73,7 @@ export function fillPresentationDetails(
       )
       put(
         2,
-        `${str(a, 'pairMode') ?? '?'} skew ${num(a, 'pairSkewMs') ?? num(a, 'clientTimeSkewMs') ?? '?'}ms cursor Δ${num(a, 'cursorMovedPx') ?? '?'} held Δ${num(a, 'heldMovedPx') ?? '?'}`,
+        `${str(a, 'syncProfile') ?? 'relay'} ${str(a, 'pairMode') ?? '?'} skew ${num(a, 'pairSkewMs') ?? num(a, 'clientTimeSkewMs') ?? '?'}ms cursor Δ${num(a, 'cursorMovedPx') ?? '?'} held Δ${num(a, 'heldMovedPx') ?? '?'}`,
       )
       put(3, pairXY(a, 'appliedOffsetX', 'appliedOffsetY'))
       return true
@@ -132,80 +134,6 @@ export function fillPresentationDetails(
           ? `rest ${pairXY(a, 'restX', 'restY')}`
           : undefined,
       )
-      return true
-
-    case 'cursor_local':
-      put(1, flag(a, 'hide') ? 'hide' : (pairXY(a, 'x', 'y') ?? 'cursor'))
-      put(2, player(a) ? `player=${player(a)}` : undefined)
-      return true
-    case 'piece_drag_start':
-      put(1, `drag start piece=${str(a, 'pieceId') ?? '?'}`)
-      put(
-        2,
-        `group=${str(a, 'group') ?? '?'} ${str(a, 'pointerType') ?? ''}`.trim(),
-      )
-      put(3, `cruise=${flag(a, 'cruise')}`)
-      return true
-    case 'piece_drag_end':
-      put(
-        1,
-        `drag end piece=${str(a, 'pieceId') ?? '?'} commit=${flag(a, 'commit')}`,
-      )
-      put(2, `group=${str(a, 'group') ?? '?'}`)
-      return true
-    case 'game_relay_cursor_uplink':
-      put(1, pairXY(a, 'x', 'y'))
-      put(2, player(a) ? `player=${player(a)}` : undefined)
-      put(3, str(a, SESSION_ELAPSED_MS_ATTR))
-      return true
-    case 'game_relay_held_uplink':
-      put(
-        1,
-        pairXY(a, 'heldX', 'heldY')
-          ? `held ${pairXY(a, 'heldX', 'heldY')}`
-          : 'held uplink',
-      )
-      put(2, `anchor=${num(a, 'anchorPieceIndex') ?? '?'}`)
-      put(3, str(a, SESSION_ELAPSED_MS_ATTR))
-      return true
-    case 'gamepad_install':
-      put(1, 'gamepad poller install')
-      return true
-    case 'gamepad_connected':
-      put(1, 'gamepad connected')
-      return true
-    case 'gamepad_ui_install':
-      put(1, 'gamepad UI nav install')
-      return true
-    case 'gamepad_ui_move_focus':
-      put(1, `focus ${str(a, 'direction') ?? '?'}`)
-      return true
-    case 'gamepad_ui_activate':
-      put(1, `activate ${str(a, 'tag') ?? 'element'}`)
-      put(2, str(a, 'className'))
-      return true
-
-    case 'game_claim_denied_local':
-      put(1, 'local claim denied')
-      put(2, `claimId=${num(a, 'clientClaimId') ?? '?'}`)
-      put(3, `denied=${num(a, 'denied') ?? '?'}`)
-      return true
-    case 'game_merge_denied_local':
-      put(1, 'local merge denied')
-      put(2, `mergeId=${num(a, 'clientMergeId') ?? '?'}`)
-      put(3, str(a, 'rejectReason'))
-      return true
-    case 'game_force_release':
-      put(1, 'force release (server)')
-      put(2, session(a) ? `session=${session(a)}` : undefined)
-      return true
-    case 'game_release_send':
-      put(1, `release send members=${num(a, 'memberCount') ?? '?'}`)
-      put(
-        2,
-        `tick=${str(a, 'lastWorldTickId') ?? '?'} boardRev=${str(a, 'lastBoardRev') ?? '?'}`,
-      )
-      put(3, str(a, 'pendingMinBoardRev'))
       return true
     default:
       return false

@@ -18,6 +18,12 @@ export type TickWireMeta = {
   receivedAtMs: number
 }
 
+/** Arrival clock for a PoseFanout datagram. Session elapsed stays on the reliable stream. */
+export type PoseDatagramWire = {
+  serverTimeMs: bigint
+  receivedAtMs: number
+}
+
 export type GameSyncSessionOptions = {
   /**
    * Unfocused play window: apply the latest tick at ~room rate (not rAF — rAF is
@@ -33,7 +39,7 @@ export type SyncHandlers = {
   onWelcome: (welcome: Welcome) => void
   onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
-  onPoseFanout: (fanout: PoseFanout) => void
+  onPoseFanout: (fanout: PoseFanout, wire?: PoseDatagramWire) => void
   onMissingUpdates: (reply: MissingUpdates) => void
   onClaimResult: (result: ClaimResult) => void
   onMergeResult: (result: MergeResult) => void

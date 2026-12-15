@@ -1,20 +1,18 @@
 import type { Tick } from '../../network/gen/game_pb.ts'
 import type { TickWireMeta } from '../../network/syncSession.ts'
-import {
-  event,
-  getServerSessionElapsedMs,
-  SESSION_ELAPSED_MS_ATTR,
-  SESSION_ID_ATTR,
-} from '../../otel/index.ts'
+import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
 import { isDevModeEnabled } from '../../core/devMode.ts'
-import { playWindowInactive } from '../../core/tabVisibility.ts'
 import { recordServerTickApplied } from '../../dev/tickIngressStats.ts'
 import { sampleToPacket } from '../motionCodec.ts'
 import { pieceWireRevIsStale } from '../applyTick.ts'
 import { recordWireTraceSamples } from '../../world/wireTraceBuffer.ts'
 import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
-import { RELAY_LAG_AT_TICK_MS, WIRE_JUMP_OTEL_MIN_MS } from './constants.ts'
+import { WIRE_JUMP_OTEL_MIN_MS } from './constants.ts'
 import { tickPlayers } from './playerPackets.ts'
+import {
+  noteAppliedPlayerPoses,
+  noteReliableTickIngress,
+} from './poseIngress.ts'
 import type { WorldRun } from './runtime.ts'
 import type { AcceptedTick } from './tickAccept.ts'
 
@@ -142,96 +140,25 @@ export function projectWorldTick(
     }
   }
 
-  if (run.remoteSync.profile === 'relay' && wire) {
+  if (wire) {
     const envelopeSessionElapsedMs = Number(wire.sessionElapsedMs)
-    const serverTimeMs = Number(wire.serverTimeMs)
-    const interArrivalMs =
-      run.lastRelayTickReceivedAtMs > 0
-        ? Math.round(accepted.tickNow - run.lastRelayTickReceivedAtMs)
-        : undefined
-    run.lastRelayTickReceivedAtMs = accepted.tickNow
-    event('networking', 'game_relay_tick_ingress', {
-      [SESSION_ID_ATTR]: run.sessionId,
-      tickId: Number(accepted.tid),
-      boardRev: Number(accepted.boardRev),
-      interArrivalMs,
-      [SESSION_ELAPSED_MS_ATTR]: envelopeSessionElapsedMs,
-      serverTimeMs,
+    noteReliableTickIngress(run, {
+      tickId: accepted.tid,
+      boardRev: accepted.boardRev,
+      nowMs: accepted.tickNow,
       playerPoseCount: tick.players.length,
+      envelopeSessionElapsedMs,
+      serverTimeMs: Number(wire.serverTimeMs),
     })
-
-    for (const pose of tick.players) {
-      if (pose.playerId === run.playerRef.current.id) continue
-      if (!pose.cursor || pose.cursor.hide) continue
-      const pkt = sampleToPacket(pose.cursor)
-      run.relayWireMetaByPlayer.set(pose.playerId, {
+    if (!run.motionOnDatagram) {
+      noteAppliedPlayerPoses(run, {
+        players: tick.players,
         tickId: accepted.tid,
+        nowMs: accepted.tickNow,
         receivedAtMs: wire.receivedAtMs,
         envelopeSessionElapsedMs,
-        serverTimeMs,
-        cursorClientTimeMs: pose.cursor.clientTimeMs || undefined,
-        wireX: pkt.x,
-        wireY: pkt.y,
-        cursorMotionStale: pose.cursorMotionStale,
-        heldMotionStale: pose.heldMotionStale,
+        serverTimeMs: Number(wire.serverTimeMs),
       })
-      event('networking', 'game_relay_wire_cursor', {
-        [SESSION_ID_ATTR]: run.sessionId,
-        tickId: Number(accepted.tid),
-        remotePlayerId: pose.playerId,
-        [SESSION_ELAPSED_MS_ATTR]: envelopeSessionElapsedMs,
-        serverTimeMs,
-        cursorClientTimeMs: pose.cursor.clientTimeMs || undefined,
-        wireX: Math.round(pkt.x * 10) / 10,
-        wireY: Math.round(pkt.y * 10) / 10,
-        cursorMotionStale: pose.cursorMotionStale,
-        heldMotionStale: pose.heldMotionStale,
-      })
-
-      const prevWireMeta = run.relayWireMetaByPlayer.get(pose.playerId)
-      const wireCursorStaleMs = prevWireMeta
-        ? Math.round(accepted.tickNow - prevWireMeta.receivedAtMs)
-        : undefined
-
-      if (playWindowInactive()) {
-        const lagKey = `cursor_at_tick:${pose.playerId}`
-        const lastLag = run.lastRelayLagAtTick.get(lagKey) ?? 0
-        if (accepted.tickNow - lastLag >= RELAY_LAG_AT_TICK_MS) {
-          run.lastRelayLagAtTick.set(lagKey, accepted.tickNow)
-          const smooth = run.remoteCursorSmoothRef.current.get(pose.playerId)
-          const painted = smooth?.paintedPose()
-          const wirePaintGapPx = painted
-            ? Math.round(
-                Math.hypot(pkt.x - painted.x, pkt.y - painted.y) * 10,
-              ) / 10
-            : undefined
-          const sessionNow = getServerSessionElapsedMs(accepted.tickNow)
-          const msSinceWireApply = wireCursorStaleMs
-          const sessionElapsedSinceWireMs =
-            sessionNow !== null
-              ? Math.round(sessionNow - envelopeSessionElapsedMs)
-              : undefined
-          event('presentation', 'game_relay_observer_lag', {
-            kind: 'cursor_at_tick',
-            [SESSION_ID_ATTR]: run.sessionId,
-            remotePlayerId: pose.playerId,
-            tickId: Number(accepted.tid),
-            msSinceWireApply,
-            sessionElapsedSinceWireMs,
-            wireClientTimeMs: pose.cursor.clientTimeMs || undefined,
-            wireApplySessionElapsedMs: envelopeSessionElapsedMs,
-            paintSessionElapsedMs: sessionNow ?? undefined,
-            wireX: Math.round(pkt.x * 10) / 10,
-            wireY: Math.round(pkt.y * 10) / 10,
-            paintedX: painted ? Math.round(painted.x * 10) / 10 : undefined,
-            paintedY: painted ? Math.round(painted.y * 10) / 10 : undefined,
-            wirePaintGapPx,
-            wireCursorStaleMs,
-            cursorMotionStale: pose.cursorMotionStale,
-            heldMotionStale: pose.heldMotionStale,
-          })
-        }
-      }
     }
   }
   recordServerTickApplied(accepted.tickNow)

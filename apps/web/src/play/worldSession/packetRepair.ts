@@ -4,6 +4,8 @@ import type {
   PlayerPose,
   PoseFanout,
 } from '../../network/gen/game_pb.ts'
+import type { PoseDatagramWire } from '../../network/syncTypes.ts'
+import { getServerSessionElapsedMs } from '../../otel/index.ts'
 import {
   WorldPacketRepair,
   type PoseRepair,
@@ -11,6 +13,7 @@ import {
 import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
 import { recordRecoveredWireCursors } from '../../world/wireTraceBuffer.ts'
 import { tickPlayers } from './playerPackets.ts'
+import { noteAppliedPlayerPoses } from './poseIngress.ts'
 import type { WorldRun } from './runtime.ts'
 
 export function startPosePacketRepair(run: WorldRun): WorldPacketRepair {
@@ -26,7 +29,11 @@ export function onMissingUpdates(run: WorldRun, reply: MissingUpdates): void {
   run.packetRepair?.takeReply(reply)
 }
 
-export function onPoseFanout(run: WorldRun, fanout: PoseFanout): void {
+export function onPoseFanout(
+  run: WorldRun,
+  fanout: PoseFanout,
+  wire?: PoseDatagramWire,
+): void {
   const packetId = fanout.packetId
   const ready = Boolean(run.builtRef.current && run.restingRef.current)
   if (packetId > 0n) run.packetRepair?.observe(packetId)
@@ -48,7 +55,14 @@ export function onPoseFanout(run: WorldRun, fanout: PoseFanout): void {
     return true
   })
   if (players.length === 0) return
-  applyLivePoses(run, players)
+  const now = performance.now()
+  applyLivePoses(run, players, {
+    tickId: fanout.tickId,
+    nowMs: now,
+    receivedAtMs: wire?.receivedAtMs ?? now,
+    serverTimeMs: wire ? Number(wire.serverTimeMs) : 0,
+    envelopeSessionElapsedMs: getServerSessionElapsedMs(now) ?? undefined,
+  })
 }
 
 export function applyPoseRepair(run: WorldRun, repair: PoseRepair): boolean {
@@ -60,7 +74,14 @@ export function applyPoseRepair(run: WorldRun, repair: PoseRepair): boolean {
     return true
   })
   if (fresh.length > 0) {
-    applyLivePoses(run, fresh)
+    const now = performance.now()
+    applyLivePoses(run, fresh, {
+      tickId: run.lastPoseTickId,
+      nowMs: now,
+      receivedAtMs: now,
+      serverTimeMs: undefined,
+      envelopeSessionElapsedMs: getServerSessionElapsedMs(now) ?? undefined,
+    })
     if (isDevModeEnabled()) {
       recordRecoveredWireCursors({
         buffer: run.wireTraceBuffer,
@@ -88,11 +109,21 @@ export function coverPoseHoles(
   run.packetRepair?.coverThrough(latest)
 }
 
-function applyLivePoses(run: WorldRun, players: readonly PlayerPose[]): void {
+function applyLivePoses(
+  run: WorldRun,
+  players: readonly PlayerPose[],
+  ingress: {
+    tickId: bigint
+    nowMs: number
+    receivedAtMs: number
+    serverTimeMs: number | undefined
+    envelopeSessionElapsedMs: number | undefined
+  },
+): void {
   const geo = run.builtRef.current
   const resting = run.restingRef.current
   if (!geo || !resting) return
-  const now = performance.now()
+  const now = ingress.nowMs
   const heldBefore = run.remoteHeldRef.current
   const { nextCursors, nextHeld } = run.remoteSync.applyTickMaps({
     localPlayerId: run.playerRef.current.id,
@@ -139,4 +170,12 @@ function applyLivePoses(run: WorldRun, players: readonly PlayerPose[]): void {
       }
     }
   }
+  noteAppliedPlayerPoses(run, {
+    players,
+    tickId: ingress.tickId,
+    nowMs: ingress.nowMs,
+    receivedAtMs: ingress.receivedAtMs,
+    envelopeSessionElapsedMs: ingress.envelopeSessionElapsedMs,
+    serverTimeMs: ingress.serverTimeMs,
+  })
 }

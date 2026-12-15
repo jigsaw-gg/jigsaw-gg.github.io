@@ -1,5 +1,6 @@
 import type { DetailAttrs } from './detailFormat.ts'
 import { fillLobbyDetails } from './detailLobby.ts'
+import { fillLocalPlayDetails } from './detailLocalPlay.ts'
 import { fillPresentationDetails } from './detailPresentation.ts'
 import { fillSessionDetails } from './detailSession.ts'
 
@@ -21,6 +22,7 @@ export function spanDetails(
   if (fillLobbyDetails(operationName, a, put)) return out
   if (fillSessionDetails(operationName, a, put)) return out
   if (fillPresentationDetails(operationName, a, put)) return out
+  if (fillLocalPlayDetails(operationName, a, put)) return out
   put(1, operationName)
   return out
 }

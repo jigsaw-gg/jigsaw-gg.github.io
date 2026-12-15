@@ -37,7 +37,10 @@ export function handleMotion(io: SyncIo, bytes: Uint8Array): void {
     return
   }
   if (datagram.body.case !== 'poses') return
-  io.handlers.onPoseFanout(datagram.body.value)
+  io.handlers.onPoseFanout(datagram.body.value, {
+    serverTimeMs: datagram.timeMs,
+    receivedAtMs: performance.now(),
+  })
 }
 
 export function startHeartbeat(io: SyncIo): void {

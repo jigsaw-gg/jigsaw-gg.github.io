@@ -56,4 +56,5 @@ export type RemoteTickInput = {
   nowMs?: number
   /** False on a WebTransport board tick: cursors arrive as datagrams. */
   feedCursors?: boolean
+  sessionId?: string
 }

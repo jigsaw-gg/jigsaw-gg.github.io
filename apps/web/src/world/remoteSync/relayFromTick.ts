@@ -174,6 +174,7 @@ export function applyRelayRemoteTickMaps(input: {
         offsetJustLocked,
         pairMode,
         pairSkewMs,
+        syncProfile: 'relay',
       })
     }
 

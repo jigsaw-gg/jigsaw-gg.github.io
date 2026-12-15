@@ -74,42 +74,42 @@ export function observeRemotePaint(
       })
     }
 
-    if (run.remoteSync.profile === 'relay') {
-      const lagKey = `cursor:${pose.id}`
-      const lastLag = run.lastRelayObserverLagOtelAt.get(lagKey) ?? 0
-      if (now - lastLag >= CURSOR_OTEL_MIN_MS) {
-        run.lastRelayObserverLagOtelAt.set(lagKey, now)
-        const meta = run.relayWireMetaByPlayer.get(pose.id)
-        const sessionNow = getServerSessionElapsedMs(now)
-        const wirePaintGapPx = wire
-          ? Math.round(Math.hypot(wire.x - pose.x, wire.y - pose.y) * 10) / 10
+    const lagKey = `cursor:${pose.id}`
+    const lastLag = run.lastRelayObserverLagOtelAt.get(lagKey) ?? 0
+    if (now - lastLag >= CURSOR_OTEL_MIN_MS) {
+      run.lastRelayObserverLagOtelAt.set(lagKey, now)
+      const meta = run.relayWireMetaByPlayer.get(pose.id)
+      const sessionNow = getServerSessionElapsedMs(now)
+      const wirePaintGapPx = wire
+        ? Math.round(Math.hypot(wire.x - pose.x, wire.y - pose.y) * 10) / 10
+        : undefined
+      const msSinceWireApply = meta
+        ? Math.round(now - meta.receivedAtMs)
+        : undefined
+      const sessionElapsedSinceWireMs =
+        meta && sessionNow !== null
+          ? Math.round(sessionNow - meta.envelopeSessionElapsedMs)
           : undefined
-        const msSinceWireApply = meta
-          ? Math.round(now - meta.receivedAtMs)
-          : undefined
-        const sessionElapsedSinceWireMs =
-          meta && sessionNow !== null
-            ? Math.round(sessionNow - meta.envelopeSessionElapsedMs)
-            : undefined
-        event('presentation', 'game_relay_observer_lag', {
-          kind: 'cursor',
-          [SESSION_ID_ATTR]: run.sessionId,
-          remotePlayerId: pose.id,
-          tickId: meta ? Number(meta.tickId) : undefined,
-          msSinceWireApply,
-          sessionElapsedSinceWireMs,
-          wireClientTimeMs: meta?.cursorClientTimeMs,
-          wireApplySessionElapsedMs: meta?.envelopeSessionElapsedMs,
-          paintSessionElapsedMs: sessionNow ?? undefined,
-          wireX: wire ? Math.round(wire.x * 10) / 10 : undefined,
-          wireY: wire ? Math.round(wire.y * 10) / 10 : undefined,
-          paintedX: Math.round(pose.x * 10) / 10,
-          paintedY: Math.round(pose.y * 10) / 10,
-          wirePaintGapPx,
-          cursorMotionStale: meta?.cursorMotionStale,
-          heldMotionStale: meta?.heldMotionStale,
-        })
-      }
+      event('presentation', 'game_relay_observer_lag', {
+        kind: 'cursor',
+        [SESSION_ID_ATTR]: run.sessionId,
+        syncProfile: run.remoteSync.profile,
+        remotePlayerId: pose.id,
+        tickId: meta ? Number(meta.tickId) : undefined,
+        msSinceWireApply,
+        sessionElapsedSinceWireMs,
+        wireClientTimeMs: meta?.cursorClientTimeMs,
+        heldClientTimeMs: meta?.heldClientTimeMs,
+        wireApplySessionElapsedMs: meta?.envelopeSessionElapsedMs,
+        paintSessionElapsedMs: sessionNow ?? undefined,
+        wireX: wire ? Math.round(wire.x * 10) / 10 : undefined,
+        wireY: wire ? Math.round(wire.y * 10) / 10 : undefined,
+        paintedX: Math.round(pose.x * 10) / 10,
+        paintedY: Math.round(pose.y * 10) / 10,
+        wirePaintGapPx,
+        cursorMotionStale: meta?.cursorMotionStale,
+        heldMotionStale: meta?.heldMotionStale,
+      })
     }
   }
 
@@ -153,40 +153,40 @@ export function observeRemotePaint(
         offsetX: Math.round(pose.offsetX * 10) / 10,
         offsetY: Math.round(pose.offsetY * 10) / 10,
       })
-      if (run.remoteSync.profile === 'relay') {
-        const lagKey = `held:${pose.playerId}:${pose.anchorId}`
-        const lastLag = run.lastRelayObserverLagOtelAt.get(lagKey) ?? 0
-        if (now - lastLag >= CURSOR_OTEL_MIN_MS) {
-          run.lastRelayObserverLagOtelAt.set(lagKey, now)
-          const meta = run.relayWireMetaByPlayer.get(pose.playerId)
-          const sessionNow = getServerSessionElapsedMs(now)
-          const msSinceWireApply = meta
-            ? Math.round(now - meta.receivedAtMs)
+      const lagKey = `held:${pose.playerId}:${pose.anchorId}`
+      const lastLag = run.lastRelayObserverLagOtelAt.get(lagKey) ?? 0
+      if (now - lastLag >= CURSOR_OTEL_MIN_MS) {
+        run.lastRelayObserverLagOtelAt.set(lagKey, now)
+        const meta = run.relayWireMetaByPlayer.get(pose.playerId)
+        const sessionNow = getServerSessionElapsedMs(now)
+        const msSinceWireApply = meta
+          ? Math.round(now - meta.receivedAtMs)
+          : undefined
+        const sessionElapsedSinceWireMs =
+          meta && sessionNow !== null
+            ? Math.round(sessionNow - meta.envelopeSessionElapsedMs)
             : undefined
-          const sessionElapsedSinceWireMs =
-            meta && sessionNow !== null
-              ? Math.round(sessionNow - meta.envelopeSessionElapsedMs)
-              : undefined
-          event('presentation', 'game_relay_observer_lag', {
-            kind: 'held_piece',
-            [SESSION_ID_ATTR]: run.sessionId,
-            remotePlayerId: pose.playerId,
-            pieceid: pose.anchorId,
-            presentationPhase: pose.presentationPhase,
-            tickId: meta ? Number(meta.tickId) : undefined,
-            msSinceWireApply,
-            sessionElapsedSinceWireMs,
-            wireClientTimeMs: meta?.cursorClientTimeMs,
-            wireApplySessionElapsedMs: meta?.envelopeSessionElapsedMs,
-            paintSessionElapsedMs: sessionNow ?? undefined,
-            paintedX: Math.round(pose.x * 10) / 10,
-            paintedY: Math.round(pose.y * 10) / 10,
-            restGapPx: Math.round(pose.gapPx * 10) / 10,
-            glueGapPx: Math.round(pose.glueGapPx * 10) / 10,
-            cursorMotionStale: meta?.cursorMotionStale,
-            heldMotionStale: meta?.heldMotionStale,
-          })
-        }
+        event('presentation', 'game_relay_observer_lag', {
+          kind: 'held_piece',
+          [SESSION_ID_ATTR]: run.sessionId,
+          syncProfile: run.remoteSync.profile,
+          remotePlayerId: pose.playerId,
+          pieceid: pose.anchorId,
+          presentationPhase: pose.presentationPhase,
+          tickId: meta ? Number(meta.tickId) : undefined,
+          msSinceWireApply,
+          sessionElapsedSinceWireMs,
+          wireClientTimeMs: meta?.cursorClientTimeMs,
+          heldClientTimeMs: meta?.heldClientTimeMs,
+          wireApplySessionElapsedMs: meta?.envelopeSessionElapsedMs,
+          paintSessionElapsedMs: sessionNow ?? undefined,
+          paintedX: Math.round(pose.x * 10) / 10,
+          paintedY: Math.round(pose.y * 10) / 10,
+          restGapPx: Math.round(pose.gapPx * 10) / 10,
+          glueGapPx: Math.round(pose.glueGapPx * 10) / 10,
+          cursorMotionStale: meta?.cursorMotionStale,
+          heldMotionStale: meta?.heldMotionStale,
+        })
       }
       if (
         pose.presentationPhase === 'holding' &&

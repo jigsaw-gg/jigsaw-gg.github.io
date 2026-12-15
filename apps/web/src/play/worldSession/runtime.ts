@@ -40,6 +40,7 @@ export type RelayRemoteWireMeta = {
   envelopeSessionElapsedMs: number
   serverTimeMs: number
   cursorClientTimeMs?: number
+  heldClientTimeMs?: number
   wireX: number
   wireY: number
   cursorMotionStale: boolean

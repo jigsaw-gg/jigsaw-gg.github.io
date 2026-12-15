@@ -1,6 +1,7 @@
 import { grabOffsetTrustworthy } from '../grabPresentation.ts'
 import { idFromIndex, pieceIndex } from '../groups/layout.ts'
 import type { RemoteHeld } from '../models.ts'
+import { emitRelayPosePairDiag } from '../remoteSync/relayPosePairDiag.ts'
 import type { RemoteTickInput } from './types.ts'
 
 export function syncRemoteHeld(
@@ -93,6 +94,33 @@ export function syncRemoteHeld(
       offsetX = 0
       offsetY = 0
       offsetReady = false
+    }
+
+    if (heldPacket && cursorPacket && !cursorPacket.hide && !heldPacket.hide) {
+      const offsetLocked = Boolean(holdingPhase && prev)
+      const pairSkewMs =
+        pose?.cursorClientTimeMs != null && pose.heldClientTimeMs != null
+          ? pose.heldClientTimeMs - pose.cursorClientTimeMs
+          : undefined
+      emitRelayPosePairDiag({
+        sessionId: input.sessionId,
+        syncProfile: 'repaired',
+        playerId,
+        anchorId,
+        prev,
+        prevCursor: input.prevCursors.get(playerId),
+        cursor: cursorPacket,
+        held: heldPacket,
+        cursorClientTimeMs: pose?.cursorClientTimeMs,
+        heldClientTimeMs: pose?.heldClientTimeMs,
+        trustworthy: Boolean(trustOffset),
+        appliedOffsetX: offsetX,
+        appliedOffsetY: offsetY,
+        offsetLocked,
+        offsetJustLocked: offsetLocked && existingPhase?.kind !== 'holding',
+        pairMode: offsetLocked ? 'locked' : 'wait',
+        pairSkewMs,
+      })
     }
 
     nextHeld.set(playerId, {

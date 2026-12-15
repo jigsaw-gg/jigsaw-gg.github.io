@@ -81,7 +81,7 @@ export function fillSessionWireDetails(
       put(3, `kept=${num(a, 'keptPieces') ?? '?'}`)
       return true
     case 'game_relay_tick_ingress':
-      put(1, 'relay tick ingress')
+      put(1, `${str(a, 'syncProfile') ?? 'relay'} tick ingress`)
       put(2, `tick=${num(a, 'tickId') ?? '?'} rev=${num(a, 'boardRev') ?? '?'}`)
       put(
         3,
@@ -104,11 +104,11 @@ export function fillSessionWireDetails(
       put(1, pairXY(a, 'wireX', 'wireY'))
       put(
         2,
-        `remote=${str(a, 'remotePlayerId') ?? '?'} tick=${num(a, 'tickId') ?? '?'}`,
+        `${str(a, 'syncProfile') ?? 'relay'} remote=${str(a, 'remotePlayerId') ?? '?'} Δ${str(a, 'interArrivalMs') ?? '?'}ms`,
       )
       put(
         3,
-        `cursorStale=${flag(a, 'cursorMotionStale')} heldStale=${flag(a, 'heldMotionStale')}`,
+        `cursorT=${str(a, 'cursorClientTimeMs') ?? '?'} heldT=${str(a, 'heldClientTimeMs') ?? '?'}`,
       )
       return true
     case 'relay_connect':
