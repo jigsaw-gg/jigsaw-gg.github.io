@@ -209,6 +209,10 @@ enum VisualScenario {
   // Pointer starts at the left-top piece and loops, quickly:
   // right-top, left-bottom, right-bottom, then left-top again.
   VISUAL_SCENARIO_ZIG_ZAG = 3;
+  // Claims the left-top piece and drags it to the center. The cursor sample
+  // is 80ms ahead of the held sample, so subtracting the two poses on one
+  // tick locks the wrong grab offset. The piece is released at the center.
+  VISUAL_SCENARIO_GRAB_SKEW = 4;
 }
 
 message CreateGameResponse {

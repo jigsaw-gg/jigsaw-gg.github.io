@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::script::{
-    BoardGeom, HOLD_MS, PACKET_LOSS_MOVE_MS, SINE_MS, ScriptPose, ZIG_LEG_MS, board_geom, script,
+    BoardGeom, GRAB_MOVE_MS, GRAB_SKEW_MS, HOLD_MS, PACKET_LOSS_MOVE_MS, SINE_MS, ScriptPose,
+    ZIG_LEG_MS, board_geom, script,
 };
 use super::{ScenarioDriver, known_code};
 use crate::game::constants::MOTION_Q;
@@ -41,6 +42,8 @@ fn unknown_codes_are_not_scenarios() {
     assert!(ScenarioDriver::from_code(0).is_none());
     assert!(ScenarioDriver::from_code(1).is_some());
     assert_eq!(known_code(VisualScenario::ZigZag as i32), 3);
+    assert_eq!(known_code(VisualScenario::GrabSkew as i32), 4);
+    assert!(ScenarioDriver::from_code(4).is_some());
 }
 
 #[test]
@@ -145,4 +148,39 @@ fn zig_zag_visits_corners_then_repeats() {
     let mid_leg = at(0.5);
     assert!(mid_leg.x > geom.left_top.0 && mid_leg.x < geom.right_top.0);
     assert!(mid_leg.vx.abs() > 1.0);
+}
+
+#[test]
+fn grab_skew_keeps_the_piece_behind_the_cursor() {
+    let geom = layout();
+    let start = script(VisualScenario::GrabSkew, &geom, 0.0);
+    let opening = start.grab.expect("grab");
+    assert!(opening.claim);
+    assert!(!opening.release);
+    assert!(opening.held.is_none());
+    assert_eq!(opening.piece_index, geom.left_top_index);
+    assert!((start.x - geom.left_top.0).abs() < 1e-3);
+    let at_hold = script(VisualScenario::GrabSkew, &geom, HOLD_MS);
+    assert!(at_hold.grab.expect("still").held.is_none());
+
+    let elapsed = HOLD_MS + 500.0;
+    let cursor = script(VisualScenario::GrabSkew, &geom, elapsed);
+    let earlier = script(VisualScenario::GrabSkew, &geom, elapsed - GRAB_SKEW_MS);
+    let held = cursor.grab.expect("drag").held.expect("held knot");
+    assert!((held.x - earlier.x).abs() < 1e-2);
+    assert!((held.y - earlier.y).abs() < 1e-2);
+    let lead = (cursor.x - held.x).hypot(cursor.y - held.y);
+    assert!(lead > 8.0, "cursor lead {lead} px");
+    assert_eq!(held.client_time_ms, (elapsed - GRAB_SKEW_MS).round() as u32);
+
+    let done = script(
+        VisualScenario::GrabSkew,
+        &geom,
+        HOLD_MS + GRAB_MOVE_MS + GRAB_SKEW_MS,
+    );
+    let end = done.grab.expect("release");
+    assert!(end.release);
+    assert!(!end.claim);
+    assert!((done.x - geom.center.0).abs() < 1e-2);
+    assert!((done.y - geom.center.1).abs() < 1e-2);
 }

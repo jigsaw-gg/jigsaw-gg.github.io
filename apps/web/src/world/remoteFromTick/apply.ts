@@ -19,7 +19,7 @@ export function applyRemoteTickMaps(input: RemoteTickInput): {
   const rejectedWireIngress: WireTickIngressReject[] = []
   const now = input.nowMs ?? performance.now()
   const nextCursors = ingestWireCursors(input, rejectedWireIngress)
-  const nextHeld = syncRemoteHeld(input)
+  const nextHeld = syncRemoteHeld({ ...input, liveCursors: nextCursors })
   if (input.feedCursors === false) {
     return { nextCursors, nextHeld, rejectedWireCursors, rejectedWireIngress }
   }

@@ -13,6 +13,7 @@ import type {
   RemoteHeld,
   RemotePresentationPhase,
 } from '../models.ts'
+import { extendCursorHistory } from '../remoteSync/posePair.ts'
 import type {
   TickPlayerPose,
   WireCursorReject,
@@ -105,24 +106,43 @@ export function ingestWireCursors(
     if (pose.playerId === input.localPlayerId) continue
     if (!pose.cursor) continue
     const packet = pose.cursor
+    const prev = nextCursors.get(pose.playerId)
     const raw: CursorTarget = {
       x: packet.x,
       y: packet.y,
       hide: packet.hide,
+      vx: packet.vx,
+      vy: packet.vy,
+      ax: packet.ax,
+      ay: packet.ay,
+      samples: prev?.samples,
     }
     const phase = input.presentation.get(pose.playerId)?.kind
     const maxJump =
-      phase === 'holding'
+      phase === 'holding' || phase === 'offset_pending'
         ? WIRE_TICK_CURSOR_JUMP_HOLDING_PX
         : WIRE_TICK_CURSOR_JUMP_PX
     const { wire, rejected } = acceptWireCursorSample(
       pose.playerId,
-      nextCursors.get(pose.playerId),
+      prev,
       raw,
       maxJump,
     )
     if (rejected) rejectedWireIngress.push(rejected)
-    nextCursors.set(pose.playerId, wire)
+    const samples = packet.hide
+      ? []
+      : rejected
+        ? wire.samples
+        : extendCursorHistory(prev?.samples, packet, pose.cursorClientTimeMs)
+    nextCursors.set(pose.playerId, {
+      ...wire,
+      vx: rejected ? wire.vx : packet.vx,
+      vy: rejected ? wire.vy : packet.vy,
+      ax: rejected ? wire.ax : packet.ax,
+      ay: rejected ? wire.ay : packet.ay,
+      samples,
+      wireAtMs: rejected ? wire.wireAtMs : input.nowMs,
+    })
   }
   return nextCursors
 }
@@ -150,7 +170,11 @@ export function driveCursorSmoothers(
 
     let phase = input.presentation.get(playerId)
     if (nextHeld.has(playerId)) {
-      if (phase?.kind !== 'approaching_grab' && phase?.kind !== 'holding') {
+      if (
+        phase?.kind !== 'approaching_grab' &&
+        phase?.kind !== 'offset_pending' &&
+        phase?.kind !== 'holding'
+      ) {
         phase = { kind: 'holding' }
         input.presentation.set(playerId, phase)
       }

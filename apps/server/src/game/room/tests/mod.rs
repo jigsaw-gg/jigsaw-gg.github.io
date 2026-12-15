@@ -240,3 +240,53 @@ fn visual_scenario_waits_for_a_pointer_then_places_the_bot() {
     assert!((x - geom.left_top.0).abs() < 0.05);
     assert!((y - geom.left_top.1).abs() < 0.05);
 }
+
+#[test]
+fn grab_skew_claims_before_the_held_sample() {
+    use super::tick::tick_once;
+    use crate::game::scenario::{SCENARIO_BOT_ID, ScenarioDriver, board_geom};
+    use crate::proto::game::v1::{CursorUpdate, MotionSample, VisualScenario};
+
+    let mut st = room(false);
+    st.scenario = ScenarioDriver::from_code(VisualScenario::GrabSkew as i32);
+    let mut world = attach_world(&mut st, "human");
+    let _ = world_ticks(&mut world);
+    send(
+        &mut st,
+        "human",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 64,
+                y_q: 64,
+                client_time_ms: 10,
+                ..Default::default()
+            }),
+        }),
+    );
+    st.scenario.as_mut().unwrap().expire_delay_for_test();
+    tick_once(&mut st);
+    let ticks = world_ticks(&mut world);
+    let tick = ticks.last().expect("tick after the delay");
+    let geom = board_geom(&st.board.pieces, st.cell_w, st.cell_h);
+    let hold = tick
+        .holdings
+        .iter()
+        .find(|h| h.player_id == SCENARIO_BOT_ID)
+        .expect("bot claim");
+    assert_eq!(hold.anchor_piece_index, geom.left_top_index);
+    let pose = tick
+        .players
+        .iter()
+        .find(|p| p.player_id == SCENARIO_BOT_ID)
+        .expect("bot pose");
+    let cursor = pose.cursor.as_ref().unwrap();
+    assert!(!cursor.hide);
+    let x = cursor.x_q as f32 / MOTION_Q as f32;
+    let y = cursor.y_q as f32 / MOTION_Q as f32;
+    assert!((x - geom.left_top.0).abs() < 0.05);
+    assert!((y - geom.left_top.1).abs() < 0.05);
+    let held = pose.held.as_ref().unwrap();
+    assert!(held.hide, "held sample waits until the drag");
+}

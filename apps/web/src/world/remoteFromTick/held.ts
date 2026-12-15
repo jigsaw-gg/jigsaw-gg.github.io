@@ -1,7 +1,14 @@
 import { grabOffsetTrustworthy } from '../grabPresentation.ts'
 import { idFromIndex, pieceIndex } from '../groups/layout.ts'
 import type { RemoteHeld } from '../models.ts'
-import { emitRelayPosePairDiag } from '../remoteSync/relayPosePairDiag.ts'
+import {
+  emitRelayPosePairDiag,
+  type RelayPairMode,
+} from '../remoteSync/relayPosePairDiag.ts'
+import {
+  matchHeldToCursor,
+  OFFSET_PENDING_FALLBACK_MS,
+} from '../remoteSync/posePair.ts'
 import type { RemoteTickInput } from './types.ts'
 
 export function syncRemoteHeld(
@@ -55,53 +62,47 @@ export function syncRemoteHeld(
     const heldPacket = pose?.held && !pose.held.hide ? pose.held : null
     const anchorId = idFromIndex(anchorIndex, input.cols)
     const existingPhase = input.presentation.get(playerId)
-    const approach =
-      existingPhase?.kind === 'approaching_grab' ? existingPhase : null
+    const pendingSince =
+      existingPhase?.kind === 'offset_pending'
+        ? existingPhase.sinceMs
+        : (input.nowMs ?? 0)
+    const waitedMs = (input.nowMs ?? 0) - pendingSince
 
     let offsetX = prev?.offsetX ?? 0
     let offsetY = prev?.offsetY ?? 0
-    let offsetReady = approach?.offsetReady ?? false
-
-    const trustOffset =
-      heldPacket &&
-      cursorPacket &&
-      grabOffsetTrustworthy(heldPacket, cursorPacket)
-
-    const holdingPhase =
-      existingPhase?.kind === 'holding' ||
-      input.presentation.get(playerId)?.kind === 'holding'
-
-    if (holdingPhase && prev) {
-      offsetX = prev.offsetX
-      offsetY = prev.offsetY
-    } else if (trustOffset) {
-      offsetX = heldPacket.x - cursorPacket.x
-      offsetY = heldPacket.y - cursorPacket.y
-      offsetReady = true
-    } else if (approach) {
-      offsetX = approach.offsetX
-      offsetY = approach.offsetY
-    } else if (
-      input.prevHeld.has(playerId) &&
-      heldPacket &&
-      cursorPacket &&
-      !cursorPacket.hide &&
-      !heldPacket.hide
-    ) {
-      offsetX = heldPacket.x - cursorPacket.x
-      offsetY = heldPacket.y - cursorPacket.y
-    } else if (!input.prevHeld.has(playerId)) {
-      offsetX = 0
-      offsetY = 0
-      offsetReady = false
+    let offsetLocked = prev?.offsetLocked === true
+    const pairVisible = Boolean(
+      heldPacket && cursorPacket && !cursorPacket.hide && !heldPacket.hide,
+    )
+    let pairMode: RelayPairMode = offsetLocked ? 'locked' : 'wait'
+    let pairSkewMs: number | undefined
+    if (!offsetLocked && pairVisible && heldPacket && cursorPacket && pose) {
+      const matched = matchHeldToCursor({
+        samples: (input.liveCursors ?? input.prevCursors).get(playerId)
+          ?.samples,
+        heldT: pose.heldClientTimeMs,
+        cursorT: pose.cursorClientTimeMs,
+        cursor: cursorPacket,
+        held: heldPacket,
+        allowLoose: waitedMs >= OFFSET_PENDING_FALLBACK_MS,
+      })
+      if (matched) {
+        offsetX = heldPacket.x - matched.x
+        offsetY = heldPacket.y - matched.y
+        offsetLocked = true
+        pairMode = matched.mode
+        pairSkewMs = matched.skewMs
+      }
     }
+    const offsetJustLocked = prev?.offsetLocked !== true && offsetLocked
+    const trustworthy = Boolean(
+      pairVisible &&
+      heldPacket &&
+      cursorPacket &&
+      grabOffsetTrustworthy(heldPacket, cursorPacket),
+    )
 
-    if (heldPacket && cursorPacket && !cursorPacket.hide && !heldPacket.hide) {
-      const offsetLocked = Boolean(holdingPhase && prev)
-      const pairSkewMs =
-        pose?.cursorClientTimeMs != null && pose.heldClientTimeMs != null
-          ? pose.heldClientTimeMs - pose.cursorClientTimeMs
-          : undefined
+    if (pairVisible && heldPacket && cursorPacket) {
       emitRelayPosePairDiag({
         sessionId: input.sessionId,
         syncProfile: 'repaired',
@@ -113,12 +114,12 @@ export function syncRemoteHeld(
         held: heldPacket,
         cursorClientTimeMs: pose?.cursorClientTimeMs,
         heldClientTimeMs: pose?.heldClientTimeMs,
-        trustworthy: Boolean(trustOffset),
+        trustworthy,
         appliedOffsetX: offsetX,
         appliedOffsetY: offsetY,
         offsetLocked,
-        offsetJustLocked: offsetLocked && existingPhase?.kind !== 'holding',
-        pairMode: offsetLocked ? 'locked' : 'wait',
+        offsetJustLocked,
+        pairMode,
         pairSkewMs,
       })
     }
@@ -129,27 +130,14 @@ export function syncRemoteHeld(
       members,
       offsetX,
       offsetY,
+      offsetLocked,
     })
-    if (approach) {
-      input.presentation.set(playerId, {
-        ...approach,
-        offsetX,
-        offsetY,
-        offsetReady,
-      })
-    } else if (
-      input.prevHeld.has(playerId) &&
-      input.presentation.get(playerId)?.kind === 'holding'
-    ) {
+    if (offsetLocked) {
       input.presentation.set(playerId, { kind: 'holding' })
     } else {
       input.presentation.set(playerId, {
-        kind: 'approaching_grab',
-        anchorId,
-        members: [...members],
-        offsetX,
-        offsetY,
-        offsetReady,
+        kind: 'offset_pending',
+        sinceMs: pendingSince,
       })
     }
   }

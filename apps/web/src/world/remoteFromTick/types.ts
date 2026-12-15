@@ -49,6 +49,11 @@ export type RemoteTickInput = {
   players: readonly TickPlayerPose[]
   holdings: readonly TickHolding[]
   prevCursors: ReadonlyMap<string, CursorTarget>
+  /**
+   * Cursor map after this tick's ingest, including the knot just accepted.
+   * Held pairing reads `samples` from here. Falls back to `prevCursors`.
+   */
+  liveCursors?: ReadonlyMap<string, CursorTarget>
   prevHeld: ReadonlyMap<string, RemoteHeld>
   cursorSmooth: Map<string, MousePathSmoother>
   presentation: Map<string, RemotePresentationPhase>

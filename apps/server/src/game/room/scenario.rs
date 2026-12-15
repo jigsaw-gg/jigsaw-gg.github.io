@@ -9,8 +9,11 @@ use super::input::apply_client_input;
 use super::{PlayerRuntime, RoomState};
 use crate::game::constants::MOTION_Q;
 use crate::game::pose_delta::RecipientSync;
-use crate::game::scenario::{self, ScenarioSample, SCENARIO_BOT_ID, SCENARIO_BOT_NAME};
-use crate::proto::game::v1::{client_envelope, ClientEnvelope, CursorUpdate, MotionSample};
+use crate::game::scenario::{self, GrabScript, SCENARIO_BOT_ID, SCENARIO_BOT_NAME, ScenarioSample};
+use crate::proto::game::v1::{
+    ClaimControl, ClientEnvelope, CursorUpdate, MotionSample, MoveHeld, PieceState, ReleaseControl,
+    client_envelope,
+};
 
 /// Shorter than both world tick intervals (50 ms relay, 100 ms repaired) so the
 /// next timer tick still sends the pose, and long enough that an extra relay
@@ -78,6 +81,9 @@ impl RoomState {
             debug!(game_id = %self.game_id, "visual scenario dropped final-rest pose");
         }
         self.send_bot_cursor(sample);
+        if let Some(grab) = sample.grab {
+            self.send_bot_grab(grab);
+        }
     }
 
     fn ensure_scenario_bot(&mut self) -> bool {
@@ -128,6 +134,91 @@ impl RoomState {
             })),
         };
         apply_client_input(self, SCENARIO_BOT_ID, envelope);
+    }
+
+    fn send_bot_grab(&mut self, grab: GrabScript) {
+        let Some(piece) = self.piece(grab.piece_index).cloned() else {
+            return;
+        };
+        if grab.claim {
+            self.apply_bot(
+                false,
+                client_envelope::Body::Claim(ClaimControl {
+                    piece_indices: vec![grab.piece_index],
+                    anchor_piece_index: grab.piece_index,
+                    client_claim_id: 1,
+                }),
+            );
+        }
+        if grab.release {
+            let held = grab.held;
+            self.apply_bot(
+                false,
+                client_envelope::Body::Release(ReleaseControl {
+                    piece_indices: vec![grab.piece_index],
+                    final_poses: vec![PieceState {
+                        piece_index: grab.piece_index,
+                        x_q: quantize_px(held.map(|h| h.x).unwrap_or(0.0)),
+                        y_q: quantize_px(held.map(|h| h.y).unwrap_or(0.0)),
+                        group_id: piece.group_id,
+                        rev: piece.rev,
+                        rotation: piece.rotation,
+                        last_commit_player_id: String::new(),
+                    }],
+                }),
+            );
+            return;
+        }
+        let Some(held) = grab.held else {
+            return;
+        };
+        self.apply_bot(
+            true,
+            client_envelope::Body::MoveHeld(MoveHeld {
+                anchor_piece_index: grab.piece_index,
+                group_id: piece.group_id,
+                member_piece_indices: vec![grab.piece_index],
+                motion: Some(MotionSample {
+                    hide: false,
+                    anchor: false,
+                    absolute: true,
+                    x_q: quantize_px(held.x),
+                    y_q: quantize_px(held.y),
+                    dt_ms: 0,
+                    vx_q: quantize_px(held.vx),
+                    vy_q: quantize_px(held.vy),
+                    ax_q: 0,
+                    ay_q: 0,
+                    client_time_ms: held.client_time_ms,
+                }),
+            }),
+        );
+    }
+
+    fn apply_bot(&mut self, motion: bool, body: client_envelope::Body) {
+        let Some(seq) = self.bot_seq(motion) else {
+            return;
+        };
+        let envelope = ClientEnvelope {
+            game_id: self.game_id.clone(),
+            player_id: SCENARIO_BOT_ID.to_string(),
+            seq,
+            client_time_ms: 0,
+            body: Some(body),
+        };
+        apply_client_input(self, SCENARIO_BOT_ID, envelope);
+    }
+
+    fn bot_seq(&self, motion: bool) -> Option<u64> {
+        let player = self.players.get(SCENARIO_BOT_ID)?;
+        if !player.bot {
+            return None;
+        }
+        Some(if motion {
+            player.last_motion_seq.saturating_add(1).max(1)
+        } else {
+            player.last_seq.saturating_add(1).max(1)
+        })
     }
 }
 

@@ -4,7 +4,9 @@
 use std::time::{Duration, Instant};
 
 use crate::proto::game::v1::VisualScenario;
-use script::{script, BoardGeom};
+use script::{BoardGeom, script};
+
+pub(crate) use script::GrabScript;
 
 mod script;
 
@@ -23,7 +25,8 @@ pub(crate) fn known_code(code: i32) -> i32 {
     match VisualScenario::try_from(code).unwrap_or_default() {
         VisualScenario::PacketLossFinalRest
         | VisualScenario::SinReconstruct
-        | VisualScenario::ZigZag => code,
+        | VisualScenario::ZigZag
+        | VisualScenario::GrabSkew => code,
         _ => 0,
     }
 }
@@ -38,6 +41,8 @@ enum Phase {
         started: Instant,
         geom: BoardGeom,
         dropped: bool,
+        claimed: bool,
+        released: bool,
     },
 }
 
@@ -56,6 +61,7 @@ pub(crate) struct ScenarioSample {
     /// Script clock, milliseconds since the scenario went live.
     pub client_time_ms: u32,
     pub suppress_outbound: bool,
+    pub grab: Option<GrabScript>,
 }
 
 impl ScenarioDriver {
@@ -95,6 +101,8 @@ impl ScenarioDriver {
             started: now,
             geom,
             dropped: false,
+            claimed: false,
+            released: false,
         };
     }
 
@@ -103,6 +111,8 @@ impl ScenarioDriver {
             started,
             geom,
             dropped,
+            claimed,
+            released,
         } = &mut self.phase
         else {
             return None;
@@ -113,6 +123,7 @@ impl ScenarioDriver {
         if pose.drop_once {
             *dropped = true;
         }
+        let grab = take_grab(pose.grab, claimed, released);
         Some(ScenarioSample {
             x: pose.x,
             y: pose.y,
@@ -120,6 +131,7 @@ impl ScenarioDriver {
             vy: pose.vy,
             client_time_ms: elapsed_ms.round().max(0.0) as u32,
             suppress_outbound,
+            grab,
         })
     }
 
@@ -129,4 +141,25 @@ impl ScenarioDriver {
             *until = Instant::now() - Duration::from_millis(1);
         }
     }
+}
+
+/// Claim once, release once. Later samples keep the drag without repeating either.
+fn take_grab(
+    grab: Option<GrabScript>,
+    claimed: &mut bool,
+    released: &mut bool,
+) -> Option<GrabScript> {
+    if *released {
+        return None;
+    }
+    let mut grab = grab?;
+    if *claimed {
+        grab.claim = false;
+    } else if grab.claim {
+        *claimed = true;
+    }
+    if grab.release {
+        *released = true;
+    }
+    Some(grab)
 }

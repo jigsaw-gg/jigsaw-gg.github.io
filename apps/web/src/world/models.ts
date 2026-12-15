@@ -26,8 +26,8 @@ export interface RemoteHeld {
   offsetX: number
   offsetY: number
   /**
-   * Relay: offset was taken from a cursor and held sample at the same
-   * mover-clock instant and must stay fixed for the rest of this hold.
+   * Offset was taken from a cursor and held sample at the same mover-clock
+   * instant and stays fixed for the rest of this hold.
    */
   offsetLocked?: boolean
 }
@@ -37,8 +37,8 @@ export type RemotePresentationPhase =
   | { kind: 'holding' }
   | {
       /**
-       * Relay hold before the grab offset is known. The cursor stays on
-       * the wire; the piece stays on the board until the offset locks.
+       * Hold before the grab offset is known. The cursor stays on the wire;
+       * the piece stays on the board until the offset locks.
        */
       kind: 'offset_pending'
       sinceMs: number

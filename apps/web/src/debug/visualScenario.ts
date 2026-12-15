@@ -8,12 +8,13 @@ export const VISUAL_SCENARIOS = [
   { id: 1, label: 'Packet loss at latest remote player move tick' },
   { id: 2, label: 'Reconstruct sin-like remote player move' },
   { id: 3, label: 'Zig-zag' },
+  { id: 4, label: 'Grab with the cursor ahead of the piece' },
 ] as const
 
 export type VisualScenarioId = (typeof VISUAL_SCENARIOS)[number]['id']
 
 function knownId(value: number): VisualScenarioId {
-  if (value === 1 || value === 2 || value === 3) return value
+  if (value === 1 || value === 2 || value === 3 || value === 4) return value
   return 0
 }
 
