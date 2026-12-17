@@ -25,6 +25,29 @@ if [[ "$donor_root" != "$worktree_root" && ! -e .cursor/agent-tooling-local.yaml
   cp "$donor_root/.cursor/agent-tooling-local.yaml" .cursor/agent-tooling-local.yaml
 fi
 
+# Slash commands live under gitignored .cursor/commands. Copy each entry
+# unchanged (names, modes, and contents — including *.md.off).
+ensure_cursor_commands() {
+  if [[ "$donor_root" == "$worktree_root" ]]; then
+    return 0
+  fi
+  local src="$donor_root/.cursor/commands"
+  if [[ ! -d "$src" ]]; then
+    return 0
+  fi
+  mkdir -p .cursor/commands
+  local entry base
+  while IFS= read -r -d '' entry; do
+    base="${entry##*/}"
+    if [[ -e ".cursor/commands/$base" || -L ".cursor/commands/$base" ]]; then
+      continue
+    fi
+    cp -a "$entry" ".cursor/commands/$base"
+  done < <(find "$src" -mindepth 1 -maxdepth 1 -print0)
+}
+
+ensure_cursor_commands
+
 if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e config.json && -f "${ROOT_WORKTREE_PATH}/config.json" ]]; then
   cp "${ROOT_WORKTREE_PATH}/config.json" config.json
 fi
