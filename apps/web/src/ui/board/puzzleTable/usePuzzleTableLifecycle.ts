@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
+import { noteDiagBoardMove } from '../../../play/releasePoseDiag.ts'
 import type { Placement } from '../../../world/placement/index.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
 import type { PuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
@@ -135,6 +136,11 @@ export function usePuzzleTableLifecycle(
     }
     const drag = dragRef.current
     if (!drag) {
+      noteDiagBoardMove({
+        before: placementsRef.current,
+        after: shared,
+        source: 'shared',
+      })
       placementsRef.current = shared
       setPlacements(shared)
       return

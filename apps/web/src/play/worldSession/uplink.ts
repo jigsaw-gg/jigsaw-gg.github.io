@@ -10,6 +10,7 @@ import { pieceIndex } from '../../world/groups/index.ts'
 import { createLocalInputApi } from '../../world/localInput/index.ts'
 import { placementsToFinalPoses } from '../applyTick.ts'
 import { packetToSample } from '../motionCodec.ts'
+import { noteDiagLocalRelease } from '../releasePoseDiag.ts'
 import { noteRelayLocalRelease } from '../relayBoardGuard.ts'
 import { CURSOR_OTEL_MIN_MS } from './constants.ts'
 import { offerMerge } from './mergeGate.ts'
@@ -78,7 +79,7 @@ export function bindLocalInput(run: WorldRun) {
           .map((id) => pieceIndex(id, geo.cols, geo.rows))
           .filter((v): v is number => v !== null)
         let pendingMinBoardRev: number | undefined
-        if (run.remoteSync.profile === 'relay' && pieceIndices.length > 0) {
+        if (pieceIndices.length > 0) {
           pendingMinBoardRev = Number(
             noteRelayLocalRelease(
               run.relayBoardGuard,
@@ -86,6 +87,9 @@ export function bindLocalInput(run: WorldRun) {
               run.lastAppliedBoardRev,
             ),
           )
+          // Optimistic piece rev. A tick built before the server release still
+          // carries the old rev, including when some other bump advanced the
+          // board rev first. The release tick's rev catches this value.
           for (const idx of pieceIndices) {
             const prev = run.pieceRevByIndex.get(idx) ?? 0
             run.pieceRevByIndex.set(idx, prev + 1)
@@ -103,6 +107,15 @@ export function bindLocalInput(run: WorldRun) {
               ? Number(run.lastAppliedBoardRev)
               : undefined,
           pendingMinBoardRev,
+        })
+        noteDiagLocalRelease({
+          placements,
+          memberIds,
+          boardRev:
+            run.lastAppliedBoardRev >= 0n
+              ? Number(run.lastAppliedBoardRev)
+              : undefined,
+          profile: run.remoteSync.profile,
         })
         run.session.sendRelease(
           placementsToFinalPoses(placements, geo.cols, geo.rows, memberIds),

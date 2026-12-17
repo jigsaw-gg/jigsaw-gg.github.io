@@ -34,11 +34,24 @@ export function noteRelayLocalRelease(
   for (const index of pieceIndices) {
     guard.pendingLocalCommit.add(index)
   }
-  const floor = (lastAppliedBoardRev >= 0n ? lastAppliedBoardRev : 0n) + 1n
-  if (floor > guard.minWireBoardRev) {
-    guard.minWireBoardRev = floor
-  }
+  // Each local release bumps the server board rev once. A second release
+  // before that bump lands has to wait for both bumps, or the first
+  // post-release tick (still the previous drop) would win.
+  const fromBoard = (lastAppliedBoardRev >= 0n ? lastAppliedBoardRev : 0n) + 1n
+  const fromPending =
+    guard.minWireBoardRev > 0n ? guard.minWireBoardRev + 1n : 0n
+  guard.minWireBoardRev = fromBoard > fromPending ? fromBoard : fromPending
   return guard.minWireBoardRev
+}
+
+/** Drop the release hold once wire board rev includes this commit. */
+export function clearReleaseFloorIfCaughtUp(
+  guard: RelayBoardGuard,
+  boardRev: bigint,
+): void {
+  if (guard.minWireBoardRev === 0n || boardRev < guard.minWireBoardRev) return
+  guard.pendingLocalCommit.clear()
+  guard.minWireBoardRev = 0n
 }
 
 export function relayWireBoardRevStale(

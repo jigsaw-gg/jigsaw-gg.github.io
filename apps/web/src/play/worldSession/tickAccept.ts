@@ -3,13 +3,16 @@ import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
 import { tabIsHidden } from '../../core/tabVisibility.ts'
 import { recordServerTickDropped } from '../../dev/tickIngressStats.ts'
 import { sampleToPacket } from '../motionCodec.ts'
+import { idFromIndex } from '../../world/groups/index.ts'
+import type { BuiltGeometry } from '../../world/models.ts'
+import type { Placement } from '../../world/placement/index.ts'
 import { applyTickBoard } from '../applyTick.ts'
+import { noteDiagBoardMove } from '../releasePoseDiag.ts'
 import {
+  clearReleaseFloorIfCaughtUp,
   reconcileRelayPendingCommits,
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
-import type { BuiltGeometry } from '../../world/models.ts'
-import type { Placement } from '../../world/placement/index.ts'
 import { WIRE_DRIFT_OTEL_MIN_MS } from './constants.ts'
 import type { WorldRun } from './runtime.ts'
 
@@ -45,7 +48,12 @@ export function acceptWorldTick(
   run.lastWorldFreshAtMs = tickNow
 
   const boardRev = tick.boardRev
-  if (relayWireBoardRevStale(run.relayBoardGuard, boardRev)) {
+  // Relay drops the whole tick until the release rev arrives. Repaired keeps
+  // only the released pieces and still applies cursors and other pieces.
+  if (
+    run.remoteSync.profile === 'relay' &&
+    relayWireBoardRevStale(run.relayBoardGuard, boardRev)
+  ) {
     event('networking', 'game_tick_stale', {
       [SESSION_ID_ATTR]: run.sessionId,
       tickId: Number(tid),
@@ -162,6 +170,21 @@ export function acceptWorldTick(
       keptPieces: boardResult.skippedRelayLocal,
     })
   }
+  const heldIds = new Set<string>()
+  for (const holding of tick.holdings) {
+    for (const idx of holding.memberPieceIndices) {
+      heldIds.add(idFromIndex(idx, geo.cols))
+    }
+  }
+  noteDiagBoardMove({
+    before: current,
+    after: boardResult.placements,
+    source: 'tick',
+    tickId: Number(tid),
+    boardRev: Number(boardRev),
+    holdingCount: tick.holdings.length,
+    heldIds,
+  })
   run.applyBoard(boardResult.placements)
   if (boardRev > run.lastAppliedBoardRev) {
     run.lastAppliedBoardRev = boardRev
@@ -176,6 +199,8 @@ export function acceptWorldTick(
     if (boardRev >= run.relayBoardGuard.minWireBoardRev) {
       run.relayBoardGuard.minWireBoardRev = 0n
     }
+  } else if (run.remoteSync.profile !== 'relay') {
+    clearReleaseFloorIfCaughtUp(run.relayBoardGuard, boardRev)
   }
 
   return {

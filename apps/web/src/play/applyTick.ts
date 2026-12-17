@@ -28,10 +28,35 @@ export type ApplyTickBoardResult = {
   skippedRelayLocal: number
 }
 
-/** When set, relay profile keeps local poses for pending self-commits on stale wire. */
+/**
+ * Pending local release. Relay keeps a piece until wire attributes it to us.
+ * Repaired (`keepUntilBoardRev`) keeps it until the board rev is from after
+ * the release, without the relay committer check.
+ */
 export type RelayBoardApplyContext = {
   localPlayerId: string
   pendingLocalCommit: ReadonlySet<number>
+  keepUntilBoardRev?: bigint
+}
+
+function keepPendingLocalPose(
+  relay: RelayBoardApplyContext | undefined,
+  pieceIndex: number,
+  state: PieceState,
+  pieceRevByIndex: Map<number, number> | undefined,
+  boardRev: bigint,
+): boolean {
+  if (!relay || !relay.pendingLocalCommit.has(pieceIndex)) return false
+  const floor = relay.keepUntilBoardRev
+  if (floor != null && floor > 0n) return boardRev < floor
+  if (!pieceRevByIndex) return false
+  return relayKeepLocalPlacement(
+    relay.localPlayerId,
+    pieceIndex,
+    state,
+    relay.pendingLocalCommit,
+    pieceRevByIndex,
+  )
 }
 
 export function boardJsonToPlacements(
@@ -58,8 +83,9 @@ export function applyPieceStates(
   pieces: readonly PieceState[],
   cols: number,
   skipIds: ReadonlySet<string>,
-  pieceRevByIndex?: Map<number, number>,
-  relay?: RelayBoardApplyContext,
+  pieceRevByIndex: Map<number, number> | undefined,
+  relay: RelayBoardApplyContext | undefined,
+  boardRev: bigint,
 ): ApplyTickBoardResult {
   if (pieces.length === 0) {
     return { placements: current, skippedStaleRev: 0, skippedRelayLocal: 0 }
@@ -71,17 +97,7 @@ export function applyPieceStates(
     const id = idFromIndex(state.pieceIndex, cols)
     if (skipIds.has(id)) continue
     const idx = state.pieceIndex
-    if (
-      relay &&
-      pieceRevByIndex &&
-      relayKeepLocalPlacement(
-        relay.localPlayerId,
-        idx,
-        state,
-        relay.pendingLocalCommit,
-        pieceRevByIndex,
-      )
-    ) {
+    if (keepPendingLocalPose(relay, idx, state, pieceRevByIndex, boardRev)) {
       skippedRelayLocal += 1
       continue
     }
@@ -128,14 +144,12 @@ export function applyTickBoard(
         return local ? { ...local } : { ...base }
       }
       if (
-        relay &&
-        pieceRevByIndex &&
-        relayKeepLocalPlacement(
-          relay.localPlayerId,
+        keepPendingLocalPose(
+          relay,
           index,
           state,
-          relay.pendingLocalCommit,
           pieceRevByIndex,
+          tick.boardRev,
         )
       ) {
         skippedRelayLocal += 1
@@ -167,6 +181,7 @@ export function applyTickBoard(
     skipIds,
     pieceRevByIndex,
     relay,
+    tick.boardRev,
   )
 }
 

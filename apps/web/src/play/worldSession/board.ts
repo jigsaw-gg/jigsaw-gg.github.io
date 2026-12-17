@@ -46,10 +46,20 @@ export function absorbAuthoritativeBoard(
 export function relayBoardApply(
   run: WorldRun,
 ): RelayBoardApplyContext | undefined {
-  return run.remoteSync.profile === 'relay'
-    ? {
-        localPlayerId: run.playerRef.current.id,
-        pendingLocalCommit: run.relayBoardGuard.pendingLocalCommit,
-      }
-    : undefined
+  const guard = run.relayBoardGuard
+  const localPlayerId = run.playerRef.current.id
+  if (run.remoteSync.profile === 'relay') {
+    return {
+      localPlayerId,
+      pendingLocalCommit: guard.pendingLocalCommit,
+    }
+  }
+  if (guard.minWireBoardRev === 0n || guard.pendingLocalCommit.size === 0) {
+    return undefined
+  }
+  return {
+    localPlayerId,
+    pendingLocalCommit: guard.pendingLocalCommit,
+    keepUntilBoardRev: guard.minWireBoardRev,
+  }
 }

@@ -1,12 +1,15 @@
 import { create } from '@bufbuild/protobuf'
 import { TickSchema, type PoseSnapshot } from '../../network/gen/game_pb.ts'
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
+import { idFromIndex } from '../../world/groups/index.ts'
+import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
 import { applyTickBoard } from '../applyTick.ts'
+import { noteDiagBoardMove } from '../releasePoseDiag.ts'
 import {
+  clearReleaseFloorIfCaughtUp,
   reconcileRelayPendingCommits,
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
-import { emitRemoteReleaseTickEdges } from '../../world/presentationOtel.ts'
 import { coverPoseHoles } from './packetRepair.ts'
 import { tickPlayers } from './playerPackets.ts'
 import type { WorldRun } from './runtime.ts'
@@ -43,7 +46,10 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     })
     return
   }
-  if (relayWireBoardRevStale(run.relayBoardGuard, boardRev)) {
+  if (
+    run.remoteSync.profile === 'relay' &&
+    relayWireBoardRevStale(run.relayBoardGuard, boardRev)
+  ) {
     event('networking', 'game_pose_snapshot_stale', {
       [SESSION_ID_ATTR]: run.sessionId,
       tickId: Number(tid),
@@ -86,6 +92,21 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     run.pieceRevByIndex,
     run.relayBoardApply(),
   )
+  const heldIds = new Set<string>()
+  for (const holding of snap.holdings) {
+    for (const idx of holding.memberPieceIndices) {
+      heldIds.add(idFromIndex(idx, geo.cols))
+    }
+  }
+  noteDiagBoardMove({
+    before: current,
+    after: boardResult.placements,
+    source: 'pose',
+    tickId: Number(tid),
+    boardRev: Number(boardRev),
+    holdingCount: snap.holdings.length,
+    heldIds,
+  })
   run.applyBoard(boardResult.placements)
   if (boardRev > run.lastAppliedBoardRev) {
     run.lastAppliedBoardRev = boardRev
@@ -100,6 +121,8 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
     if (boardRev >= run.relayBoardGuard.minWireBoardRev) {
       run.relayBoardGuard.minWireBoardRev = 0n
     }
+  } else {
+    clearReleaseFloorIfCaughtUp(run.relayBoardGuard, boardRev)
   }
   if (boardResult.skippedStaleRev > 0) {
     event('networking', 'game_pose_snapshot_piece_rev_stale', {
