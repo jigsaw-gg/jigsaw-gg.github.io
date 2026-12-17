@@ -5,11 +5,13 @@ import { GitHubLinkButton } from './GitHubLinkButton.tsx'
 import { LanguageSwitcher } from './LanguageSwitcher.tsx'
 import { ThemeSwitcher } from './ThemeSwitcher.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
+import { useDevModeEnabled } from '../useDevMode.ts'
 
 const COMPACT_NAV = '(max-width: 1100px)'
 
 export function SiteHeader() {
   const { messages } = useI18n()
+  const devMode = useDevModeEnabled()
   const { pathname } = useLocation()
   const [compact, setCompact] = useState(
     () => window.matchMedia(COMPACT_NAV).matches,
@@ -165,6 +167,7 @@ export function SiteHeader() {
             <NavLink to="/" end>
               {messages.nav.newPuzzle}
             </NavLink>
+            {devMode ? <NavLink to="/cuts">{messages.nav.cuts}</NavLink> : null}
             <NavLink to="/network">{messages.nav.network}</NavLink>
             <NavLink to="/about">{messages.nav.about}</NavLink>
           </nav>

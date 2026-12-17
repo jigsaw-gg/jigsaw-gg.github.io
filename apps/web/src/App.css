@@ -1989,3 +1989,129 @@ textarea.gamepad-focused,
     grid-area: copy;
   }
 }
+
+.page--cuts {
+  max-width: 44rem;
+}
+
+.cuts-controls {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr 1fr;
+  gap: 1rem 1.25rem;
+  align-items: start;
+}
+
+.cuts-controls .field {
+  margin-bottom: 0;
+}
+
+.field input.cuts-slider {
+  padding: 0.35rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.cuts-draw-hint {
+  margin: 0.85rem 0 0.55rem;
+}
+
+.cuts-sheet {
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--board);
+  touch-action: none;
+}
+
+.cuts-board {
+  --cut-ink: #c2410c;
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+:root[data-theme='dark'] .cuts-board {
+  --cut-ink: #fb923c;
+}
+
+.cuts-board__paper {
+  fill: var(--board);
+}
+
+.cuts-board__hover {
+  fill: color-mix(in srgb, var(--accent) 24%, transparent);
+  stroke: var(--accent);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.cuts-board__grid line {
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+.cuts-board__cuts polyline {
+  fill: none;
+  stroke: var(--cut-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.cuts-status {
+  display: flex;
+  gap: 2rem;
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.cuts-status div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 5rem;
+}
+
+.cuts-status span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cuts-status strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.cuts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.cuts-actions .button {
+  position: relative;
+}
+
+@media (max-width: 720px) {
+  .cuts-controls {
+    grid-template-columns: 1fr;
+  }
+}

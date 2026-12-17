@@ -9,7 +9,9 @@ import {
 import { EmbeddedSafariWarning } from './ui/components/EmbeddedSafariWarning.tsx'
 import { OtelDebugDock } from './ui/components/OtelDebugDock.tsx'
 import { SiteHeader } from './ui/components/SiteHeader.tsx'
+import { useDevModeEnabled } from './ui/useDevMode.ts'
 import { AboutPage } from './ui/pages/AboutPage.tsx'
+import { CutsPage } from './ui/pages/CutsPage.tsx'
 import { NetworkStatusPage } from './ui/pages/NetworkStatusPage.tsx'
 import { PlayPage } from './ui/pages/PlayPage.tsx'
 import { PuzzlesPage } from './ui/pages/PuzzlesPage.tsx'
@@ -17,6 +19,12 @@ import { normalizeSessionId, playInvitePath } from './play/session.ts'
 import { TelegramUi } from './telegram/TelegramUi.tsx'
 import './ui/ensureDebugRelay.ts'
 import './App.css'
+
+function CutsRoute() {
+  const devMode = useDevModeEnabled()
+  if (!devMode) return <Navigate to="/" replace />
+  return <CutsPage />
+}
 
 function PlayInviteRoute() {
   const [search] = useSearchParams()
@@ -41,6 +49,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<PuzzlesPage />} />
               <Route path="/network" element={<NetworkStatusPage />} />
+              <Route path="/cuts" element={<CutsRoute />} />
               <Route path="/puzzles" element={<Navigate to="/" replace />} />
               <Route path="/play" element={<PlayInviteRoute />} />
               <Route path="/play/:sessionId" element={<LegacyPlayRedirect />} />

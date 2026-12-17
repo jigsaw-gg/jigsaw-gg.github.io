@@ -402,7 +402,7 @@ Web invites stay on GitHub Pages for link previews. The play page also shows a c
 
 ## GitHub Pages
 
-`base` in `apps/web/vite.config.ts` stays `/`. Production build output is `apps/web/dist/`. The build copies `index.html` to `404.html` so `/network` and other SPA paths survive a refresh, and duplicates it under `play/index.html` and `about/index.html` so `/play/?id=…` and `/about` are real files (200 for crawlers / Telegram). `/` is the new-puzzle form, and `/puzzles` redirects there. CI uploads `apps/web/dist` (no Rust build).
+`base` in `apps/web/vite.config.ts` stays `/`. Production build output is `apps/web/dist/`. The build copies `index.html` to `404.html` so `/network` and other SPA paths survive a refresh, and duplicates it under `play/index.html`, `about/index.html`, and `cuts/index.html` so `/play/?id=…`, `/about`, and `/cuts` are real files (200 for crawlers / Telegram). `/cuts` renders only while dev mode is on (local `vite`, or the About-page unlock on a Pages build); otherwise it redirects home and the nav link is omitted. `/` is the new-puzzle form, and `/puzzles` redirects there. CI uploads `apps/web/dist` (no Rust build).
 
 Set repository `VITE_GAME_*` variables for production; unset vars fall back to `127.0.0.1` in the client bundle.
 

@@ -44,8 +44,9 @@ export function shareImageCacheBust(webRoot: string): Plugin {
 
 /**
  * GitHub Pages serves 404.html for unknown paths with status 404, which
- * drops link previews. Real index.html files under /play and /about return 200
- * (invite OG tags; About in Telegram). 404.html still boots other SPA routes.
+ * drops link previews. Real index.html files under /play, /about, and /cuts
+ * return 200 (invite OG tags; About in Telegram; piece-cuts page). 404.html
+ * still boots other SPA routes.
  */
 export function githubPagesSpaFallback(webRoot: string): Plugin {
   return {
@@ -55,7 +56,7 @@ export function githubPagesSpaFallback(webRoot: string): Plugin {
       const outDir = resolve(webRoot, 'dist')
       const index = resolve(outDir, 'index.html')
       copyFileSync(index, resolve(outDir, '404.html'))
-      for (const dir of ['play', 'about']) {
+      for (const dir of ['play', 'about', 'cuts']) {
         const target = resolve(outDir, dir)
         mkdirSync(target, { recursive: true })
         copyFileSync(index, resolve(target, 'index.html'))

@@ -3,6 +3,7 @@ export interface Messages {
     primary: string
     newPuzzle: string
     network: string
+    cuts: string
     about: string
     github: string
     menu: string
@@ -27,6 +28,23 @@ export interface Messages {
   network: {
     title: string
     lede: string
+  }
+  cuts: {
+    title: string
+    lede: string
+    pieces: string
+    piecesHint: string
+    gridOpacity: string
+    cutsOpacity: string
+    drawHint: string
+    position: string
+    piece: string
+    empty: string
+    undo: string
+    clear: string
+    save: string
+    load: string
+    loadError: string
   }
   about: {
     title: string
