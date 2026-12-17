@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { SUGGESTED_EXTRA_COUNT } from './suggestClothColors.ts'
 import {
   rememberedCustomColor,
   type ImageContrast,
+  type SuggestedVariant,
   type TableBackgroundPref,
 } from './tableBackgroundPref.ts'
 
@@ -13,10 +15,12 @@ export function TableSettings({
   pref,
   onChange,
   contrast,
+  extras,
 }: {
   pref: TableBackgroundPref
   onChange: (pref: TableBackgroundPref) => void
   contrast: ImageContrast
+  extras: readonly string[]
 }) {
   const { messages } = useI18n()
   const text = messages.play
@@ -62,6 +66,10 @@ export function TableSettings({
   const suggested =
     contrast.status === 'ready' ? contrast.contrastHex : undefined
   const customColor = rememberedCustomColor(pref)
+  const suggestedVariant =
+    pref.mode === 'solid' && pref.source === 'suggested'
+      ? (pref.variant ?? 0)
+      : -1
 
   function keptCustom(): { customColor?: string } {
     return customColor ? { customColor } : {}
@@ -75,6 +83,16 @@ export function TableSettings({
   function chooseSuggested() {
     setPickerOpen(false)
     onChange({ mode: 'solid', source: 'suggested', ...keptCustom() })
+  }
+
+  function chooseSuggestedExtra(variant: SuggestedVariant) {
+    setPickerOpen(false)
+    onChange({
+      mode: 'solid',
+      source: 'suggested',
+      variant,
+      ...keptCustom(),
+    })
   }
 
   function chooseCustom(color: string) {
@@ -191,25 +209,57 @@ export function TableSettings({
                   {text.backgroundSolid}
                 </div>
                 <div className="table-background__group-tiles">
-                  <button
-                    type="button"
-                    className={
-                      pref.mode === 'solid' && pref.source === 'suggested'
-                        ? 'table-background__cell table-background__cell--selected'
-                        : 'table-background__cell'
-                    }
-                    style={{ background: suggested ?? 'transparent' }}
-                    role="radio"
-                    aria-checked={
-                      pref.mode === 'solid' && pref.source === 'suggested'
-                    }
-                    disabled={contrast.status !== 'ready'}
-                    onClick={chooseSuggested}
+                  <div
+                    className="table-background__group table-background__suggested"
+                    role="group"
+                    aria-label={text.backgroundSuggested}
                   >
-                    <span className="table-background__tile-label">
-                      {text.backgroundSuggested}
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      className={
+                        suggestedVariant === 0
+                          ? 'table-background__cell table-background__cell--selected'
+                          : 'table-background__cell'
+                      }
+                      style={{ background: suggested ?? 'transparent' }}
+                      role="radio"
+                      aria-checked={suggestedVariant === 0}
+                      disabled={contrast.status !== 'ready'}
+                      onClick={chooseSuggested}
+                    >
+                      <span className="table-background__tile-label">
+                        {text.backgroundSuggested}
+                      </span>
+                    </button>
+                    <div className="table-background__swatches">
+                      {Array.from(
+                        { length: SUGGESTED_EXTRA_COUNT },
+                        (_, index) => {
+                          const color = extras[index]
+                          const variant = (index + 1) as SuggestedVariant
+                          const selected =
+                            suggestedVariant === variant && !!color
+                          return (
+                            <button
+                              key={variant}
+                              type="button"
+                              className={
+                                selected
+                                  ? 'table-background__swatch table-background__swatch--selected'
+                                  : 'table-background__swatch'
+                              }
+                              style={color ? { background: color } : undefined}
+                              role="radio"
+                              aria-checked={selected}
+                              aria-label={`${text.backgroundSuggested} ${variant}`}
+                              disabled={!color}
+                              onClick={() => chooseSuggestedExtra(variant)}
+                            />
+                          )
+                        },
+                      )}
+                    </div>
+                  </div>
                   <button
                     type="button"
                     className={

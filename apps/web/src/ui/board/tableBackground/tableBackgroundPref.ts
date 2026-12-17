@@ -1,9 +1,19 @@
+import { SUGGESTED_EXTRA_COUNT } from './suggestClothColors.ts'
+
 const STORAGE_KEY = 'jigsaw-table-background'
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
+/** 1-based index into the extra suggested cloths. Absent uses the contrast color. */
+export type SuggestedVariant = 1 | 2 | 3 | 4 | 5 | 6
+
 export type TableBackgroundPref =
   | { mode: 'neural'; customColor?: string }
-  | { mode: 'solid'; source: 'suggested'; customColor?: string }
+  | {
+      mode: 'solid'
+      source: 'suggested'
+      variant?: SuggestedVariant
+      customColor?: string
+    }
   | { mode: 'solid'; source: 'custom'; color: string }
 
 /** Last picked custom cloth, including while Suggested or Neural is active. */
@@ -46,11 +56,14 @@ export function writeTableBackgroundPref(pref: TableBackgroundPref): void {
 export function tableFieldStyle(
   pref: TableBackgroundPref,
   contrast: ImageContrast,
+  extras: readonly string[] = [],
 ): TableFieldStyle | undefined {
   if (pref.mode !== 'solid') return undefined
   if (pref.source === 'custom') {
     return { backgroundColor: pref.color, backgroundImage: 'none' }
   }
+  const extra = pref.variant ? extras[pref.variant - 1] : undefined
+  if (extra) return { backgroundColor: extra, backgroundImage: 'none' }
   if (contrast.status === 'ready') {
     return { backgroundColor: contrast.contrastHex, backgroundImage: 'none' }
   }
@@ -63,6 +76,12 @@ function optionalHex(value: unknown): string | undefined {
   return undefined
 }
 
+function optionalVariant(value: unknown): SuggestedVariant | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  if (value < 1 || value > SUGGESTED_EXTRA_COUNT) return undefined
+  return value as SuggestedVariant
+}
+
 function parsePref(value: unknown): TableBackgroundPref | null {
   if (!value || typeof value !== 'object') return null
   const record = value as {
@@ -70,6 +89,7 @@ function parsePref(value: unknown): TableBackgroundPref | null {
     source?: unknown
     color?: unknown
     customColor?: unknown
+    variant?: unknown
   }
   const customColor = optionalHex(record.customColor)
   if (record.mode === 'neural') {
@@ -77,6 +97,11 @@ function parsePref(value: unknown): TableBackgroundPref | null {
   }
   if (record.mode !== 'solid') return null
   if (record.source === 'suggested') {
+    const variant = optionalVariant(record.variant)
+    if (variant && customColor) {
+      return { mode: 'solid', source: 'suggested', variant, customColor }
+    }
+    if (variant) return { mode: 'solid', source: 'suggested', variant }
     return customColor
       ? { mode: 'solid', source: 'suggested', customColor }
       : { mode: 'solid', source: 'suggested' }

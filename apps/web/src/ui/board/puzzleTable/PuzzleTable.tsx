@@ -241,6 +241,7 @@ export function PuzzleTable({
           pref={tableBackground.pref}
           onChange={tableBackground.setPref}
           contrast={tableBackground.contrast}
+          extras={tableBackground.extras}
         />
       </div>
     </div>
