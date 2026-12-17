@@ -30,6 +30,7 @@ services:
       CERT_FILE: /app/certs/localhost+1.pem
       KEY_FILE: /app/certs/localhost+1-key.pem
       DEFAULT_ROOM: default
+      JIGSAW_GG_SERVER_DATA_PATH: /tmp/image-palette
     volumes:
       - ./apps/server/certs:/app/certs:ro
     restart: unless-stopped

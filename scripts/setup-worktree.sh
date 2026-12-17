@@ -49,28 +49,17 @@ ensure_server_certs() {
     return 0
   fi
 
-  donor_has_certs() {
-    [[ -f "$donor_cert_dir/$cert_name" && -f "$donor_cert_dir/$key_name" ]]
-  }
-
-  wt_has_local_certs() {
-    [[ -e "$wt_cert_dir/$cert_name" && -e "$wt_cert_dir/$key_name" && ! -L "$wt_cert_dir" ]]
-  }
-
+  # Older setup replaced this directory with a symlink, which hid the tracked
+  # README. Keep a real directory and copy the generated pems into it.
   if [[ -L "$wt_cert_dir" ]]; then
-    if [[ "$(readlink "$wt_cert_dir")" == "$donor_cert_dir" ]] && donor_has_certs; then
-      return 0
-    fi
     rm -f "$wt_cert_dir"
   fi
+  mkdir -p "$wt_cert_dir"
+  if [[ ! -e "$wt_cert_dir/README.md" ]]; then
+    git checkout -- "$rel_cert_dir/README.md"
+  fi
 
-  if donor_has_certs; then
-    :
-  elif wt_has_local_certs; then
-    mkdir -p "$donor_cert_dir"
-    cp -a "$wt_cert_dir/$cert_name" "$wt_cert_dir/$key_name" "$donor_cert_dir/"
-    echo "copied WebTransport certs from worktree to $donor_cert_dir"
-  elif [[ ! -e "$wt_cert_dir" ]]; then
+  if [[ -f "$wt_cert_dir/$cert_name" && -f "$wt_cert_dir/$key_name" ]]; then
     return 0
   fi
 
@@ -78,14 +67,8 @@ ensure_server_certs() {
     return 0
   fi
 
-  if [[ -d "$wt_cert_dir" ]]; then
-    rm -rf "$wt_cert_dir"
-  elif [[ -e "$wt_cert_dir" ]]; then
-    rm -f "$wt_cert_dir"
-  fi
-
-  ln -s "$donor_cert_dir" "$wt_cert_dir"
-  echo "linked $rel_cert_dir -> $donor_cert_dir"
+  cp -a "$donor_cert_dir/$cert_name" "$donor_cert_dir/$key_name" "$wt_cert_dir/"
+  echo "copied WebTransport certs from $donor_root"
 }
 
 ensure_server_certs

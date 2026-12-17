@@ -6,6 +6,8 @@ import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useDevModeEnabled } from '../../useDevMode.ts'
 import { pieceAtPoint } from './cheatNeighbors.ts'
+import { TableSettings } from '../tableBackground/TableSettings.tsx'
+import { useTableBackground } from '../tableBackground/useTableBackground.ts'
 import { PuzzleTableChrome } from './PuzzleTableChrome.tsx'
 import { PuzzleTableWorld } from './PuzzleTableWorld.tsx'
 import { usePuzzleTableBoard } from './usePuzzleTableBoard.ts'
@@ -51,6 +53,7 @@ export function PuzzleTable({
 }) {
   const { messages } = useI18n()
   const devMode = useDevModeEnabled()
+  const tableBackground = useTableBackground(setup.imageUrl)
   const board = usePuzzleTableBoard(setup, sharedPlacements)
   const interaction = usePuzzleTableInteraction(
     board,
@@ -201,6 +204,7 @@ export function PuzzleTable({
             cheatHoverId={interaction.cheatHoverId}
             cheatShapes={cheatShapes}
             cursors={cursors}
+            fieldStyle={tableBackground.fieldStyle}
           />
         )}
         <PuzzleTableChrome
@@ -224,13 +228,18 @@ export function PuzzleTable({
           cruiseStick={interaction.cruiseStick}
           handover={interaction.handover}
         />
+        <TableSettings
+          pref={tableBackground.pref}
+          onChange={tableBackground.setPref}
+          contrast={tableBackground.contrast}
+        />
       </div>
     </div>
   )
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .table-background'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

@@ -33,6 +33,9 @@ base64 = "0.22"
 uuid = { version = "1.29.2", features = ["v4"] }
 wtransport = "0.7.2"
 rand = "0.9"
+image = { version = "0.25.9", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "gzip", "stream"] }
+sha2 = "0.10.9"
 
 [build-dependencies]
 tonic-prost-build = "0.14.9"

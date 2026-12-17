@@ -8,6 +8,7 @@ import { PieceCanvas } from './PieceCanvas.tsx'
 import { RemotePointer } from './RemotePointer.tsx'
 import { WireTrackOverlay } from './WireTrackOverlay.tsx'
 import type { PieceShape } from './cheatNeighbors.ts'
+import type { TableFieldStyle } from '../tableBackground/tableBackgroundPref.ts'
 import type { SlideOffset } from './puzzleTableShared.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
 
@@ -36,6 +37,7 @@ export function PuzzleTableWorld({
   cheatHoverId,
   cheatShapes,
   cursors,
+  fieldStyle,
 }: {
   model: PuzzleModel
   image: HTMLImageElement | null
@@ -64,6 +66,7 @@ export function PuzzleTableWorld({
   cheatHoverId: string | null
   cheatShapes: ReadonlyMap<string, PieceShape>
   cursors: readonly RemoteCursor[]
+  fieldStyle?: TableFieldStyle
 }) {
   return (
     <div
@@ -92,6 +95,7 @@ export function PuzzleTableWorld({
           top: area.minY,
           width: area.maxX - area.minX,
           height: area.maxY - area.minY,
+          ...fieldStyle,
         }}
       />
       {model.pieces.map((piece) => {

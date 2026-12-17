@@ -4,6 +4,7 @@ mod game;
 mod glitch_egress;
 mod hub;
 mod id;
+mod image_palette;
 mod network_glitch;
 mod otel;
 mod proto;
@@ -42,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
         sync_profile,
         !network_glitch.enabled(),
     );
+    let palette = image_palette::ImagePalette::open(&config.server_data_path)
+        .map_err(|err| anyhow::anyhow!(err))?;
 
     info!(
         server_id = %otel::server_id(),
@@ -50,15 +53,18 @@ async fn main() -> anyhow::Result<()> {
         world_sync_profile = ?sync_profile,
         network_glitch = network_glitch.enabled(),
         relay_extra_pose_ticks = !network_glitch.enabled(),
+        image_palette_cache = %config.server_data_path.display(),
         "starting jigsaw-gg-server"
     );
 
     let http_hub = hub.clone();
     let http_games = games.clone();
     let http_glitch = network_glitch.clone();
+    let http_palette = palette;
     let http_addr = config.http_addr;
     let http = tokio::spawn(async move {
-        transport::websocket::serve(http_addr, http_hub, http_games, http_glitch).await
+        transport::websocket::serve(http_addr, http_hub, http_games, http_glitch, http_palette)
+            .await
     });
 
     let wt_hub = hub.clone();

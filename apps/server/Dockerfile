@@ -61,6 +61,7 @@ ENV RUST_LOG=info \
     PUBLIC_HOST=127.0.0.1 \
     CERT_DIR=/app/certs \
     DEFAULT_ROOM=default \
+    JIGSAW_GG_SERVER_DATA_PATH=/tmp/image-palette \
     BUILD_COMMIT=${BUILD_COMMIT} \
     BUILD_COMMIT_LOG=${BUILD_COMMIT_LOG}
 

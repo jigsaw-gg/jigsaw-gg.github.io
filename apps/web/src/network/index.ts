@@ -1,10 +1,10 @@
 /** Raw client↔server transport and lobby HTTP. See `dev/architecture.md`. */
 export {
+  analyzeImage,
   createGame,
   getGame,
-  joinGame,
-  leaveGame,
   GameHttpError,
+  type ImagePaletteJson,
   type BoardSnapshotJson,
   type CreateGameResult,
   type JoinGameResult,
@@ -12,6 +12,7 @@ export {
   type PlayEndpoints,
   type PlayerInfoJson,
 } from './gameClient.ts'
+export { joinGame, leaveGame, saveGame } from './sessionClient.ts'
 export {
   asWritableBytes,
   encodeStreamFrame,

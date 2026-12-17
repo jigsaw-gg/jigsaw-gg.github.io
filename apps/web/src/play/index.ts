@@ -22,10 +22,12 @@ export {
 } from './session.ts'
 export { purgeExpiredPuzzleStorage } from './storageTtl.ts'
 export {
+  analyzeImage,
   createGame,
   getGame,
   joinGame,
   leaveGame,
   GameHttpError,
+  type ImagePaletteJson,
 } from './lobby.ts'
 export { playError } from './errorCodes.ts'

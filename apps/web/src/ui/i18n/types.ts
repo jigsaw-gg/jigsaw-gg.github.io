@@ -139,6 +139,16 @@ export interface Messages {
     playArea: string
     imageError: string
     back: string
+    settings: string
+    background: string
+    backgroundTitle: string
+    backgroundNeural: string
+    backgroundSolid: string
+    backgroundSuggested: string
+    backgroundCustom: string
+    backgroundAnalyzing: string
+    backgroundAnalysisFailed: string
+    backgroundClose: string
     piece: (row: number, col: number) => string
     pointer: (name: string) => string
     handoverRight: string

@@ -69,6 +69,14 @@ pub struct Config {
     /// When `WORLD_SYNC_PROFILE` is unset, repo-root `config.json` `world_sync_profile` is used.
     #[arg(long, env = "WORLD_SYNC_PROFILE", default_value = "repaired")]
     pub world_sync_profile: String,
+
+    /// Directory of cached image-analysis JSON. One file per image URL.
+    #[arg(
+        long,
+        env = "JIGSAW_GG_SERVER_DATA_PATH",
+        default_value = "tmp/image-palette"
+    )]
+    pub server_data_path: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]

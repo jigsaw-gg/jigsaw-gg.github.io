@@ -6,11 +6,10 @@ import { SESSION_STORAGE_PREFIX, WORLD_STORAGE_PREFIX } from './storageTtl.ts'
 import { isWebTransportEnabled } from '../core/transportPrefs.ts'
 import {
   GameHttpError,
-  joinGame,
-  leaveGame,
   type BoardSnapshotJson,
   type PlayEndpoints,
 } from '../network/gameClient.ts'
+import { joinGame, leaveGame } from '../network/sessionClient.ts'
 
 export type SessionPhase = 'connecting' | 'live' | 'error' | 'expired'
 

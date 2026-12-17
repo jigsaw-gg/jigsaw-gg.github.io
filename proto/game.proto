@@ -71,6 +71,32 @@ service GameSession {
   rpc SaveGame(SaveGameRequest) returns (SaveGameResponse);
 }
 
+// Table color for one puzzle image.
+//
+// The page can paint a cross-origin picture but cannot read its pixels, so
+// the server downloads `image_url` and samples the outer band (the pixels
+// that sit against the table; piece edges are the image rectangle).
+// `contrast_hex` is a muted solid whose luminance is on the other side of
+// mid-gray from that band.
+//
+// The result is stored as JSON under JIGSAW_GG_SERVER_DATA_PATH, keyed by the
+// URL, and reused. Concurrent AnalyzeImage calls for one URL wait on the
+// download already in progress. A failed analysis is not cached.
+service ImagePalette {
+  rpc AnalyzeImage(AnalyzeImageRequest) returns (AnalyzeImageResponse);
+}
+
+message AnalyzeImageRequest {
+  string image_url = 1;
+}
+
+message AnalyzeImageResponse {
+  // Mean sRGB of the outer band, `#rrggbb`.
+  string sampled_hex = 1;
+  // Muted solid table color contrasting with sampled_hex, `#rrggbb`.
+  string contrast_hex = 2;
+}
+
 // ---------------------------------------------------------------------------
 // Realtime play — logical bidirectional streaming API.
 //

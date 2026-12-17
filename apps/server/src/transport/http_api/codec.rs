@@ -120,7 +120,12 @@ pub(super) fn store_error(err: StoreError, fmt: BodyFormat) -> Response {
     connect_error(status, code, err.message(), fmt)
 }
 
-fn connect_error(status: StatusCode, code: &str, message: String, fmt: BodyFormat) -> Response {
+pub(super) fn connect_error(
+    status: StatusCode,
+    code: &str,
+    message: String,
+    fmt: BodyFormat,
+) -> Response {
     #[derive(Serialize)]
     struct ErrBody<'a> {
         code: &'a str,

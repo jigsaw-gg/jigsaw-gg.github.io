@@ -74,7 +74,7 @@ cargo run --manifest-path apps/server/Cargo.toml --profile fast
 
 Use `--release` when you need a fully optimized binary; during active development `fast` matches the default Docker compose profile.
 
-Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_DIR`, `CERT_FILE`, `KEY_FILE`, `DEFAULT_ROOM`, `RUST_LOG`.
+Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_DIR`, `CERT_FILE`, `KEY_FILE`, `DEFAULT_ROOM`, `JIGSAW_GG_SERVER_DATA_PATH` (image-analysis cache, default `tmp/image-palette`), `RUST_LOG`.
 
 ### Network glitch (local lag testing)
 
@@ -123,9 +123,12 @@ Unary RPCs for browsers. `POST` with JSON (`Content-Type: application/json`, cam
 | `POST /game.v1.GameSession/JoinGame`   | `POST /v1/game/join`                          |
 | `POST /game.v1.GameSession/LeaveGame`  | `POST /v1/game/leave`                         |
 | `POST /game.v1.GameSession/SaveGame`   | `POST /v1/game/save`                          |
+| `POST /game.v1.ImagePalette/AnalyzeImage` | `POST /v1/image/analyze`                   |
 | `POST /relay.v1.RelayControl/Ping`     | `POST /v1/relay/ping`                         |
 
 Play stays on WS `/game` or WT `/game` (not these unary paths).
+
+`AnalyzeImage` takes `{ "imageUrl" }` and returns `{ "sampledHex", "contrastHex" }` (`#rrggbb`). `sampledHex` is the mean of the outer band of the picture. `contrastHex` is a muted solid on the other side of mid-gray, for a table behind that picture. The JSON is written under `JIGSAW_GG_SERVER_DATA_PATH` (one file per URL) and reused. Concurrent calls for the same URL wait for the download already in progress. A failed analysis is not cached.
 
 Example:
 
