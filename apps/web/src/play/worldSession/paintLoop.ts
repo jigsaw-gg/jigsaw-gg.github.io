@@ -12,6 +12,7 @@ import {
   cursorsEqual,
   sameStrings,
 } from '../../world/paintState/index.ts'
+import { cancelMergeGate } from './mergeGate.ts'
 import { observeRemotePaint } from './paintObserve.ts'
 import { paintParkingAndFrame } from './paintFrame.ts'
 import type { WorldRun } from './runtime.ts'
@@ -131,6 +132,7 @@ export function startWorldPaint(
 
   return () => {
     run.closed = true
+    cancelMergeGate(run.mergeGate)
     run.packetRepair?.stop()
     stopRelayKeepalive?.()
     stopPlayUnfocusedKeepalive()

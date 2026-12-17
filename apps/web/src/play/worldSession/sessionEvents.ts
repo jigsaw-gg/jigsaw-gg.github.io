@@ -15,6 +15,7 @@ import {
 } from '../../world/remoteSync/driver.ts'
 import { profilesMatch } from '../../world/syncProfile.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
+import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
 
 export function onWelcome(run: WorldRun, welcome: Welcome): void {
@@ -86,12 +87,22 @@ export function onClaimResult(run: WorldRun, result: ClaimResult): void {
 }
 
 export function onMergeResult(run: WorldRun, result: MergeResult): void {
+  const settled = settleMerge(
+    run.mergeGate,
+    result.accepted,
+    result.rejectReason || undefined,
+    (request) => {
+      if (run.closed) return
+      run.session.sendMerge(request)
+    },
+  )
   if (!result.accepted) {
     event('piece-logic', 'game_merge_denied_local', {
       [SESSION_ID_ATTR]: run.sessionId,
       clientMergeId: Number(result.clientMergeId),
       rejectReason: result.rejectReason || undefined,
     })
+    if (settled === 'retry') return
     run.setYieldNonce((n) => n + 1)
     return
   }

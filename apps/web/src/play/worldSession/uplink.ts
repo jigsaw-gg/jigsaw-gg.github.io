@@ -12,6 +12,7 @@ import { placementsToFinalPoses } from '../applyTick.ts'
 import { packetToSample } from '../motionCodec.ts'
 import { noteRelayLocalRelease } from '../relayBoardGuard.ts'
 import { CURSOR_OTEL_MIN_MS } from './constants.ts'
+import { offerMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
 
 export function bindLocalInput(run: WorldRun) {
@@ -39,7 +40,12 @@ export function bindLocalInput(run: WorldRun) {
       },
       sendClaim: (indices, anchor, claimId) =>
         run.session.sendClaim(indices, anchor, claimId),
-      sendMerge: (input) => run.session.sendMerge(input),
+      sendMerge: (input) => {
+        offerMerge(run.mergeGate, input, (request) => {
+          if (run.closed) return
+          run.session.sendMerge(request)
+        })
+      },
       sendMoveHeld: (input) => {
         const motion = packetToSample(input.packet)
         run.session.sendMoveHeld({

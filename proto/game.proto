@@ -500,12 +500,19 @@ message MoveHeld {
   MotionSample motion = 4;
 }
 
-// Join one held group (or free group) onto another. Server validates geometry
-// / ownership and either applies or rejects. Both groups must have the same
-// rotation (reject_reason "rotation mismatch"); the neighbour gap is measured
-// at the turned offset (see PieceState). A rejected merge leaves the board
-// untouched. After an accepted merge the sender holds the resulting group and
-// that hold keeps its anchor piece.
+// Join one held group (or free group) onto another. The room applies one
+// MergeGroups at a time, in arrival order, and commits it atomically: group
+// ids, poses, and the sender's hold all land together, or the board is left
+// untouched. The first request that still matches the board wins. A later
+// request that names a group or piece that this commit already changed is
+// rejected with reject_reason "retry in 100 ms" and does not change the
+// board; the client waits 100 ms and sends one fresh attempt, not a burst.
+// Both groups must have the same rotation (reject_reason "rotation
+// mismatch"); the neighbour gap is measured at the turned offset (see
+// PieceState). After an accepted merge the sender holds the resulting group
+// and that hold keeps its anchor piece. Repeating an accepted client_merge_id
+// for the same moving and target groups returns that commit and does not move
+// pieces again.
 message MergeGroups {
   uint32 moving_group_id = 1;
   uint32 target_group_id = 2;
@@ -676,6 +683,8 @@ message MergeResult {
   uint32 resulting_group_id = 3;
   repeated uint32 member_piece_indices = 4;
   BoardSnapshot board = 5;
+  // Empty when accepted. "retry in 100 ms" means an earlier join already
+  // changed these groups; wait 100 ms and send one fresh attempt.
   string reject_reason = 6;
 }
 

@@ -16,9 +16,10 @@ mod tests;
 
 pub use handle::{AttachResult, RoomCommand, RoomHandle};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use self::merge::CommittedMerge;
 use bytes::Bytes;
 use tokio::sync::mpsc;
 
@@ -96,6 +97,9 @@ pub struct RoomState {
     scenario: Option<ScenarioDriver>,
     /// While set, pose fanout is skipped. The reliable board tick still goes out.
     scenario_drop_until: Option<Instant>,
+    /// Accepted joins, oldest first. A later MergeGroups that still names a
+    /// group these commits already changed is rejected and does not apply.
+    committed_merges: VecDeque<CommittedMerge>,
 }
 
 impl RoomState {
@@ -134,6 +138,7 @@ impl RoomState {
             pose_push_deferred: false,
             scenario: ScenarioDriver::from_code(visual_scenario),
             scenario_drop_until: None,
+            committed_merges: VecDeque::new(),
         }
     }
 

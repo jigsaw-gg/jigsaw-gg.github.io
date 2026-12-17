@@ -4,15 +4,34 @@ use super::{Hold, RoomState};
 use crate::game::constants::{MOTION_Q, SNAP_FRACTION};
 use crate::game::sync_profile::SyncProfile;
 use crate::otel;
-use crate::proto::game::v1::{MergeResult, server_envelope};
+use crate::proto::game::v1::{MergeGroups, MergeResult, server_envelope};
 
-pub(super) fn handle_merge(
-    st: &mut RoomState,
-    player_id: &str,
-    merge: crate::proto::game::v1::MergeGroups,
-) {
+const MERGE_RETRY_REASON: &str = "retry in 100 ms";
+const COMMITTED_MERGE_LIMIT: usize = 32;
+
+/// One accepted join. Later requests that still name a group this commit
+/// removed, or a piece that no longer sits in either requested group, lose.
+#[derive(Clone)]
+pub(super) struct CommittedMerge {
+    player_id: String,
+    client_merge_id: u64,
+    moving_group_id: u32,
+    target_group_id: u32,
+    resulting_group_id: u32,
+    members: Vec<u32>,
+}
+
+pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGroups) {
     let _guard = otel::piece_logic_span("merge").entered();
     otel::record_room_actor(&st.game_id, player_id);
+    if let Some(prior) = replay_of(st, player_id, &merge) {
+        reply_committed(st, player_id, &merge, &prior);
+        return;
+    }
+    if conflicts_with_committed_merge(st, &merge) {
+        reject(st, player_id, &merge, MERGE_RETRY_REASON);
+        return;
+    }
     let moving_hold = st.holdings.get(&merge.moving_group_id);
     if moving_hold.map(|h| h.player_id.as_str()) != Some(player_id) {
         let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
@@ -157,6 +176,17 @@ pub(super) fn handle_merge(
             members: all_members.clone(),
         },
     );
+    remember_commit(
+        st,
+        CommittedMerge {
+            player_id: player_id.to_string(),
+            client_merge_id: merge.client_merge_id,
+            moving_group_id: merge.moving_group_id,
+            target_group_id: merge.target_group_id,
+            resulting_group_id: resulting,
+            members: all_members.clone(),
+        },
+    );
 
     let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
         client_merge_id: merge.client_merge_id,
@@ -167,4 +197,109 @@ pub(super) fn handle_merge(
         reject_reason: String::new(),
     }));
     send_input_to(st, player_id, result);
+}
+
+fn reject(st: &mut RoomState, player_id: &str, merge: &MergeGroups, reason: &str) {
+    let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
+        client_merge_id: merge.client_merge_id,
+        accepted: false,
+        resulting_group_id: 0,
+        member_piece_indices: vec![],
+        board: None,
+        reject_reason: reason.into(),
+    }));
+    send_input_to(st, player_id, result);
+}
+
+fn remember_commit(st: &mut RoomState, commit: CommittedMerge) {
+    st.committed_merges.push_back(commit);
+    while st.committed_merges.len() > COMMITTED_MERGE_LIMIT {
+        st.committed_merges.pop_front();
+    }
+}
+
+/// Same player, same id, same two groups: the join already committed.
+fn replay_of(st: &RoomState, player_id: &str, merge: &MergeGroups) -> Option<CommittedMerge> {
+    st.committed_merges
+        .iter()
+        .rev()
+        .find(|prior| {
+            prior.player_id == player_id
+                && prior.client_merge_id == merge.client_merge_id
+                && prior.moving_group_id == merge.moving_group_id
+                && prior.target_group_id == merge.target_group_id
+        })
+        .cloned()
+}
+
+fn reply_committed(
+    st: &mut RoomState,
+    player_id: &str,
+    merge: &MergeGroups,
+    prior: &CommittedMerge,
+) {
+    let resulting = current_resulting_group(st, prior);
+    let members = st.group_members(resulting);
+    let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
+        client_merge_id: merge.client_merge_id,
+        accepted: true,
+        resulting_group_id: resulting,
+        member_piece_indices: members,
+        board: Some(st.board.clone()),
+        reject_reason: String::new(),
+    }));
+    send_input_to(st, player_id, result);
+}
+
+fn current_resulting_group(st: &RoomState, prior: &CommittedMerge) -> u32 {
+    if !st.group_members(prior.resulting_group_id).is_empty() {
+        return prior.resulting_group_id;
+    }
+    prior
+        .members
+        .iter()
+        .find_map(|idx| st.piece(*idx).map(|piece| piece.group_id))
+        .unwrap_or(prior.resulting_group_id)
+}
+
+/// True when an earlier commit already moved a group or piece this request names.
+fn conflicts_with_committed_merge(st: &RoomState, merge: &MergeGroups) -> bool {
+    let pieces = requested_pieces(st, merge);
+    st.committed_merges.iter().any(|prior| {
+        let consumed = [merge.moving_group_id, merge.target_group_id]
+            .into_iter()
+            .any(|id| {
+                (id == prior.moving_group_id || id == prior.target_group_id)
+                    && id != prior.resulting_group_id
+                    && st.group_members(id).is_empty()
+            });
+        if consumed {
+            return true;
+        }
+        let overlaps = pieces.iter().any(|idx| prior.members.contains(idx));
+        overlaps
+            && pieces.iter().any(|idx| {
+                st.piece(*idx).is_none_or(|piece| {
+                    piece.group_id != merge.moving_group_id
+                        && piece.group_id != merge.target_group_id
+                })
+            })
+    })
+}
+
+fn requested_pieces(st: &RoomState, merge: &MergeGroups) -> Vec<u32> {
+    let mut pieces = Vec::new();
+    if merge.moving_member_indices.is_empty() {
+        pieces.extend(st.group_members(merge.moving_group_id));
+    } else {
+        pieces.extend(merge.moving_member_indices.iter().copied());
+    }
+    if merge.target_member_indices.is_empty() {
+        pieces.extend(st.group_members(merge.target_group_id));
+    } else {
+        pieces.extend(merge.target_member_indices.iter().copied());
+    }
+    pieces.sort_unstable();
+    pieces.dedup();
+    pieces
 }

@@ -122,6 +122,65 @@ fn merge_held_by_non_representative_piece_keeps_anchor() {
 }
 
 #[test]
+fn merge_after_commit_of_same_groups_asks_for_retry() {
+    let mut st = room(true);
+    let mut rx = attach(&mut st, "a");
+    let origin = (40_000, 40_000);
+    place(&mut st, 0, origin, 0, 0);
+    let (tx, ty) = joined(origin, 1, 0);
+    place(&mut st, 1, (tx + 300, ty - 200), 0, 1);
+    claim(&mut st, "a", 0);
+
+    let first = merge(&mut st, &mut rx, 0, 1, origin);
+    assert!(first.accepted, "{}", first.reject_reason);
+    let committed = st.board.clone();
+
+    // The client still names the two groups from before the first commit,
+    // and a shift this large would move the pieces if it were applied.
+    let again = MergeGroups {
+        moving_group_id: 0,
+        target_group_id: 1,
+        moving_member_indices: vec![0],
+        target_member_indices: vec![1],
+        moving_anchor_x_q: origin.0 + 8_000,
+        moving_anchor_y_q: origin.1 + 8_000,
+        client_merge_id: 8,
+    };
+    let result = send_merge(&mut st, &mut rx, again);
+    assert!(!result.accepted);
+    assert_eq!(result.reject_reason, "retry in 100 ms");
+    assert_eq!(st.board, committed);
+}
+
+#[test]
+fn repeated_merge_id_does_not_move_pieces_again() {
+    let mut st = room(true);
+    let mut rx = attach(&mut st, "a");
+    let origin = (40_000, 40_000);
+    place(&mut st, 0, origin, 0, 0);
+    let (tx, ty) = joined(origin, 1, 0);
+    place(&mut st, 1, (tx + 300, ty - 200), 0, 1);
+    claim(&mut st, "a", 0);
+
+    let first = merge(&mut st, &mut rx, 0, 1, origin);
+    assert!(first.accepted, "{}", first.reject_reason);
+    let committed = st.board.clone();
+
+    let replay = MergeGroups {
+        moving_group_id: 0,
+        target_group_id: 1,
+        moving_anchor_x_q: origin.0 + 8_000,
+        moving_anchor_y_q: origin.1 + 8_000,
+        client_merge_id: 7,
+        ..Default::default()
+    };
+    let result = send_merge(&mut st, &mut rx, replay);
+    assert!(result.accepted, "{}", result.reject_reason);
+    assert_eq!(result.resulting_group_id, 0);
+    assert_eq!(st.board, committed);
+}
+
+#[test]
 fn completed_puzzle_is_one_group_with_one_rotation() {
     let mut st = room(true);
     let mut rx = attach(&mut st, "a");

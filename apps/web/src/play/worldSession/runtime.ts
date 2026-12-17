@@ -31,6 +31,7 @@ import {
   type RelayBoardGuard,
 } from '../relayBoardGuard.ts'
 import type { RelayBoardApplyContext } from '../applyTick.ts'
+import { createMergeGate, type MergeGate } from './mergeGate.ts'
 
 export type Cell<T> = { current: T }
 
@@ -120,6 +121,7 @@ export type WorldRun = WorldRunDeps & {
   lastPaintedPieceSample: Map<string, PaintedPieceOtelSample>
   pieceRevByIndex: Map<number, number>
   relayBoardGuard: RelayBoardGuard
+  mergeGate: MergeGate
   lastWireHoldDriftAt: Map<string, number>
   lastWireCursorJumpRejectAt: Map<string, number>
   relayWireMetaByPlayer: Map<string, RelayRemoteWireMeta>
@@ -166,6 +168,7 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastPaintedPieceSample: new Map(),
     pieceRevByIndex: new Map(),
     relayBoardGuard: createRelayBoardGuard(),
+    mergeGate: createMergeGate(),
     lastWireHoldDriftAt: new Map(),
     lastWireCursorJumpRejectAt: new Map(),
     relayWireMetaByPlayer: new Map(),
