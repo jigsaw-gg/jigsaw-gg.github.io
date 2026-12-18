@@ -146,6 +146,9 @@ export interface Messages {
     background: string
     backgroundTitle: string
     backgroundNeural: string
+    backgroundAdaptive: string
+    backgroundAdaptiveLoading: string
+    backgroundAdaptiveFailed: string
     backgroundSolid: string
     backgroundSuggested: string
     backgroundCustom: string

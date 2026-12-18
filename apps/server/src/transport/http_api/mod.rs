@@ -4,6 +4,7 @@
 //! expose the *RPC* surface from the protos:
 //! - `/game.v1.GameSession/{CreateGame,GetGame,JoinGame,LeaveGame,SaveGame}`
 //! - `/game.v1.ImagePalette/AnalyzeImage`
+//! - `/game.v1.ImagePalette/AnalyzeAdaptiveBackground`
 //! - `/relay.v1.RelayControl/Ping`
 //!
 //! Short aliases under `/v1/...` are also registered.
@@ -22,12 +23,16 @@ use tracing::Instrument;
 
 use codec::{connect_error, decode_body, encode_body};
 
+use crate::adaptive_background::{AdaptiveBackground, AdaptiveQuery};
 use crate::build_info;
 use crate::game::GameStore;
 use crate::image_palette::{AnalyzeError, ImagePalette};
 use crate::network_glitch::NetworkGlitch;
 use crate::otel;
-use crate::proto::game::v1::{AnalyzeImageRequest, AnalyzeImageResponse};
+use crate::proto::game::v1::{
+    AdaptivePieceHalo, AnalyzeAdaptiveBackgroundRequest, AnalyzeAdaptiveBackgroundResponse,
+    AnalyzeImageRequest, AnalyzeImageResponse,
+};
 use crate::proto::relay::v1::{PingRequest, PongResponse};
 
 mod codec;
@@ -37,6 +42,7 @@ mod game_session;
 pub struct HttpApiState {
     pub games: GameStore,
     pub palette: ImagePalette,
+    pub adaptive: AdaptiveBackground,
 }
 
 pub fn routes(state: HttpApiState, glitch: NetworkGlitch) -> Router {
@@ -60,6 +66,10 @@ pub fn routes(state: HttpApiState, glitch: NetworkGlitch) -> Router {
             post(game_session::save_game),
         )
         .route("/game.v1.ImagePalette/AnalyzeImage", post(analyze_image))
+        .route(
+            "/game.v1.ImagePalette/AnalyzeAdaptiveBackground",
+            post(analyze_adaptive_background),
+        )
         .route("/relay.v1.RelayControl/Ping", post(relay_ping))
         // Short aliases
         .route("/v1/game/create", post(game_session::create_game))
@@ -68,6 +78,10 @@ pub fn routes(state: HttpApiState, glitch: NetworkGlitch) -> Router {
         .route("/v1/game/leave", post(game_session::leave_game))
         .route("/v1/game/save", post(game_session::save_game))
         .route("/v1/image/analyze", post(analyze_image))
+        .route(
+            "/v1/image/adaptive-background",
+            post(analyze_adaptive_background),
+        )
         .route("/v1/game/{game_id}", get(game_session::get_game_path))
         .route("/v1/relay/ping", post(relay_ping))
         .route("/v1/build", get(get_build))
@@ -120,6 +134,69 @@ async fn analyze_image(
                     let (status, code) = match err {
                         AnalyzeError::Invalid(_) => (StatusCode::BAD_REQUEST, "invalid_argument"),
                         AnalyzeError::Failed(_) => (StatusCode::BAD_GATEWAY, "unavailable"),
+                    };
+                    connect_error(status, code, err.message().to_string(), fmt)
+                }
+            },
+            Err(resp) => *resp,
+        }
+    }
+    .instrument(span)
+    .await
+}
+
+async fn analyze_adaptive_background(
+    State(state): State<Arc<HttpApiState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let span = otel::unary_span("ImagePalette.AnalyzeAdaptiveBackground");
+    async move {
+        match decode_body::<AnalyzeAdaptiveBackgroundRequest>(&headers, &body) {
+            Ok((req, fmt)) => match state
+                .adaptive
+                .analyze(AdaptiveQuery {
+                    image_url: req.image_url,
+                    image_width: req.image_width,
+                    image_height: req.image_height,
+                    piece_count: req.piece_count,
+                    seed: req.seed,
+                })
+                .await
+            {
+                Ok(map) => encode_body(
+                    &AnalyzeAdaptiveBackgroundResponse {
+                        block_size: map.block_size,
+                        image_width: map.image_width,
+                        image_height: map.image_height,
+                        cols: map.cols,
+                        rows: map.rows,
+                        cell_w: map.cell_w,
+                        cell_h: map.cell_h,
+                        pieces: map
+                            .pieces
+                            .into_iter()
+                            .map(|piece| AdaptivePieceHalo {
+                                col: piece.col,
+                                row: piece.row,
+                                origin_x: piece.origin_x,
+                                origin_y: piece.origin_y,
+                                width: piece.width,
+                                height: piece.height,
+                                rgba_base64: piece.rgba_base64,
+                            })
+                            .collect(),
+                    },
+                    fmt,
+                ),
+                Err(err) => {
+                    let (status, code) = match err {
+                        crate::adaptive_background::AnalyzeError::Invalid(_) => {
+                            (StatusCode::BAD_REQUEST, "invalid_argument")
+                        }
+                        crate::adaptive_background::AnalyzeError::Failed(_) => {
+                            (StatusCode::BAD_GATEWAY, "unavailable")
+                        }
                     };
                     connect_error(status, code, err.message().to_string(), fmt)
                 }

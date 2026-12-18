@@ -143,6 +143,107 @@ export async function analyzeImage(
   })
 }
 
+export interface AdaptivePieceHaloJson {
+  col: number
+  row: number
+  originX: number
+  originY: number
+  width: number
+  height: number
+  rgba: Uint8ClampedArray
+}
+
+export interface AdaptiveBackgroundJson {
+  blockSize: number
+  imageWidth: number
+  imageHeight: number
+  cols: number
+  rows: number
+  cellW: number
+  cellH: number
+  pieces: AdaptivePieceHaloJson[]
+}
+
+/** Server-side per-piece edge brush. Colors are the raw sampled medians. */
+export async function analyzeAdaptiveBackground(
+  setup: PuzzleSetup,
+): Promise<AdaptiveBackgroundJson> {
+  return withSpan('networking', 'image_adaptive_background', async (span) => {
+    const raw = await postJson<{
+      blockSize?: number
+      imageWidth?: number
+      imageHeight?: number
+      cols?: number
+      rows?: number
+      cellW?: number
+      cellH?: number
+      pieces?: Array<{
+        col?: number
+        row?: number
+        originX?: number
+        originY?: number
+        width?: number
+        height?: number
+        rgbaBase64?: string
+      }>
+    }>('/v1/image/adaptive-background', {
+      imageUrl: setup.imageUrl,
+      imageWidth: setup.imageWidth,
+      imageHeight: setup.imageHeight,
+      pieceCount: setup.pieceCount,
+      seed: setup.seed,
+    })
+    const blockSize = Number(raw.blockSize)
+    const pieces = raw.pieces ?? []
+    if (!(blockSize >= 1) || pieces.length === 0) {
+      throw new GameHttpError(
+        502,
+        'bad_response',
+        'Adaptive background response missing pieces',
+      )
+    }
+    span.setAttribute('pieceCount', pieces.length)
+    span.setAttribute('blockSize', blockSize)
+    return {
+      blockSize,
+      imageWidth: Number(raw.imageWidth),
+      imageHeight: Number(raw.imageHeight),
+      cols: Number(raw.cols),
+      rows: Number(raw.rows),
+      cellW: Number(raw.cellW),
+      cellH: Number(raw.cellH),
+      pieces: pieces.map((piece) => {
+        const width = Number(piece.width)
+        const height = Number(piece.height)
+        const rgba = decodeBase64(piece.rgbaBase64 ?? '')
+        if (rgba.length !== width * height * 4) {
+          throw new GameHttpError(
+            502,
+            'bad_response',
+            'Adaptive background piece raster is the wrong size',
+          )
+        }
+        return {
+          col: Number(piece.col),
+          row: Number(piece.row),
+          originX: Number(piece.originX),
+          originY: Number(piece.originY),
+          width,
+          height,
+          rgba,
+        }
+      }),
+    }
+  })
+}
+
+function decodeBase64(value: string): Uint8ClampedArray {
+  const binary = atob(value)
+  const out = new Uint8ClampedArray(binary.length)
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i)
+  return out
+}
+
 export async function getGame(gameId: string): Promise<{
   setup: PuzzleSetup
   expired: boolean

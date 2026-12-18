@@ -61,7 +61,7 @@ export function PuzzleTable({
 }) {
   const { messages } = useI18n()
   const devMode = useDevModeEnabled()
-  const tableBackground = useTableBackground(setup.imageUrl)
+  const tableBackground = useTableBackground(setup)
   const board = usePuzzleTableBoard(setup, sharedPlacements)
   const interaction = usePuzzleTableInteraction(
     board,
@@ -209,6 +209,7 @@ export function PuzzleTable({
             cheatShapes={cheatShapes}
             cursors={cursors}
             fieldStyle={tableBackground.fieldStyle}
+            adaptive={tableBackground.adaptive}
           />
         )}
         <PuzzleTableChrome
@@ -238,6 +239,7 @@ export function PuzzleTable({
           onChange={tableBackground.setPref}
           contrast={tableBackground.contrast}
           extras={tableBackground.extras}
+          adaptive={tableBackground.adaptive}
         />
       </div>
     </div>

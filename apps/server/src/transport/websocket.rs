@@ -1,3 +1,4 @@
+use crate::adaptive_background::AdaptiveBackground;
 use crate::game::GameStore;
 use crate::game::handle_websocket_game;
 use crate::glitch_egress::{GlitchInboundQueue, GlitchOutboundPipe};
@@ -24,6 +25,7 @@ pub struct HttpState {
     pub games: GameStore,
     pub network_glitch: NetworkGlitch,
     pub palette: ImagePalette,
+    pub adaptive: AdaptiveBackground,
 }
 
 #[derive(Debug, Deserialize)]
@@ -47,6 +49,7 @@ pub fn router(state: HttpState) -> Router {
         HttpApiState {
             games: state.games.clone(),
             palette: state.palette.clone(),
+            adaptive: state.adaptive.clone(),
         },
         state.network_glitch.clone(),
     );
@@ -203,12 +206,14 @@ pub async fn serve(
     games: GameStore,
     network_glitch: NetworkGlitch,
     palette: ImagePalette,
+    adaptive: AdaptiveBackground,
 ) -> anyhow::Result<()> {
     let app = router(HttpState {
         hub,
         games,
         network_glitch,
         palette,
+        adaptive,
     });
     let listener = tokio::net::TcpListener::bind(addr).await?;
     info!(%addr, "HTTP/WebSocket + unary API listening");

@@ -8,6 +8,7 @@ export type SuggestedVariant = 1 | 2 | 3 | 4 | 5 | 6
 
 export type TableBackgroundPref =
   | { mode: 'neural'; customColor?: string }
+  | { mode: 'adaptive'; customColor?: string }
   | {
       mode: 'solid'
       source: 'suggested'
@@ -94,6 +95,11 @@ function parsePref(value: unknown): TableBackgroundPref | null {
   const customColor = optionalHex(record.customColor)
   if (record.mode === 'neural') {
     return customColor ? { mode: 'neural', customColor } : { mode: 'neural' }
+  }
+  if (record.mode === 'adaptive') {
+    return customColor
+      ? { mode: 'adaptive', customColor }
+      : { mode: 'adaptive' }
   }
   if (record.mode !== 'solid') return null
   if (record.source === 'suggested') {

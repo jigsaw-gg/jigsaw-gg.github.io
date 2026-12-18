@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 
 const MAX_BYTES: usize = 20 * 1024 * 1024;
 
-pub(super) fn normalize_url(raw: &str) -> Result<String, String> {
+pub(crate) fn normalize_url(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err("image url is empty".into());
@@ -21,7 +21,7 @@ pub(super) fn normalize_url(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-pub(super) fn http_client() -> Result<reqwest::Client, String> {
+pub(crate) fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(20))
@@ -31,7 +31,7 @@ pub(super) fn http_client() -> Result<reqwest::Client, String> {
         .map_err(|err| format!("image palette client: {err}"))
 }
 
-pub(super) async fn download(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
+pub(crate) async fn download(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
     let response = client
         .get(url)
         .send()

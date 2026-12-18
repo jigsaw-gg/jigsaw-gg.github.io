@@ -13,6 +13,8 @@ import { RemotePointer } from './RemotePointer.tsx'
 import { WireTrackOverlay } from './WireTrackOverlay.tsx'
 import type { PieceShape } from './cheatNeighbors.ts'
 import type { TableFieldStyle } from '../tableBackground/tableBackgroundPref.ts'
+import type { AdaptiveBackgroundState } from '../tableBackground/useAdaptiveBackground.ts'
+import { AdaptiveAuraCanvas } from './AdaptiveAuraCanvas.tsx'
 import type { SlideOffset } from './puzzleTableShared.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
 
@@ -42,6 +44,7 @@ export function PuzzleTableWorld({
   cheatShapes,
   cursors,
   fieldStyle,
+  adaptive,
 }: {
   model: PuzzleModel
   image: HTMLImageElement | null
@@ -71,6 +74,7 @@ export function PuzzleTableWorld({
   cheatShapes: ReadonlyMap<string, PieceShape>
   cursors: readonly RemoteCursor[]
   fieldStyle?: TableFieldStyle
+  adaptive: AdaptiveBackgroundState
 }) {
   return (
     <div
@@ -101,6 +105,12 @@ export function PuzzleTableWorld({
           height: area.maxY - area.minY,
           ...fieldStyle,
         }}
+      />
+      <AdaptiveAuraCanvas
+        adaptive={adaptive}
+        placements={placements}
+        offsets={offsets}
+        frame={area}
       />
       {model.pieces.map((piece) => {
         const placement = placements.find(

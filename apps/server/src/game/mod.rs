@@ -17,6 +17,7 @@ mod store;
 pub mod sync;
 pub mod sync_profile;
 
+pub use grid::choose_grid;
 pub use store::{GameStore, StoreError};
 pub use sync::handle_websocket_game;
 

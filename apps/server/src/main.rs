@@ -1,3 +1,4 @@
+mod adaptive_background;
 mod build_info;
 mod config;
 mod game;
@@ -5,6 +6,7 @@ mod glitch_egress;
 mod hub;
 mod id;
 mod image_palette;
+mod jigsaw;
 mod network_glitch;
 mod otel;
 mod proto;
@@ -45,6 +47,11 @@ async fn main() -> anyhow::Result<()> {
     );
     let palette = image_palette::ImagePalette::open(&config.server_data_path)
         .map_err(|err| anyhow::anyhow!(err))?;
+    let adaptive = adaptive_background::AdaptiveBackground::open(
+        config.server_data_path.join("adaptive"),
+        config.adaptive_background_block_size,
+    )
+    .map_err(|err| anyhow::anyhow!(err))?;
 
     info!(
         server_id = %otel::server_id(),
@@ -54,6 +61,7 @@ async fn main() -> anyhow::Result<()> {
         network_glitch = network_glitch.enabled(),
         relay_extra_pose_ticks = !network_glitch.enabled(),
         image_palette_cache = %config.server_data_path.display(),
+        adaptive_background_block_size = config.adaptive_background_block_size,
         "starting jigsaw-gg-server"
     );
 
@@ -61,10 +69,18 @@ async fn main() -> anyhow::Result<()> {
     let http_games = games.clone();
     let http_glitch = network_glitch.clone();
     let http_palette = palette;
+    let http_adaptive = adaptive;
     let http_addr = config.http_addr;
     let http = tokio::spawn(async move {
-        transport::websocket::serve(http_addr, http_hub, http_games, http_glitch, http_palette)
-            .await
+        transport::websocket::serve(
+            http_addr,
+            http_hub,
+            http_games,
+            http_glitch,
+            http_palette,
+            http_adaptive,
+        )
+        .await
     });
 
     let wt_hub = hub.clone();

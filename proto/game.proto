@@ -84,6 +84,17 @@ service GameSession {
 // download already in progress. A failed analysis is not cached.
 service ImagePalette {
   rpc AnalyzeImage(AnalyzeImageRequest) returns (AnalyzeImageResponse);
+
+  // Per-piece halo colors for the adaptive table. The server rebuilds the
+  // same cut as the client, then for each background block around a piece
+  // takes a circular brush whose weight falls from the center to the rim.
+  // Piece pixels inside that circle contribute to a weighted median color.
+  // The painted alpha reaches ten brush radii out from the outline.
+  // Blocks are ADAPTIVE_BACKGROUND_BLOCK_SIZE pixels on a side (default 8).
+  // The result is cached under JIGSAW_GG_SERVER_DATA_PATH. The client shifts
+  // each piece's colors by a seed-derived vector before painting the aura.
+  rpc AnalyzeAdaptiveBackground(AnalyzeAdaptiveBackgroundRequest)
+      returns (AnalyzeAdaptiveBackgroundResponse);
 }
 
 message AnalyzeImageRequest {
@@ -95,6 +106,37 @@ message AnalyzeImageResponse {
   string sampled_hex = 1;
   // Muted solid table color contrasting with sampled_hex, `#rrggbb`.
   string contrast_hex = 2;
+}
+
+message AnalyzeAdaptiveBackgroundRequest {
+  string image_url = 1;
+  uint32 image_width = 2;
+  uint32 image_height = 3;
+  uint32 piece_count = 4;
+  uint32 seed = 5;
+}
+
+message AdaptivePieceHalo {
+  uint32 col = 1;
+  uint32 row = 2;
+  // Block origin in assembled-image space. May be negative.
+  int32 origin_x = 3;
+  int32 origin_y = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+  // Packed RGBA, row-major, width*height*4 bytes, standard base64.
+  string rgba_base64 = 7;
+}
+
+message AnalyzeAdaptiveBackgroundResponse {
+  uint32 block_size = 1;
+  uint32 image_width = 2;
+  uint32 image_height = 3;
+  uint32 cols = 4;
+  uint32 rows = 5;
+  double cell_w = 6;
+  double cell_h = 7;
+  repeated AdaptivePieceHalo pieces = 8;
 }
 
 // ---------------------------------------------------------------------------

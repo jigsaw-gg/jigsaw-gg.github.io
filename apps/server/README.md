@@ -74,7 +74,7 @@ cargo run --manifest-path apps/server/Cargo.toml --profile fast
 
 Use `--release` when you need a fully optimized binary; during active development `fast` matches the default Docker compose profile.
 
-Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_DIR`, `CERT_FILE`, `KEY_FILE`, `DEFAULT_ROOM`, `JIGSAW_GG_SERVER_DATA_PATH` (image-analysis cache, default `tmp/image-palette`), `RUST_LOG`.
+Useful env vars / flags: `HTTP_ADDR`, `WEBTRANSPORT_ADDR`, `PUBLIC_HOST`, `CERT_DIR`, `CERT_FILE`, `KEY_FILE`, `DEFAULT_ROOM`, `JIGSAW_GG_SERVER_DATA_PATH` (image-analysis cache, default `tmp/image-palette`), `ADAPTIVE_BACKGROUND_BLOCK_SIZE` (default `8`), `RUST_LOG`.
 
 ### Network glitch (local lag testing)
 
@@ -124,11 +124,14 @@ Unary RPCs for browsers. `POST` with JSON (`Content-Type: application/json`, cam
 | `POST /game.v1.GameSession/LeaveGame`  | `POST /v1/game/leave`                         |
 | `POST /game.v1.GameSession/SaveGame`   | `POST /v1/game/save`                          |
 | `POST /game.v1.ImagePalette/AnalyzeImage` | `POST /v1/image/analyze`                   |
+| `POST /game.v1.ImagePalette/AnalyzeAdaptiveBackground` | `POST /v1/image/adaptive-background` |
 | `POST /relay.v1.RelayControl/Ping`     | `POST /v1/relay/ping`                         |
 
 Play stays on WS `/game` or WT `/game` (not these unary paths).
 
 `AnalyzeImage` takes `{ "imageUrl" }` and returns `{ "sampledHex", "contrastHex" }` (`#rrggbb`). `sampledHex` is the mean of the outer band of the picture. `contrastHex` is a muted solid on the other side of mid-gray, for a table behind that picture. The JSON is written under `JIGSAW_GG_SERVER_DATA_PATH` (one file per URL) and reused. Concurrent calls for the same URL wait for the download already in progress. A failed analysis is not cached.
+
+`AnalyzeAdaptiveBackground` takes `{ "imageUrl", "imageWidth", "imageHeight", "pieceCount", "seed" }` and returns per-piece halo rasters. Each halo block is a weighted-median brush around that piece's cut, sampled every `ADAPTIVE_BACKGROUND_BLOCK_SIZE` pixels (default 8). Cache files live in `JIGSAW_GG_SERVER_DATA_PATH/adaptive`.
 
 Example:
 

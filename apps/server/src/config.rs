@@ -77,6 +77,10 @@ pub struct Config {
         default_value = "tmp/image-palette"
     )]
     pub server_data_path: PathBuf,
+
+    /// Pixel size of one adaptive-background sample. Larger is cheaper and coarser.
+    #[arg(long, env = "ADAPTIVE_BACKGROUND_BLOCK_SIZE", default_value_t = 8)]
+    pub adaptive_background_block_size: u32,
 }
 
 #[derive(Debug, Deserialize)]

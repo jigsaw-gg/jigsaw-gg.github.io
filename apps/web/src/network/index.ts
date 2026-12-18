@@ -1,9 +1,12 @@
 /** Raw client↔server transport and lobby HTTP. See `dev/architecture.md`. */
 export {
+  analyzeAdaptiveBackground,
   analyzeImage,
   createGame,
   getGame,
   GameHttpError,
+  type AdaptiveBackgroundJson,
+  type AdaptivePieceHaloJson,
   type ImagePaletteJson,
   type BoardSnapshotJson,
   type CreateGameResult,

@@ -8,8 +8,8 @@
 mod cache;
 mod color;
 mod contrast;
-mod fetch;
-mod flight;
+pub(crate) mod fetch;
+pub(crate) mod flight;
 #[cfg(test)]
 mod tests;
 
