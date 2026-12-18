@@ -5,8 +5,10 @@ import { pieceId, type Placement, type ScatteredBoard } from './types.ts'
 
 const SLOT_GAP = 0.28 * 2
 const SLOT_JITTER = 0.08
-const RESERVE_RATIO = 16 / 9
 const SCATTER_SALT = 81_001
+const RESERVE_SALT = 81_017
+const RAY_TURN_DEG = 5
+const RAY_ANGLE_EPS = 1e-3
 
 export function scatterPieces(
   model: PuzzleModel,
@@ -25,16 +27,57 @@ export function scatterPieces(
   )
 }
 
+/**
+ * Empty center for the initial scatter.
+ * A1 keeps the image area, with a seeded corner-ray turn of ±5°.
+ * The returned box is A1 scaled up, still at A1's ratio, until the
+ * assembled image fits and one piece still fits between that image and
+ * the nearest starting piece.
+ */
+function reserveAroundImage(
+  imageW: number,
+  imageH: number,
+  cellW: number,
+  cellH: number,
+  seed: number,
+): { reserveW: number; reserveH: number } {
+  const width = Math.max(1, imageW)
+  const height = Math.max(1, imageH)
+  const area = width * height
+  const rng = mulberry32(mixSeed(seed >>> 0, RESERVE_SALT))
+  const turn = ((rng() * 2 - 1) * RAY_TURN_DEG * Math.PI) / 180
+  const halfW = width / 2
+  const halfH = height / 2
+  const dx = halfW * Math.cos(turn) - halfH * Math.sin(turn)
+  const dy = halfW * Math.sin(turn) + halfH * Math.cos(turn)
+  const phi = Math.min(
+    Math.PI / 2 - RAY_ANGLE_EPS,
+    Math.max(RAY_ANGLE_EPS, Math.atan2(Math.abs(dy), Math.abs(dx))),
+  )
+  const ratio = Math.tan(phi)
+  const a1W = Math.sqrt(area / ratio)
+  const a1H = a1W * ratio
+  const gapX = cellW * SLOT_GAP
+  const gapY = cellH * SLOT_GAP
+  const needW = width + 2 * Math.max(0, cellW - gapX)
+  const needH = height + 2 * Math.max(0, cellH - gapY)
+  const scale = Math.max(needW / a1W, needH / a1H)
+  return { reserveW: a1W * scale, reserveH: a1H * scale }
+}
+
 function scatterPiecesBody(model: PuzzleModel, seed: number): ScatteredBoard {
   const { cols, rows, cellW, cellH, pad, pieces } = model
   const gapX = cellW * SLOT_GAP
   const gapY = cellH * SLOT_GAP
   const marginX = pad + cellW * (SLOT_JITTER / 2)
   const marginY = pad + cellH * (SLOT_JITTER / 2)
-  // Same area as the source image, left empty as a 16:9 center.
-  const imageArea = Math.max(1, cols * cellW * rows * cellH)
-  const reserveW = Math.sqrt(imageArea * RESERVE_RATIO)
-  const reserveH = reserveW / RESERVE_RATIO
+  const { reserveW, reserveH } = reserveAroundImage(
+    cols * cellW,
+    rows * cellH,
+    cellW,
+    cellH,
+    seed,
+  )
   const rng = mulberry32(mixSeed(seed >>> 0, SCATTER_SALT))
   const around = slotsAroundReserve(
     pieces.length,

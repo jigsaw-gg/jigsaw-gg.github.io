@@ -48,8 +48,10 @@ pub mod constants {
     /// Broadcast parking when mover ingress is older than this (~2 client knots @ 10 Hz).
     pub const MOTION_INGRESS_STALE_MS: f64 = 220.0;
     pub const SCATTER_SALT: u32 = 81_001;
+    pub const RESERVE_SALT: u32 = 81_017;
     pub const ROTATION_SALT: u32 = 90_017;
     pub const SLOT_GAP: f32 = 0.28 * 2.0;
     pub const SLOT_JITTER: f32 = 0.08;
-    pub const RESERVE_RATIO: f32 = 16.0 / 9.0;
+    pub const RAY_TURN_DEG: f32 = 5.0;
+    pub const RAY_ANGLE_EPS: f32 = 1e-3;
 }

@@ -27,7 +27,7 @@ export interface ScatteredBoard {
   cellH: number
   pad: number
   placements: Placement[]
-  /** Image-sized 16:9 clearing left empty in the center. */
+  /** Empty center clearing; assembled image fits inside this box. */
   reserve: Bounds
 }
 
@@ -36,10 +36,7 @@ export interface NearPair {
   pieceIds: readonly string[]
 }
 
-export function nearIncludes(
-  near: NearPair | null,
-  pieceId: string,
-): boolean {
+export function nearIncludes(near: NearPair | null, pieceId: string): boolean {
   return near !== null && near.pieceIds.includes(pieceId)
 }
 
