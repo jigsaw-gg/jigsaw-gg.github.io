@@ -12,13 +12,14 @@ use std::collections::HashSet;
 
 use crate::game::grid::scatter_reserve;
 use crate::proto::game::v1::{BoardSnapshot, PuzzleSetup};
-use compact::compact_along_rays;
+use compact::{compact_along_rays, push_clear_of_reserve};
 use expand::{expand_until_clear, ray_dir};
 use geom::{Aabb, Gap, translate_group};
 use groups::{collect_groups, refresh_centroids};
 
 /// Rearrange resting groups: expand along rays from the table center until
-/// nothing overlaps, then compact back along those rays.
+/// nothing overlaps, push loose groups out of the start reserve, then compact
+/// back along those rays.
 pub fn untangle_board(
     board: &mut BoardSnapshot,
     setup: &PuzzleSetup,
@@ -50,6 +51,16 @@ pub fn untangle_board(
         }
     }
     refresh_centroids(&board.pieces, &mut groups, cell_w, cell_h);
+    expand_until_clear(&mut board.pieces, &mut groups, origin, cell_w, cell_h, gap);
+    push_clear_of_reserve(
+        &mut board.pieces,
+        &mut groups,
+        origin,
+        reserve,
+        cell_w,
+        cell_h,
+        gap,
+    );
     expand_until_clear(&mut board.pieces, &mut groups, origin, cell_w, cell_h, gap);
     compact_along_rays(
         &mut board.pieces,
