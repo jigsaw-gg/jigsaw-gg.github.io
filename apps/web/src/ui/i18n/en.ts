@@ -90,6 +90,8 @@ export const en: Messages = {
     gallery: 'Pick from gallery',
     galleryImage: (index) => `Gallery image ${index}`,
     pieces: 'Pieces',
+    piecesSlider: 'Piece count',
+    nextPieces: (count) => `Next: ${count}`,
     imageSize: 'Image size',
     unavailable: 'Unavailable',
     loading: 'Loading…',

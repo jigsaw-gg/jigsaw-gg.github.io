@@ -91,6 +91,8 @@ export const es: Messages = {
     gallery: 'Elegir de la galería',
     galleryImage: (index) => `Imagen de la galería ${index}`,
     pieces: 'Piezas',
+    piecesSlider: 'Número de piezas',
+    nextPieces: (count) => `Siguiente: ${count}`,
     imageSize: 'Tamaño de la imagen',
     unavailable: 'No disponible',
     loading: 'Cargando…',

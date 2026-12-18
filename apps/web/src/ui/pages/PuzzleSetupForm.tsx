@@ -1,9 +1,14 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { PlayerNameField } from '../components/PlayerNameField.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
-import { GALLERY_IMAGE_URLS } from '../../play/session.ts'
+import { DEFAULT_PIECE_COUNT, GALLERY_IMAGE_URLS } from '../../play/session.ts'
 import { parseGameSave, type LoadedGameSave } from '../../debug/gameSave.ts'
 import { VisualScenarioField } from '../../debug/VisualScenarioField.tsx'
+import { nextAllowedPieceCount } from '../../jigsaw/index.ts'
+import {
+  PIECE_COUNT_SLIDER_MAX,
+  PIECE_COUNT_SLIDER_MIN,
+} from '../../core/index.ts'
 
 export function PuzzleSetupForm({
   playerName,
@@ -58,6 +63,22 @@ export function PuzzleSetupForm({
   const text = messages.puzzles
   const [galleryOpen, setGalleryOpen] = useState(false)
   const galleryButtonRef = useRef<HTMLButtonElement>(null)
+  const piecesInputId = useId()
+  const piecesHintId = useId()
+  const requestedCount = Number(pieceCount)
+  const requestedCountOk =
+    Number.isInteger(requestedCount) && requestedCount >= 1
+  const sliderValue = requestedCountOk
+    ? Math.min(
+        PIECE_COUNT_SLIDER_MAX,
+        Math.max(PIECE_COUNT_SLIDER_MIN, requestedCount),
+      )
+    : DEFAULT_PIECE_COUNT
+  const nextPieces =
+    imageSize && requestedCountOk
+      ? nextAllowedPieceCount(requestedCount, imageSize.width, imageSize.height)
+      : null
+  const showNextPieces = nextPieces !== null && nextPieces !== requestedCount
 
   function pickGalleryImage(url: string) {
     setImageUrl(url)
@@ -145,17 +166,41 @@ export function PuzzleSetupForm({
             </ul>
           )}
         </div>
-        <label className="field">
-          <span>{text.pieces}</span>
+        <div className="field">
+          <label htmlFor={piecesInputId}>
+            <span>{text.pieces}</span>
+          </label>
+          <span className="field__control field__control--with-next">
+            <input
+              id={piecesInputId}
+              value={pieceCount}
+              onChange={(event) => {
+                setPieceCount(event.target.value)
+                setLoadedSave(null)
+              }}
+              inputMode="numeric"
+              aria-describedby={showNextPieces ? piecesHintId : undefined}
+            />
+            {showNextPieces ? (
+              <span className="field__next" id={piecesHintId}>
+                {text.nextPieces(nextPieces)}
+              </span>
+            ) : null}
+          </span>
           <input
-            value={pieceCount}
+            className="piece-slider"
+            type="range"
+            min={PIECE_COUNT_SLIDER_MIN}
+            max={PIECE_COUNT_SLIDER_MAX}
+            step={1}
+            value={sliderValue}
+            aria-label={text.piecesSlider}
             onChange={(event) => {
               setPieceCount(event.target.value)
               setLoadedSave(null)
             }}
-            inputMode="numeric"
           />
-        </label>
+        </div>
         <dl className="facts setup__facts">
           <div>
             <dt>{text.imageSize}</dt>

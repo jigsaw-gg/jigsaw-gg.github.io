@@ -11,6 +11,7 @@ import {
   writePlayerName,
 } from '../../playerName.ts'
 import { chooseGrid } from '../../jigsaw/index.ts'
+import { MAX_PIECE_COUNT, MIN_PIECE_COUNT } from '../../core/index.ts'
 import {
   createSessionId,
   DEFAULT_IMAGE_URL,
@@ -108,7 +109,10 @@ export function PuzzlesPage() {
   }, [imageUrl])
 
   const count = Number(pieceCount)
-  const countOk = Number.isInteger(count) && count >= 1 && count <= 200
+  const countOk =
+    Number.isInteger(count) &&
+    count >= MIN_PIECE_COUNT &&
+    count <= MAX_PIECE_COUNT
   const name = normalizePlayerName(playerName)
   const saveSizeMismatch =
     loadedSave !== null &&

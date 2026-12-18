@@ -19,6 +19,12 @@ export {
 } from './config.ts'
 export type { PuzzleSetup } from './puzzleSetup.ts'
 export {
+  MAX_PIECE_COUNT,
+  MIN_PIECE_COUNT,
+  PIECE_COUNT_SLIDER_MAX,
+  PIECE_COUNT_SLIDER_MIN,
+} from './puzzleSetup.ts'
+export {
   isWebTransportEnabled,
   setWebTransportEnabled,
   subscribeWebTransportEnabled,

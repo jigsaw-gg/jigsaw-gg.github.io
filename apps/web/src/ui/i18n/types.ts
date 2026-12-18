@@ -87,6 +87,8 @@ export interface Messages {
     gallery: string
     galleryImage: (index: number) => string
     pieces: string
+    piecesSlider: string
+    nextPieces: (count: number) => string
     imageSize: string
     unavailable: string
     loading: string

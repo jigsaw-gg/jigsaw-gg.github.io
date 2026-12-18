@@ -1,6 +1,7 @@
 /** Puzzle cut geometry. See `dev/architecture.md`. */
 import type { PuzzleSetup } from '../core/puzzleSetup.ts'
 import { jigsawCutImpl } from './cut.impl.ts'
+import { nextAllowedPieceCount as nextAllowedPieceCountImpl } from './grid.ts'
 import type { PuzzleModel } from './models.ts'
 import { jigsawRandomImpl } from './random.impl.ts'
 
@@ -8,7 +9,8 @@ export type { PieceModel, Point, PuzzleModel } from './models.ts'
 
 /**
  * Columns and rows for nearly square pieces near `pieceCount`. The product may differ.
- * @behavior Picks the grid minimizing piece stretch, then count error, then drift from ideal axes.
+ * @behavior Rounds the ideal column and row counts. Each axis keeps the partner whose pieces are closer to square.
+ * If those grids differ, the squarer one wins, then the one closer to `pieceCount`.
  * Returns `{ cols: 1, rows: 1 }` when inputs are non-finite or non-positive.
  */
 export function chooseGrid(
@@ -17,6 +19,19 @@ export function chooseGrid(
   imageHeight: number,
 ): { cols: number; rows: number } {
   return jigsawCutImpl.chooseGrid(pieceCount, imageWidth, imageHeight)
+}
+
+/**
+ * Smallest reachable piece count at least `pieceCount` for this image.
+ * @behavior Walks `chooseGrid` products and returns the minimum product `>= pieceCount`.
+ * Returns `pieceCount` when that count is already a reachable grid size, or `null` when inputs are invalid.
+ */
+export function nextAllowedPieceCount(
+  pieceCount: number,
+  imageWidth: number,
+  imageHeight: number,
+): number | null {
+  return nextAllowedPieceCountImpl(pieceCount, imageWidth, imageHeight)
 }
 
 /**

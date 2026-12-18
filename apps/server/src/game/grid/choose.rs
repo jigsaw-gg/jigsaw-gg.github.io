@@ -12,45 +12,81 @@ pub fn choose_grid(piece_count: u32, image_width: u32, image_height: u32) -> (u3
     let side = ((iw * ih) / count as f64).sqrt();
     let ideal_cols = iw / side;
     let ideal_rows = ih / side;
-    let col_band = axis_band(ideal_cols);
-    let row_band = axis_band(ideal_rows);
+    let cols_rounded = (ideal_cols.round() as i32).max(1);
+    let rows_rounded = (ideal_rows.round() as i32).max(1);
 
-    let mut best_cols = col_band.rounded;
-    let mut best_rows = row_band.rounded;
-    let mut best_key = grid_key(best_cols, best_rows, iw, ih, count, ideal_cols, ideal_rows);
-
-    for rows in row_band.lo..=row_band.hi {
-        for cols in col_band.lo..=col_band.hi {
-            let key = grid_key(cols, rows, iw, ih, count, ideal_cols, ideal_rows);
-            if better_grid(&key, &best_key) {
-                best_cols = cols;
-                best_rows = rows;
-                best_key = key;
-            }
-        }
-    }
-
+    // Best square pieces for this column count, and for this row count.
+    let from_cols = (cols_rounded, squarest_rows(cols_rounded, iw, ih));
+    let from_rows = (squarest_cols(rows_rounded, iw, ih), rows_rounded);
+    let cols_key = grid_key(
+        from_cols.0,
+        from_cols.1,
+        iw,
+        ih,
+        count,
+        ideal_cols,
+        ideal_rows,
+    );
+    let rows_key = grid_key(
+        from_rows.0,
+        from_rows.1,
+        iw,
+        ih,
+        count,
+        ideal_cols,
+        ideal_rows,
+    );
+    let (best_cols, best_rows) = if better_grid(&rows_key, &cols_key) {
+        from_rows
+    } else {
+        from_cols
+    };
     (best_cols as u32, best_rows as u32)
 }
 
-struct AxisBand {
-    lo: i32,
-    hi: i32,
-    rounded: i32,
+fn squarest_rows(cols: i32, image_width: f64, image_height: f64) -> i32 {
+    squarer_axis(cols as f64 * image_height / image_width, |rows| {
+        piece_stretch(cols, rows, image_width, image_height)
+    })
 }
 
-fn axis_band(ideal: f64) -> AxisBand {
-    if !ideal.is_finite() || ideal < 1.0 {
-        return AxisBand {
-            lo: 1,
-            hi: 1,
-            rounded: 1,
-        };
+fn squarest_cols(rows: i32, image_width: f64, image_height: f64) -> i32 {
+    squarer_axis(rows as f64 * image_width / image_height, |cols| {
+        piece_stretch(cols, rows, image_width, image_height)
+    })
+}
+
+/// The integer nearest `ideal` whose pieces are closer to square.
+fn squarer_axis(ideal: f64, stretch_at: impl Fn(i32) -> f64) -> i32 {
+    if !ideal.is_finite() || ideal <= 1.0 {
+        return 1;
     }
-    AxisBand {
-        lo: (ideal.floor() as i32 - 1).max(1),
-        hi: ideal.ceil() as i32 + 1,
-        rounded: (ideal.round() as i32).max(1),
+    let lo = (ideal.floor() as i32).max(1);
+    let hi = ideal.ceil() as i32;
+    if hi == lo {
+        return lo;
+    }
+    let stretch_lo = stretch_at(lo);
+    let stretch_hi = stretch_at(hi);
+    if stretch_lo < stretch_hi - 1e-9 {
+        return lo;
+    }
+    if stretch_hi < stretch_lo - 1e-9 {
+        return hi;
+    }
+    if (lo as f64 - ideal).abs() <= (hi as f64 - ideal).abs() {
+        lo
+    } else {
+        hi
+    }
+}
+
+fn piece_stretch(cols: i32, rows: i32, image_width: f64, image_height: f64) -> f64 {
+    let ratio = (image_width / cols as f64) / (image_height / rows as f64);
+    if ratio >= 1.0 {
+        ratio
+    } else {
+        1.0 / ratio
     }
 }
 
@@ -63,10 +99,7 @@ fn grid_key(
     ideal_cols: f64,
     ideal_rows: f64,
 ) -> [f64; 6] {
-    let piece_width = image_width / cols as f64;
-    let piece_height = image_height / rows as f64;
-    let ratio = piece_width / piece_height;
-    let stretch = if ratio >= 1.0 { ratio } else { 1.0 / ratio };
+    let stretch = piece_stretch(cols, rows, image_width, image_height);
     let count_gap = ((cols * rows) - count).abs() as f64;
     let drift = (cols as f64 - ideal_cols).abs() + (rows as f64 - ideal_rows).abs();
     let across = image_width >= image_height;
@@ -118,4 +151,25 @@ pub fn setups_equivalent(a: &PuzzleSetup, b: &PuzzleSetup) -> bool {
         && a.piece_count == b.piece_count
         && a.seed == b.seed
         && a.rotation_enabled == b.rotation_enabled
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choose_grid;
+
+    #[test]
+    fn landscape_exact_grid_stays() {
+        assert_eq!(choose_grid(6, 600, 400), (3, 2));
+    }
+
+    #[test]
+    fn each_column_count_keeps_its_squarest_rows() {
+        // 1050×1247. Column 13 stays 13×15, which is squarer than 13×16.
+        // Row 15's squarest partner is also 13, so that layout stays.
+        assert_eq!(choose_grid(168, 1050, 1247), (12, 14));
+        assert_eq!(choose_grid(195, 1050, 1247), (13, 15));
+        assert_eq!(choose_grid(208, 1050, 1247), (13, 15));
+        assert_eq!(choose_grid(238, 1050, 1247), (14, 17));
+        assert_eq!(choose_grid(270, 1050, 1247), (15, 18));
+    }
 }

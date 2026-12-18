@@ -17,58 +17,115 @@ export function chooseGrid(
   const side = Math.sqrt((imageWidth * imageHeight) / count)
   const idealCols = imageWidth / side
   const idealRows = imageHeight / side
-  const colBand = axisBand(idealCols)
-  const rowBand = axisBand(idealRows)
+  const colsRounded = Math.max(1, Math.round(idealCols))
+  const rowsRounded = Math.max(1, Math.round(idealRows))
 
-  let bestCols = colBand.rounded
-  let bestRows = rowBand.rounded
-  let bestKey = gridKey(
-    bestCols,
-    bestRows,
+  // Best square pieces for this column count, and for this row count.
+  const fromCols = {
+    cols: colsRounded,
+    rows: squarestRows(colsRounded, imageWidth, imageHeight),
+  }
+  const fromRows = {
+    cols: squarestCols(rowsRounded, imageWidth, imageHeight),
+    rows: rowsRounded,
+  }
+  const colsKey = gridKey(
+    fromCols.cols,
+    fromCols.rows,
     imageWidth,
     imageHeight,
     count,
     idealCols,
     idealRows,
   )
+  const rowsKey = gridKey(
+    fromRows.cols,
+    fromRows.rows,
+    imageWidth,
+    imageHeight,
+    count,
+    idealCols,
+    idealRows,
+  )
+  return betterGrid(rowsKey, colsKey) ? fromRows : fromCols
+}
 
-  for (let rows = rowBand.lo; rows <= rowBand.hi; rows += 1) {
-    for (let cols = colBand.lo; cols <= colBand.hi; cols += 1) {
-      const key = gridKey(
-        cols,
-        rows,
-        imageWidth,
-        imageHeight,
-        count,
-        idealCols,
-        idealRows,
-      )
-      if (betterGrid(key, bestKey)) {
-        bestCols = cols
-        bestRows = rows
-        bestKey = key
-      }
+/**
+ * Smallest piece count `chooseGrid` can actually produce that is at least
+ * `pieceCount`. Returns `pieceCount` when that count is already reachable.
+ */
+export function nextAllowedPieceCount(
+  pieceCount: number,
+  imageWidth: number,
+  imageHeight: number,
+): number | null {
+  const count = Math.floor(pieceCount)
+  if (
+    !Number.isFinite(count) ||
+    count < 1 ||
+    !(imageWidth > 0) ||
+    !(imageHeight > 0)
+  ) {
+    return null
+  }
+
+  let next: number | null = null
+  const searchTo = Math.max(count * 2, count + 64)
+  for (let requested = 1; requested <= searchTo; requested += 1) {
+    const grid = chooseGrid(requested, imageWidth, imageHeight)
+    const actual = grid.cols * grid.rows
+    if (actual === count) return count
+    if (actual >= count && (next === null || actual < next)) {
+      next = actual
     }
   }
-
-  return { cols: bestCols, rows: bestRows }
+  return next
 }
 
-interface AxisBand {
-  lo: number
-  hi: number
-  rounded: number
+function squarestRows(
+  cols: number,
+  imageWidth: number,
+  imageHeight: number,
+): number {
+  return squarerAxis((cols * imageHeight) / imageWidth, (rows) =>
+    pieceStretch(cols, rows, imageWidth, imageHeight),
+  )
 }
 
-function axisBand(ideal: number): AxisBand {
-  if (!Number.isFinite(ideal) || ideal < 1) {
-    return { lo: 1, hi: 1, rounded: 1 }
-  }
-  return {
-    lo: Math.max(1, Math.floor(ideal) - 1),
-    hi: Math.ceil(ideal) + 1,
-    rounded: Math.max(1, Math.round(ideal)),
-  }
+function squarestCols(
+  rows: number,
+  imageWidth: number,
+  imageHeight: number,
+): number {
+  return squarerAxis((rows * imageWidth) / imageHeight, (cols) =>
+    pieceStretch(cols, rows, imageWidth, imageHeight),
+  )
+}
+
+/** The integer nearest `ideal` whose pieces are closer to square. */
+function squarerAxis(
+  ideal: number,
+  stretchAt: (value: number) => number,
+): number {
+  if (!Number.isFinite(ideal) || ideal <= 1) return 1
+  const lo = Math.max(1, Math.floor(ideal))
+  const hi = Math.ceil(ideal)
+  if (hi === lo) return lo
+  const stretchLo = stretchAt(lo)
+  const stretchHi = stretchAt(hi)
+  if (stretchLo < stretchHi - 1e-9) return lo
+  if (stretchHi < stretchLo - 1e-9) return hi
+  return Math.abs(lo - ideal) <= Math.abs(hi - ideal) ? lo : hi
+}
+
+function pieceStretch(
+  cols: number,
+  rows: number,
+  imageWidth: number,
+  imageHeight: number,
+): number {
+  const ratio = imageWidth / cols / (imageHeight / rows)
+  return ratio >= 1 ? ratio : 1 / ratio
 }
 
 // Lower is better: squareness, then distance from the requested count,
@@ -82,10 +139,7 @@ function gridKey(
   idealCols: number,
   idealRows: number,
 ): number[] {
-  const pieceWidth = imageWidth / cols
-  const pieceHeight = imageHeight / rows
-  const ratio = pieceWidth / pieceHeight
-  const stretch = ratio >= 1 ? ratio : 1 / ratio
+  const stretch = pieceStretch(cols, rows, imageWidth, imageHeight)
   const countGap = Math.abs(cols * rows - count)
   const drift = Math.abs(cols - idealCols) + Math.abs(rows - idealRows)
   const across = imageWidth >= imageHeight

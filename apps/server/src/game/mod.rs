@@ -39,7 +39,7 @@ pub mod constants {
     /// Periodic absolute poses on the world stream (~1 Hz at 10 Hz ticks).
     pub const POSE_SNAPSHOT_EVERY_TICKS: u64 = 10;
     pub const MOTION_Q: i32 = 32;
-    pub const MAX_PIECE_COUNT: u32 = 200;
+    pub const MAX_PIECE_COUNT: u32 = 1000;
     pub const SNAP_FRACTION: f32 = 0.05;
     pub const CORRECTION_MIN_MS: f32 = 80.0;
     pub const CORRECTION_MAX_MS: f32 = 200.0;

@@ -108,6 +108,8 @@ export const ru: Messages = {
     gallery: 'Выбрать из галереи',
     galleryImage: (index) => `Изображение галереи ${index}`,
     pieces: 'Детали',
+    piecesSlider: 'Число деталей',
+    nextPieces: (count) => `Далее: ${count}`,
     imageSize: 'Размер изображения',
     unavailable: 'Недоступно',
     loading: 'Загрузка…',
