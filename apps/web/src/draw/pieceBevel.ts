@@ -1,14 +1,16 @@
 import type { Point } from '../jigsaw/index.ts'
 
 // Light sits at 10:30 on the clock, so edges facing up-left catch it.
-const BEVEL_PX = 3
+// Width is a share of the shorter cell side so the same picture at two
+// resolutions keeps the same visual bevel after the board is fitted.
+const BEVEL_SHARE = 0.015
 const LIGHT_HOURS = 10.5
 const BEVEL_BANDS = [
-  { reach: BEVEL_PX, alpha: 0.28 },
-  { reach: BEVEL_PX * 0.72, alpha: 0.32 },
-  { reach: BEVEL_PX * 0.45, alpha: 0.38 },
-  { reach: BEVEL_PX * 0.22, alpha: 0.46 },
-  { reach: BEVEL_PX * 0.08, alpha: 0.55 },
+  { reach: 1, alpha: 0.28 },
+  { reach: 0.72, alpha: 0.32 },
+  { reach: 0.45, alpha: 0.38 },
+  { reach: 0.22, alpha: 0.46 },
+  { reach: 0.08, alpha: 0.55 },
 ]
 
 interface PlanePoint {
@@ -26,9 +28,13 @@ export function paintBevel(
   points: Point[],
   originX: number,
   originY: number,
+  cellW: number,
+  cellH: number,
 ): void {
   const ring = pieceRing(points, originX, originY)
   if (ring.length < 3) return
+  const bevel = Math.min(cellW, cellH) * BEVEL_SHARE
+  if (!(bevel > 0)) return
   const light = clockVector(LIGHT_HOURS)
   const facing = edgeFacing(ring, light)
   const runs = bevelRuns(ring, facing)
@@ -36,7 +42,8 @@ export function paintBevel(
   ctx.lineJoin = 'round'
   ctx.lineCap = 'butt'
   for (const band of BEVEL_BANDS) {
-    ctx.lineWidth = band.reach * 2
+    const reach = bevel * band.reach
+    ctx.lineWidth = reach * 2
     for (const run of runs) {
       ctx.strokeStyle = bevelStyle(run.facing, band.alpha)
       ctx.beginPath()
@@ -52,7 +59,7 @@ export function paintBevel(
     for (const corner of corners) {
       ctx.fillStyle = bevelStyle(corner.facing, band.alpha)
       ctx.beginPath()
-      ctx.arc(corner.x, corner.y, band.reach, 0, Math.PI * 2)
+      ctx.arc(corner.x, corner.y, reach, 0, Math.PI * 2)
       ctx.fill()
     }
   }

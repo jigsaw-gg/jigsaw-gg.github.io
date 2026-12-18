@@ -21,7 +21,7 @@ export function drawPiece(
   ctx.save()
   ctx.clip()
   ctx.drawImage(image, -originX, -originY)
-  paintBevel(ctx, piece.points, originX, originY)
+  paintBevel(ctx, piece.points, originX, originY, cellW, cellH)
   ctx.restore()
 }
 

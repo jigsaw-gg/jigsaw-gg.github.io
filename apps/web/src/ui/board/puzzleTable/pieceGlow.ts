@@ -3,6 +3,21 @@ import { useEffect, useRef, useState } from 'react'
 /** Nearby-piece glow fade, in milliseconds. */
 const GLOW_MS = 260
 
+// Halo blur as a share of the shorter cell side. Same aspect ratio at two
+// resolutions keeps the same visual highlight after the board is fitted.
+const GLOW_TIGHT_SHARE = 0.015
+const GLOW_WIDE_SHARE = 0.04
+
+/** Inner and outer drop-shadow radii, in the piece's own pixels. */
+export function pieceGlowRadii(
+  cellW: number,
+  cellH: number,
+): { tight: number; wide: number } {
+  const side = Math.min(cellW, cellH)
+  if (!(side > 0)) return { tight: 0, wide: 0 }
+  return { tight: side * GLOW_TIGHT_SHARE, wide: side * GLOW_WIDE_SHARE }
+}
+
 function allowsMotion(): boolean {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }

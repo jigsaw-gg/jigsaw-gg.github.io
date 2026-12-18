@@ -6,7 +6,7 @@ import type {
   ScatteredBoard,
 } from '../../../world/placement/index.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
-import { usePieceGlow } from './pieceGlow.ts'
+import { pieceGlowRadii, usePieceGlow } from './pieceGlow.ts'
 
 export function PieceCanvas({
   image,
@@ -53,6 +53,7 @@ export function PieceCanvas({
   }, [image, piece, cellW, cellH, pad])
 
   const glow = usePieceGlow(near, pulse)
+  const halo = pieceGlowRadii(cellW, cellH)
   const className = ['piece', dragging ? 'piece--dragging' : '']
     .filter(Boolean)
     .join(' ')
@@ -60,7 +61,11 @@ export function PieceCanvas({
     Math.hypot(offsetX, offsetY) > 0.05
       ? `translate(${offsetX}px, ${offsetY}px)`
       : undefined
-  const style: React.CSSProperties & { '--piece-glow': number } = {
+  const style: React.CSSProperties & {
+    '--piece-glow': number
+    '--piece-glow-tight': string
+    '--piece-glow-wide': string
+  } = {
     left: placement.x - pad,
     top: placement.y - pad,
     width,
@@ -68,6 +73,8 @@ export function PieceCanvas({
     zIndex: raised ? 3 : near || glow > 0.04 ? 2 : 1,
     transform: shift,
     '--piece-glow': glow,
+    '--piece-glow-tight': `${halo.tight}px`,
+    '--piece-glow-wide': `${halo.wide}px`,
   }
   if (glow <= 0.01) style.filter = 'none'
 

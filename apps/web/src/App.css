@@ -1862,11 +1862,14 @@ textarea.gamepad-focused,
   touch-action: none;
   pointer-events: auto;
   --piece-glow: 0;
+  --piece-glow-tight: 3px;
+  --piece-glow-wide: 8px;
   filter: drop-shadow(
-      0 0 calc(3px * var(--piece-glow)) rgb(255 246 216 / var(--piece-glow))
+      0 0 calc(var(--piece-glow-tight) * var(--piece-glow))
+        rgb(255 246 216 / var(--piece-glow))
     )
     drop-shadow(
-      0 0 calc(8px * var(--piece-glow))
+      0 0 calc(var(--piece-glow-wide) * var(--piece-glow))
         color-mix(
           in srgb,
           var(--accent) calc(var(--piece-glow) * 100%),
