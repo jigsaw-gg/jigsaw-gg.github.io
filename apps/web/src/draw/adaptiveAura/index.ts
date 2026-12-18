@@ -1,9 +1,18 @@
 import { canvasDevicePixelRatio } from '../canvas.ts'
+import { stampAtStride } from './downsample.ts'
 import { writeAuraField } from './field.ts'
+import {
+  gridSize,
+  initialQuality,
+  nextQuality,
+  qualityForStride,
+  stampPixelCount,
+} from './lod.ts'
 import type {
   AdaptiveAuraFrame,
   AdaptiveAuraPiecePose,
   AdaptiveAuraStamp,
+  AuraQuality,
   PaintScratch,
 } from './models.ts'
 import { splatPose } from './splat.ts'
@@ -15,7 +24,7 @@ export type {
 } from './models.ts'
 
 const scratches = new WeakMap<HTMLCanvasElement, PaintScratch>()
-const REBUILD_EVERY = 45
+const MAX_BITMAP_SIDE = 2048
 
 /**
  * Crossfade piece halos onto one canvas. Overlapping auras average by alpha
@@ -30,88 +39,117 @@ export function paintAdaptiveAuras(
   stamps: readonly AdaptiveAuraStamp[],
   poses: readonly AdaptiveAuraPiecePose[],
 ): void {
+  const started = performance.now()
   const dpr = canvasDevicePixelRatio()
   const cssW = Math.max(1, frame.maxX - frame.minX)
   const cssH = Math.max(1, frame.maxY - frame.minY)
-  const bitmapW = Math.max(1, Math.round(cssW * dpr))
-  const bitmapH = Math.max(1, Math.round(cssH * dpr))
+  const bitmapScale = Math.min(dpr, MAX_BITMAP_SIDE / Math.max(cssW, cssH))
+  const bitmapW = Math.max(1, Math.round(cssW * bitmapScale))
+  const bitmapH = Math.max(1, Math.round(cssH * bitmapScale))
   if (canvas.width !== bitmapW || canvas.height !== bitmapH) {
     canvas.width = bitmapW
     canvas.height = bitmapH
   }
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.clearRect(0, 0, bitmapW, bitmapH)
 
-  const block = Math.max(1, blockSize)
-  const gridW = Math.max(1, Math.ceil(cssW / block))
-  const gridH = Math.max(1, Math.ceil(cssH / block))
-  const paint = scratchFor(canvas, gridW, gridH, bitmapW, bitmapH)
+  const srcBlock = Math.max(1, blockSize)
+  const floor = initialQuality(cssW, cssH, srcBlock, stampPixelCount(stamps))
+  const previous = scratches.get(canvas)
+  const moving = posesMoved(previous, poses)
+  const quality = previous?.quality ?? floor
+  const stride = Math.max(quality.stride, floor.stride)
+  const paintQuality: AuraQuality = qualityForStride(
+    stride,
+    quality.bilinear && !moving && stride === 1,
+  )
+  const paintBlock = srcBlock * paintQuality.stride
+  const { gridW, gridH } = gridSize(cssW, cssH, paintBlock)
+  const paint = scratchFor(
+    canvas,
+    gridW,
+    gridH,
+    bitmapW,
+    bitmapH,
+    paintBlock,
+    srcBlock,
+    paintQuality,
+  )
   if (!paint) return
-  const byKey = new Map<string, AdaptiveAuraStamp>()
-  for (const stamp of stamps) byKey.set(`${stamp.col}:${stamp.row}`, stamp)
 
-  let moved = 0
-  if (paint.stamps === stamps && paint.lastPoses.size > 0) {
-    for (const pose of poses) {
-      const prev = paint.lastPoses.get(`${pose.col}:${pose.row}`)
-      if (!prev || prev.x !== pose.x || prev.y !== pose.y) moved += 1
-    }
-  }
-  const reuse =
-    paint.stamps === stamps &&
-    paint.lastPoses.size > 0 &&
-    paint.incremental < REBUILD_EVERY &&
-    moved * 2 <= poses.length
-  if (reuse) {
-    paint.incremental += 1
-    for (const pose of poses) {
-      const key = `${pose.col}:${pose.row}`
-      const prev = paint.lastPoses.get(key)
-      const stamp = byKey.get(key)
-      if (!stamp) continue
-      if (prev && prev.x === pose.x && prev.y === pose.y) continue
-      if (prev) {
-        splatPose(
-          stamp,
-          prev,
-          cellW,
-          cellH,
-          frame,
-          block,
-          gridW,
-          gridH,
-          paint,
-          -1,
-        )
-      }
-      splatPose(stamp, pose, cellW, cellH, frame, block, gridW, gridH, paint, 1)
-    }
-  } else {
-    paint.accR.fill(0)
-    paint.accG.fill(0)
-    paint.accB.fill(0)
-    paint.accA.fill(0)
-    paint.incremental = 0
-    for (const pose of poses) {
-      const stamp = byKey.get(`${pose.col}:${pose.row}`)
-      if (!stamp) continue
-      splatPose(stamp, pose, cellW, cellH, frame, block, gridW, gridH, paint, 1)
-    }
+  const pixel = srcBlock * paintQuality.stride
+  const poseByKey = new Map<string, AdaptiveAuraPiecePose>()
+  for (const pose of poses) poseByKey.set(`${pose.col}:${pose.row}`, pose)
+  const byKey = new Map<string, AdaptiveAuraStamp>()
+  paint.accR.fill(0)
+  paint.accG.fill(0)
+  paint.accB.fill(0)
+  paint.accA.fill(0)
+  for (const stamp of stamps) {
+    byKey.set(`${stamp.col}:${stamp.row}`, stamp)
+    const pose = poseByKey.get(`${stamp.col}:${stamp.row}`)
+    if (!pose) continue
+    splatPose(
+      stampAtStride(stamp, paintQuality.stride),
+      pose,
+      cellW,
+      cellH,
+      frame,
+      srcBlock,
+      pixel,
+      paintBlock,
+      gridW,
+      gridH,
+      paint,
+      paintQuality.bilinear,
+    )
   }
 
   paint.stamps = stamps
-  paint.lastPoses = new Map(
-    poses.map((pose) => [`${pose.col}:${pose.row}`, pose]),
-  )
-
-  writeAuraField(frame, block, cellW, cellH, gridW, gridH, byKey, poses, paint)
+  rememberPoses(paint.lastPoses, poses)
+  writeAuraField(frame, paintBlock, cellW, cellH, byKey, poses, paint)
 
   paint.scratchCtx.putImageData(paint.field, 0, 0)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, bitmapW, bitmapH)
   ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
+  ctx.imageSmoothingQuality = paintQuality.stride === 1 ? 'high' : 'medium'
   ctx.drawImage(paint.scratch, 0, 0, bitmapW, bitmapH)
+
+  const elapsed = performance.now() - started
+  const adjusted = nextQuality(
+    paintQuality,
+    floor,
+    elapsed,
+    moving,
+    paint.cheapFrames,
+  )
+  paint.quality = adjusted.quality
+  paint.cheapFrames = adjusted.cheapFrames
+  paint.lastPaintMs = elapsed
+}
+
+function posesMoved(
+  paint: PaintScratch | undefined,
+  poses: readonly AdaptiveAuraPiecePose[],
+): boolean {
+  if (!paint || paint.lastPoses.size === 0) return true
+  if (paint.lastPoses.size !== poses.length) return true
+  for (const pose of poses) {
+    const prev = paint.lastPoses.get(`${pose.col}:${pose.row}`)
+    if (!prev || prev.x !== pose.x || prev.y !== pose.y) return true
+  }
+  return false
+}
+
+function rememberPoses(
+  lastPoses: Map<string, AdaptiveAuraPiecePose>,
+  poses: readonly AdaptiveAuraPiecePose[],
+): void {
+  lastPoses.clear()
+  for (const pose of poses) {
+    lastPoses.set(`${pose.col}:${pose.row}`, pose)
+  }
 }
 
 function scratchFor(
@@ -120,14 +158,21 @@ function scratchFor(
   gridH: number,
   bitmapW: number,
   bitmapH: number,
+  paintBlock: number,
+  srcBlock: number,
+  quality: AuraQuality,
 ): PaintScratch | null {
   const current = scratches.get(canvas)
+  const coarseW = Math.ceil((gridW - 1) / quality.broadStep) + 1
+  const coarseH = Math.ceil((gridH - 1) / quality.broadStep) + 1
   if (
     current &&
     current.gridW === gridW &&
     current.gridH === gridH &&
     current.bitmapW === bitmapW &&
-    current.bitmapH === bitmapH
+    current.bitmapH === bitmapH &&
+    current.paintBlock === paintBlock &&
+    current.broadStep === quality.broadStep
   ) {
     return current
   }
@@ -141,6 +186,8 @@ function scratchFor(
     gridH,
     bitmapW,
     bitmapH,
+    paintBlock,
+    srcBlock,
     accR: new Float32Array(gridW * gridH),
     accG: new Float32Array(gridW * gridH),
     accB: new Float32Array(gridW * gridH),
@@ -148,9 +195,18 @@ function scratchFor(
     field: scratchCtx.createImageData(gridW, gridH),
     scratch,
     scratchCtx,
-    lastPoses: new Map(),
+    lastPoses: current?.lastPoses ?? new Map(),
     stamps: null,
-    incremental: 0,
+    coarseW,
+    coarseH,
+    broadStep: quality.broadStep,
+    broadR: new Float32Array(coarseW * coarseH),
+    broadG: new Float32Array(coarseW * coarseH),
+    broadB: new Float32Array(coarseW * coarseH),
+    broadA: new Float32Array(coarseW * coarseH),
+    quality: current?.quality ?? quality,
+    lastPaintMs: current?.lastPaintMs ?? 0,
+    cheapFrames: current?.cheapFrames ?? 0,
   }
   scratches.set(canvas, next)
   return next
