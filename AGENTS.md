@@ -49,17 +49,23 @@ Target layout under `apps/web/src/`: `core`, `otel`, `network`, `jigsaw`, `world
 
 A git worktree does not use Vite's default port. Setup (`.cursor/worktrees.json` → `scripts/setup-worktree.sh`) picks a free port in 20000–49999 and writes it to `.worktree-port`, then ensures `node_modules/.bin/vite` exists. `.worktree-port` is gitignored and stays with the worktree. Vite reads it and binds `127.0.0.1` with `strictPort`, so the server will not move to another port if this one is busy.
 
+Setup also picks free Rust server ports and writes `.worktree-http-port` (TCP lobby / WebSocket) and `.worktree-webtransport-port` (UDP WebTransport). Those files are gitignored. `./manage.sh run-rust-server-local` binds `HTTP_ADDR` / `WEBTRANSPORT_ADDR` from them. Vite inlines matching `VITE_GAME_*` origins for that worktree. The main checkout keeps **21100** / **31100**.
+
 When Vite is missing, setup first tries to **symlink** `node_modules` from the main checkout (`ROOT_WORKTREE_PATH` when set, otherwise `dirname` of `git rev-parse --git-common-dir`) if that tree has Vite and `package-lock.json` matches the worktree. Otherwise it runs `npm ci` (~40s locally). Set `WORKTREE_NODE_MODULES=install` in the worktree to force `npm ci`. Do not run `npm install` in a worktree that uses a shared symlink — it mutates the main checkout's `node_modules`.
 
-When the donor checkout has a debug build under `apps/server/target/` and `apps/server/Cargo.lock` matches this worktree, setup **symlinks** that `target/` from the donor (same idea as `node_modules`). The next `./manage.sh run-rust-server-local` reuses compiled dependencies and only rebuilds crates whose sources changed. Set `WORKTREE_CARGO_TARGET=local` to keep a private `target/` per worktree. Concurrent `cargo` in the donor and a linked worktree shares one target dir (Cargo file locks serialize builds).
+When the donor checkout has a debug build under repo-root `target/` and `Cargo.lock` matches this worktree, setup **symlinks** that `target/` from the donor (same idea as `node_modules`). The next `./manage.sh run-rust-server-local` reuses compiled dependencies and only rebuilds crates whose sources changed. Set `WORKTREE_CARGO_TARGET=local` to keep a private `target/` per worktree. Concurrent `cargo` in the donor and a linked worktree shares one target dir (Cargo file locks serialize builds).
+
+Setup copies `.cursor/skills/spawn-lan-server` from the donor when the worktree does not already have it.
 
 The main checkout has no `.worktree-port`. There, `npm run dev` binds **5174** on `127.0.0.1` (`strictPort`).
 
 When working in a worktree:
 
-- Run `bash scripts/setup-worktree.sh` from the worktree root after `git worktree add` (or rely on `.cursor/worktrees.json`). It keeps an existing `.worktree-port` and links or installs deps when Vite is absent. Keep `npm ci` current in the main checkout so worktrees can symlink; after lockfile changes on a feature branch, setup falls back to `npm ci` in that worktree.
+- Run `bash scripts/setup-worktree.sh` from the worktree root after `git worktree add` (or rely on `.cursor/worktrees.json`). It keeps existing `.worktree-port` / `.worktree-http-port` / `.worktree-webtransport-port` files and links or installs deps when Vite is absent. Keep `npm ci` current in the main checkout so worktrees can symlink; after lockfile changes on a feature branch, setup falls back to `npm ci` in that worktree.
 - Read `.worktree-port` before starting the dev server or opening the app. The URL is `http://127.0.0.1:<port>/`.
+- Read `.worktree-http-port` and `.worktree-webtransport-port` before starting the Rust server. `./manage.sh run-rust-server-local` uses those ports.
 - Run `npm run dev` or `vite` with no `--port` flag, so the worktree port is the one that is used.
+- `/spawn-lan-server` is at `.cursor/skills/spawn-lan-server` in the worktree after setup.
 
 ## LAN HTTPS (Gamepad / phone)
 
@@ -379,7 +385,7 @@ Client config (local `.env` or Pages variables):
 
 Edit protos under `proto/`, then `./manage.sh gen-proto` (or `npm run gen:proto`) to refresh `apps/web/src/network/gen/*_pb.ts`; `cargo build` in `apps/server` picks up the same files via `build.rs`.
 
-A worktree may copy `.env` from the main checkout via `scripts/setup-worktree.sh`. Point `VITE_GAME_*` at a running local server (`./manage.sh run-rust-server-local` or `docker compose up`; client fallbacks are `127.0.0.1:21100` / `:31100` when unset). Server runtime details: [apps/server/README.md](apps/server/README.md).
+A worktree may copy `.env` from the main checkout via `scripts/setup-worktree.sh`. Setup then rewrites the local `VITE_GAME_*` URLs to this worktree's `.worktree-http-port` / `.worktree-webtransport-port`. Point `VITE_GAME_*` at a running local server (`./manage.sh run-rust-server-local` or `docker compose up`; client fallbacks are `127.0.0.1:21100` / `:31100` when unset). Server runtime details: [apps/server/README.md](apps/server/README.md).
 
 ## Puzzle sessions
 

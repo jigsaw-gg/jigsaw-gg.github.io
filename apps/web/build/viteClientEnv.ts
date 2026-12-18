@@ -165,14 +165,38 @@ export function resolveWorldSyncProfile(
 
 export const DEFAULT_DEV_PORT = 5174
 
-export function worktreeDevPort(repoRoot: string): number | undefined {
+function readPortFile(repoRoot: string, name: string): number | undefined {
   try {
-    const path = resolve(repoRoot, '.worktree-port')
+    const path = resolve(repoRoot, name)
     const raw = readFileSync(path, 'utf8').trim()
     const port = Number(raw)
     if (!Number.isInteger(port) || port < 1 || port > 65535) return undefined
     return port
   } catch {
     return undefined
+  }
+}
+
+export function worktreeDevPort(repoRoot: string): number | undefined {
+  return readPortFile(repoRoot, '.worktree-port')
+}
+
+export type WorktreeGameServerUrls = {
+  http: string
+  websocket: string
+  webtransport: string
+}
+
+/** Local lobby / play origins for this worktree's Rust server, when setup picked ports. */
+export function worktreeGameServerUrls(
+  repoRoot: string,
+): WorktreeGameServerUrls | undefined {
+  const httpPort = readPortFile(repoRoot, '.worktree-http-port')
+  const wtPort = readPortFile(repoRoot, '.worktree-webtransport-port')
+  if (httpPort === undefined || wtPort === undefined) return undefined
+  return {
+    http: `http://127.0.0.1:${httpPort}`,
+    websocket: `ws://127.0.0.1:${httpPort}`,
+    webtransport: `https://127.0.0.1:${wtPort}`,
   }
 }

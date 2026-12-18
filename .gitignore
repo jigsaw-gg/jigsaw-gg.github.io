@@ -15,12 +15,15 @@ apps/server/target
 *.local
 tmp/
 
+target
 target/
 
 .env
 .env.*
 !.env.example
 .worktree-port
+.worktree-http-port
+.worktree-webtransport-port
 
 .cursor/*
 !.cursor/worktrees.json

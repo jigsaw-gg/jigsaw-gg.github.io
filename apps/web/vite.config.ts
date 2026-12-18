@@ -13,6 +13,7 @@ import {
   resolveTelegramIdentity,
   resolveWorldSyncProfile,
   worktreeDevPort,
+  worktreeGameServerUrls,
 } from './build/viteClientEnv.ts'
 import {
   duplicateAgentsMd,
@@ -29,6 +30,8 @@ export default defineConfig(({ mode }) => {
   const telegram = resolveTelegramIdentity(mode, repoRoot)
   const otel = resolveOtel(mode, repoRoot)
   const worldSyncProfile = resolveWorldSyncProfile(mode, repoRoot)
+  const gameUrls =
+    mode === 'production' ? undefined : worktreeGameServerUrls(repoRoot)
   const https = lanHttpsOptions()
   const server = {
     host: '127.0.0.1' as const,
@@ -77,6 +80,17 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_OTEL_ENABLED_FOR': JSON.stringify(otel.enabledFor),
       'import.meta.env.VITE_WORLD_SYNC_PROFILE':
         JSON.stringify(worldSyncProfile),
+      ...(gameUrls
+        ? {
+            'import.meta.env.VITE_GAME_HTTP_URL': JSON.stringify(gameUrls.http),
+            'import.meta.env.VITE_GAME_WEBSOCKET_URL': JSON.stringify(
+              gameUrls.websocket,
+            ),
+            'import.meta.env.VITE_GAME_WEBTRANSPORT_URL': JSON.stringify(
+              gameUrls.webtransport,
+            ),
+          }
+        : {}),
     },
   }
 })

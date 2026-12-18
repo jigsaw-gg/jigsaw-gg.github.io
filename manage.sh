@@ -65,6 +65,17 @@ elif [[ "$1" == "run-rust-server-local" ]]; then
         load_dotenv "$ROOT_ENV"
     fi
 
+    # Worktree setup writes these so this checkout does not collide with the
+    # main tree's 21100/31100. They win over .env after the dotenv load.
+    if [[ -f "$ROOT_DIRECTORY_FULL_PATH/.worktree-http-port" ]]; then
+        HTTP_ADDR="0.0.0.0:$(tr -d '[:space:]' < "$ROOT_DIRECTORY_FULL_PATH/.worktree-http-port")"
+        export HTTP_ADDR
+    fi
+    if [[ -f "$ROOT_DIRECTORY_FULL_PATH/.worktree-webtransport-port" ]]; then
+        WEBTRANSPORT_ADDR="0.0.0.0:$(tr -d '[:space:]' < "$ROOT_DIRECTORY_FULL_PATH/.worktree-webtransport-port")"
+        export WEBTRANSPORT_ADDR
+    fi
+
     CERT_DIR="$ROOT_DIRECTORY_FULL_PATH/apps/server/certs"
     CERT_FILE="$CERT_DIR/localhost+1.pem"
     KEY_FILE="$CERT_DIR/localhost+1-key.pem"
