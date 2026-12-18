@@ -14,6 +14,7 @@ import {
   createRemoteSyncDriver,
 } from '../../world/remoteSync/driver.ts'
 import { profilesMatch } from '../../world/syncProfile.ts'
+import { pieceStateToJson } from '../applyTick.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
 import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
@@ -55,13 +56,7 @@ export function onWelcome(run: WorldRun, welcome: Welcome): void {
     run.absorbAuthoritativeBoard(
       {
         boardRev: Number(welcome.board.boardRev),
-        pieces: welcome.board.pieces.map((p) => ({
-          pieceIndex: p.pieceIndex,
-          xQ: p.xQ,
-          yQ: p.yQ,
-          groupId: p.groupId,
-          rev: p.rev,
-        })),
+        pieces: welcome.board.pieces.map(pieceStateToJson),
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,
@@ -112,13 +107,7 @@ export function onMergeResult(run: WorldRun, result: MergeResult): void {
     run.absorbAuthoritativeBoard(
       {
         boardRev: Number(result.board.boardRev),
-        pieces: result.board.pieces.map((p) => ({
-          pieceIndex: p.pieceIndex,
-          xQ: p.xQ,
-          yQ: p.yQ,
-          groupId: p.groupId,
-          rev: p.rev,
-        })),
+        pieces: result.board.pieces.map(pieceStateToJson),
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,
@@ -151,13 +140,7 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
     run.absorbAuthoritativeBoard(
       {
         boardRev: Number(gameEvent.board.boardRev),
-        pieces: gameEvent.board.pieces.map((p) => ({
-          pieceIndex: p.pieceIndex,
-          xQ: p.xQ,
-          yQ: p.yQ,
-          groupId: p.groupId,
-          rev: p.rev,
-        })),
+        pieces: gameEvent.board.pieces.map(pieceStateToJson),
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,

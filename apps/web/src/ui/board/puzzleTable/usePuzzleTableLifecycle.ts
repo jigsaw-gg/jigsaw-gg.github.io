@@ -148,9 +148,17 @@ export function usePuzzleTableLifecycle(
     const local = new Map(
       placementsRef.current.map((piece) => [piece.id, piece]),
     )
-    const merged = shared.map((piece) =>
-      drag.memberIds.has(piece.id) ? (local.get(piece.id) ?? piece) : piece,
-    )
+    const merged = shared.map((piece) => {
+      if (!drag.memberIds.has(piece.id)) return piece
+      const kept = local.get(piece.id)
+      if (!kept) return piece
+      // The drag copy has the live pose. The join stamp arrives on the
+      // shared board and must survive that overlay, or the mover's count
+      // stays at zero after the pieces have already snapped locally.
+      const connectedBy = piece.connectedBy ?? ''
+      if ((kept.connectedBy ?? '') === connectedBy) return kept
+      return { ...kept, connectedBy }
+    })
     placementsRef.current = merged
     setPlacements(merged)
     // Refs and setters are stable; list matches the previous in-component effect.

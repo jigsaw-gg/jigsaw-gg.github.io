@@ -84,6 +84,7 @@ pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot
                 0
             },
             last_commit_player_id: String::new(),
+            connected_by_player_id: String::new(),
         });
     }
 

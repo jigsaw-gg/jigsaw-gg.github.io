@@ -21,6 +21,7 @@ fn piece(index: u32, x_q: i32, y_q: i32, group_id: u32, rotation: u32) -> PieceS
         rev: 4,
         rotation,
         last_commit_player_id: "mover".into(),
+        connected_by_player_id: String::new(),
     }
 }
 
@@ -36,14 +37,17 @@ fn round_trip_keeps_groups_and_positions() {
     let setup = setup(false);
     let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
     assert_eq!((cols, rows), (3, 2));
-    let source = board(vec![
+    let mut pieces = vec![
         piece(0, 64, 96, 0, 0),
         piece(1, 64 + 320, 96, 0, 0),
         piece(2, 10, 20, 2, 0),
         piece(3, 30, 40, 3, 0),
         piece(4, 50, 60, 4, 0),
         piece(5, 70, 80, 5, 0),
-    ]);
+    ];
+    pieces[0].connected_by_player_id = "kos".into();
+    pieces[1].connected_by_player_id = "kos".into();
+    let source = board(pieces);
     let json = document_from_board(&setup, cols, rows, &source).unwrap();
     let parsed = parse_document(&json).unwrap();
     assert!(crate::game::grid::setups_equivalent(&parsed.setup, &setup));
@@ -55,6 +59,7 @@ fn round_trip_keeps_groups_and_positions() {
         assert_eq!(got.rotation, want.rotation);
         assert_eq!(got.rev, 1);
         assert!(got.last_commit_player_id.is_empty());
+        assert_eq!(got.connected_by_player_id, want.connected_by_player_id);
     }
 }
 

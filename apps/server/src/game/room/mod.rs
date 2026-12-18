@@ -54,6 +54,8 @@ struct Hold {
 struct PlayerRuntime {
     display_name: String,
     online: bool,
+    /// Accepted merges by this player. Each join counts as one.
+    connections: u32,
     /// Scripted remote pointer. No socket; ignored by heartbeat and empty-room.
     bot: bool,
     last_seen: Instant,
@@ -154,6 +156,7 @@ impl RoomState {
                 player_id: id.clone(),
                 display_name: p.display_name.clone(),
                 online: scenario::player_visible(p),
+                connections: p.connections,
             })
             .collect();
         list.sort_by(|a, b| a.player_id.cmp(&b.player_id));

@@ -17,6 +17,8 @@ export interface SessionPlayer {
   id: string
   name: string
   self: boolean
+  /** Joins this player has committed. */
+  connections: number
 }
 
 export interface GameSessionState {
@@ -32,7 +34,12 @@ export interface GameSessionState {
   play: PlayEndpoints | null
   joinGeneration: number
   applyPresence: (
-    players: { playerId: string; displayName: string; online: boolean }[],
+    players: {
+      playerId: string
+      displayName: string
+      online: boolean
+      connections?: number
+    }[],
   ) => void
 }
 
@@ -60,6 +67,9 @@ export function useGameSession(
   const [channelError, setChannelError] = useState<string | null>(null)
   const [source, setSource] = useState<'cache' | 'server' | null>(null)
   const [peers, setPeers] = useState<{ id: string; name: string }[]>([])
+  const [connectionCounts, setConnectionCounts] = useState<
+    ReadonlyMap<string, number>
+  >(new Map())
   const [cols, setCols] = useState<number | null>(null)
   const [rows, setRows] = useState<number | null>(null)
   const [board, setBoard] = useState<BoardSnapshotJson | null>(null)
@@ -67,7 +77,21 @@ export function useGameSession(
   const [joinGeneration, setJoinGeneration] = useState(0)
 
   const applyPresence = useCallback(
-    (list: { playerId: string; displayName: string; online: boolean }[]) => {
+    (
+      list: {
+        playerId: string
+        displayName: string
+        online: boolean
+        connections?: number
+      }[],
+    ) => {
+      setConnectionCounts((prev) => {
+        const next = new Map(prev)
+        for (const entry of list) {
+          next.set(entry.playerId, entry.connections ?? 0)
+        }
+        return next
+      })
       setPeers(
         list
           .filter((p) => p.playerId !== player.id && p.online)
@@ -162,10 +186,19 @@ export function useGameSession(
 
   const players = useMemo<SessionPlayer[]>(
     () => [
-      { id: player.id, name: player.name, self: true },
-      ...peers.map((peer) => ({ ...peer, self: false })),
+      {
+        id: player.id,
+        name: player.name,
+        self: true,
+        connections: connectionCounts.get(player.id) ?? 0,
+      },
+      ...peers.map((peer) => ({
+        ...peer,
+        self: false,
+        connections: connectionCounts.get(peer.id) ?? 0,
+      })),
     ],
-    [player.id, player.name, peers],
+    [player.id, player.name, peers, connectionCounts],
   )
 
   return {

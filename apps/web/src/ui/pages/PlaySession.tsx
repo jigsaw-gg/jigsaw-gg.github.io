@@ -257,6 +257,7 @@ export function PlaySession({
               />
             ) : undefined
           }
+          players={players}
         />
       )}
     </>

@@ -100,6 +100,7 @@ impl RoomState {
             PlayerRuntime {
                 display_name: SCENARIO_BOT_NAME.to_string(),
                 online: true,
+                connections: 0,
                 bot: true,
                 last_seen: Instant::now(),
                 last_seq: 0,
@@ -169,6 +170,7 @@ impl RoomState {
                         rev: piece.rev,
                         rotation: piece.rotation,
                         last_commit_player_id: String::new(),
+                        connected_by_player_id: String::new(),
                     }],
                 }),
             );

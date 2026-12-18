@@ -52,6 +52,7 @@ export type PresencePlayer = {
   playerId: string
   displayName: string
   online: boolean
+  connections?: number
 }
 
 export type WorldRunDeps = {

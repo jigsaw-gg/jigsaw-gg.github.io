@@ -54,6 +54,7 @@ export function boardsEqual(
     const b = right[i]
     if (!a || !b) return false
     if (a.group !== b.group) return false
+    if ((a.connectedBy ?? '') !== (b.connectedBy ?? '')) return false
     if (Math.abs(a.x - b.x) > 0.05 || Math.abs(a.y - b.y) > 0.05) return false
   }
   return true

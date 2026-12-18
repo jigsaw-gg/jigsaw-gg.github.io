@@ -147,6 +147,10 @@ export const en: Messages = {
     playArea: 'Play area',
     imageError: 'Could not load the puzzle image.',
     back: 'Back',
+    rosterLabel: (count) => (count === 1 ? '1 player' : `${count} players`),
+    connectionsCaption: 'Connections',
+    connections: (count) =>
+      count === 1 ? '1 connection' : `${count} connections`,
     settings: 'Settings',
     background: 'Background',
     backgroundTitle: 'Table background',

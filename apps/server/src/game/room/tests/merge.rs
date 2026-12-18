@@ -23,7 +23,9 @@ fn merge_accepts_turned_offset_within_threshold() {
         for i in [0, 1] {
             let p = st.piece(i).unwrap();
             assert_eq!((p.group_id, p.rotation), (0, rotation));
+            assert_eq!(p.connected_by_player_id, "a");
         }
+        assert_eq!(st.players["a"].connections, 1);
     }
 }
 
@@ -107,6 +109,7 @@ fn merge_held_by_non_representative_piece_keeps_anchor() {
     let result = merge(&mut st, &mut rx, 0, 2, anchor_q);
     assert!(result.accepted, "{}", result.reject_reason);
     assert_eq!(result.member_piece_indices, vec![0, 1, 2]);
+    assert_eq!(st.players["a"].connections, 1);
     assert_eq!(pos(&st, 1), anchor_q);
     assert_eq!(pos(&st, 0), (anchor_q.0 - ox, anchor_q.1 - oy));
 

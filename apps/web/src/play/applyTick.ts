@@ -59,6 +59,17 @@ function keepPendingLocalPose(
   )
 }
 
+export function pieceStateToJson(piece: PieceState): PieceStateJson {
+  return {
+    pieceIndex: piece.pieceIndex,
+    xQ: piece.xQ,
+    yQ: piece.yQ,
+    groupId: piece.groupId,
+    rev: piece.rev,
+    connectedByPlayerId: piece.connectedByPlayerId,
+  }
+}
+
 export function boardJsonToPlacements(
   board: BoardSnapshotJson,
   cols: number,
@@ -74,6 +85,7 @@ export function boardJsonToPlacements(
       x: dequantize(state.xQ),
       y: dequantize(state.yQ),
       group: idFromIndex(state.groupId, cols),
+      connectedBy: state.connectedByPlayerId ?? '',
     }
   })
 }
@@ -113,6 +125,7 @@ export function applyPieceStates(
     piece.x = dequantize(state.xQ)
     piece.y = dequantize(state.yQ)
     piece.group = idFromIndex(state.groupId, cols)
+    piece.connectedBy = state.connectedByPlayerId
     pieceRevByIndex?.set(idx, state.rev >>> 0)
   }
   return { placements: next, skippedStaleRev, skippedRelayLocal }
@@ -170,6 +183,7 @@ export function applyTickBoard(
         x: dequantize(state.xQ),
         y: dequantize(state.yQ),
         group: idFromIndex(state.groupId, cols),
+        connectedBy: state.connectedByPlayerId,
       }
     })
     return { placements, skippedStaleRev, skippedRelayLocal }

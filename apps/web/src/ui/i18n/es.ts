@@ -150,6 +150,10 @@ export const es: Messages = {
     playArea: 'Área de juego',
     imageError: 'No se pudo cargar la imagen del puzle.',
     back: 'Volver',
+    rosterLabel: (count) => (count === 1 ? '1 jugador' : `${count} jugadores`),
+    connectionsCaption: 'Conexiones',
+    connections: (count) =>
+      count === 1 ? '1 conexión' : `${count} conexiones`,
     settings: 'Ajustes',
     background: 'Fondo',
     backgroundTitle: 'Fondo de la mesa',

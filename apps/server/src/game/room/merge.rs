@@ -1,4 +1,4 @@
-use super::fanout::send_input_to;
+use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
 use super::snap::{groups_are_adjacent, nearest_neighbor_gap};
 use super::{Hold, RoomState};
 use crate::game::constants::{MOTION_Q, SNAP_FRACTION};
@@ -158,6 +158,7 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
         if let Some(p) = st.piece_mut(*idx) {
             p.group_id = resulting;
             p.rev = p.rev.wrapping_add(1);
+            p.connected_by_player_id = player_id.to_string();
             if relay {
                 p.last_commit_player_id = player_id.to_string();
             }
@@ -187,6 +188,11 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
             members: all_members.clone(),
         },
     );
+    if let Some(player) = st.players.get_mut(player_id) {
+        player.connections = player.connections.saturating_add(1);
+    }
+    let presence = build_presence_frame(st, Vec::new());
+    broadcast_world(st, presence);
 
     let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
         client_merge_id: merge.client_merge_id,

@@ -5,6 +5,12 @@ export interface Placement {
   x: number
   y: number
   group: string
+  /**
+   * Player who last joined this piece into its group. Empty until a merge
+   * stamps the group. A group of two or more counts its members once for
+   * this player.
+   */
+  connectedBy?: string
 }
 
 export interface Bounds {

@@ -1,12 +1,21 @@
 import type { Messages } from './types.ts'
 
-function ruPieces(count: number): string {
+function ruPlural(
+  count: number,
+  one: string,
+  few: string,
+  many: string,
+): string {
   const n = Math.abs(count)
   const mod10 = n % 10
   const mod100 = n % 100
-  if (mod10 === 1 && mod100 !== 11) return 'деталь'
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'детали'
-  return 'деталей'
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}
+
+function ruPieces(count: number): string {
+  return ruPlural(count, 'деталь', 'детали', 'деталей')
 }
 
 export const ru: Messages = {
@@ -156,6 +165,11 @@ export const ru: Messages = {
     playArea: 'Игровое поле',
     imageError: 'Не удалось загрузить изображение пазла.',
     back: 'Назад',
+    rosterLabel: (count) =>
+      `${count} ${ruPlural(count, 'игрок', 'игрока', 'игроков')}`,
+    connectionsCaption: 'Соединения',
+    connections: (count) =>
+      `${count} ${ruPlural(count, 'соединение', 'соединения', 'соединений')}`,
     settings: 'Настройки',
     background: 'Фон',
     backgroundTitle: 'Фон стола',

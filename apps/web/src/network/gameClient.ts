@@ -16,6 +16,8 @@ export interface PieceStateJson {
   yQ: number
   groupId: number
   rev: number
+  /** Player who last joined this piece into its group. Absent on older boards. */
+  connectedByPlayerId?: string
 }
 
 export interface BoardSnapshotJson {
@@ -27,6 +29,8 @@ export interface PlayerInfoJson {
   playerId: string
   displayName: string
   online: boolean
+  /** Joins this player has committed. Absent on older servers. */
+  connections?: number
 }
 
 export interface CreateGameResult {

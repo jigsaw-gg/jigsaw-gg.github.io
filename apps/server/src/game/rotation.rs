@@ -57,6 +57,7 @@ mod tests {
             rev: 1,
             rotation: 0,
             last_commit_player_id: String::new(),
+            connected_by_player_id: String::new(),
         }
     }
 

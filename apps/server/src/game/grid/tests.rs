@@ -60,6 +60,7 @@ fn json_round_trips_rotation_fields() {
         rev: 1,
         rotation: 2,
         last_commit_player_id: String::new(),
+        connected_by_player_id: String::new(),
     };
     let json = serde_json::to_value(&piece).unwrap();
     assert_eq!(json["rotation"], 2);
@@ -77,6 +78,7 @@ fn json_without_rotation_fields_decodes_to_defaults() {
     let piece: PieceState =
         serde_json::from_str(r#"{"pieceIndex":4,"xQ":1,"yQ":2,"groupId":4,"rev":1}"#).unwrap();
     assert_eq!(piece.rotation, 0);
+    assert!(piece.connected_by_player_id.is_empty());
 }
 
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -132,4 +134,5 @@ fn legacy_protobuf_decodes_to_defaults() {
     let piece = PieceState::decode(bytes.as_slice()).unwrap();
     assert_eq!((piece.piece_index, piece.x_q, piece.rev), (5, -7, 3));
     assert_eq!(piece.rotation, 0);
+    assert!(piece.connected_by_player_id.is_empty());
 }

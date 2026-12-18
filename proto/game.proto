@@ -335,6 +335,9 @@ message PlayerInfo {
   string player_id = 1;
   string display_name = 2;
   bool online = 3;
+  // Joins this player has committed. Each accepted merge counts as one,
+  // including two loose pieces and a group plus one more piece.
+  uint32 connections = 4;
 }
 
 enum TransportPreference {
@@ -380,6 +383,11 @@ message PieceState {
   // Player who last committed this piece's resting pose (release / merge).
   // Relay clients use this with `rev` to ignore stale snapshots for self-moved pieces.
   string last_commit_player_id = 7;
+  // Player who last joined this piece to another group. An accepted merge
+  // writes that player onto every member of both groups. Release, motion, and
+  // rotation leave it unchanged. The roster tally is PlayerInfo.connections,
+  // which counts merges rather than the size of the resulting group.
+  string connected_by_player_id = 8;
 }
 
 message BoardSnapshot {

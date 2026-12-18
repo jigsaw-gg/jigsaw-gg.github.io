@@ -139,6 +139,9 @@ export interface Messages {
     playArea: string
     imageError: string
     back: string
+    rosterLabel: (count: number) => string
+    connectionsCaption: string
+    connections: (count: number) => string
     settings: string
     background: string
     backgroundTitle: string

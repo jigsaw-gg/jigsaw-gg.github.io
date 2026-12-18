@@ -31,7 +31,12 @@ export function useGameWorld(
   play: PlayEndpoints | null,
   joinGeneration: number,
   applyPresence: (
-    players: { playerId: string; displayName: string; online: boolean }[],
+    players: {
+      playerId: string
+      displayName: string
+      online: boolean
+      connections?: number
+    }[],
   ) => void,
   peerNames: ReadonlyMap<string, string>,
   fallbackPlayerName: string,

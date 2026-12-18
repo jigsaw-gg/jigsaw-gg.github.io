@@ -61,6 +61,9 @@ struct SavePiece {
     y: f64,
     rotation: u32,
     group_id: u32,
+    /// Player who joined this piece into its current group. Empty on older saves.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    connected_by_player_id: String,
 }
 
 #[derive(Debug)]
@@ -132,6 +135,7 @@ pub fn document_from_board(
             y: dequantize(piece.y_q),
             rotation: piece.rotation,
             group_id: piece.group_id,
+            connected_by_player_id: piece.connected_by_player_id.clone(),
         })
         .collect();
     pieces.sort_by_key(|piece| piece.index);

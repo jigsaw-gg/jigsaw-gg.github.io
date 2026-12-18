@@ -22,6 +22,7 @@ export function PuzzleBoard({
   wireTracks,
   onWireTracksPrefChange,
   devSave,
+  players,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -39,6 +40,12 @@ export function PuzzleBoard({
   wireTracks?: readonly WireTraceTrack[]
   onWireTracksPrefChange?: (enabled: boolean) => void
   devSave?: ReactNode
+  players: readonly {
+    id: string
+    name: string
+    self: boolean
+    connections: number
+  }[]
 }) {
   return (
     <PuzzleTable
@@ -59,6 +66,7 @@ export function PuzzleBoard({
       wireTracks={wireTracks}
       onWireTracksPrefChange={onWireTracksPrefChange}
       devSave={devSave}
+      players={players}
     />
   )
 }

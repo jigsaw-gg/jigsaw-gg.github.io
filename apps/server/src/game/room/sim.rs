@@ -77,6 +77,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 .or_insert_with(|| PlayerRuntime {
                     display_name: display_name.clone(),
                     online: false,
+                    connections: 0,
                     bot: false,
                     last_seen: Instant::now(),
                     last_seq: 0,
@@ -112,6 +113,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 .or_insert_with(|| PlayerRuntime {
                     display_name: display_name.clone(),
                     online: true,
+                    connections: 0,
                     bot: false,
                     last_seen: Instant::now(),
                     last_seq: 0,
