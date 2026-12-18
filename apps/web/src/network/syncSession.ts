@@ -16,6 +16,10 @@ import {
   sendRelease as writeRelease,
   sendMissingUpdates as writeMissingUpdates,
   sendResync as writeResync,
+  sendRequestUntangle as writeRequestUntangle,
+  sendCastUntangleVote as writeCastUntangleVote,
+  sendVetoUntangle as writeVetoUntangle,
+  sendUntangleVoteConfig as writeUntangleVoteConfig,
 } from './syncSend.ts'
 import {
   cancelCoalescedTickFlush,
@@ -41,6 +45,7 @@ export type {
 
 export class GameSyncSession {
   private readonly io: SyncIo
+  private endpoints: PlayEndpoints | null = null
 
   constructor(
     gameId: string,
@@ -52,6 +57,7 @@ export class GameSyncSession {
       transport: null,
       seq: 1n,
       closed: false,
+      connectEpoch: 0,
       heartbeatTimer: 0,
       pendingHeartbeat: null,
       lastTickDiagAtMs: 0,
@@ -71,6 +77,13 @@ export class GameSyncSession {
 
   async connect(endpoints: PlayEndpoints): Promise<void> {
     if (this.io.closed) return
+    this.endpoints = endpoints
+    this.io.connectEpoch += 1
+    const epoch = this.io.connectEpoch
+    const previous = this.io.transport
+    this.io.transport = null
+    stopHeartbeat(this.io)
+    previous?.close()
     await withSpan(
       'networking',
       'game_play_connect',
@@ -79,11 +92,12 @@ export class GameSyncSession {
           [SESSION_ID_ATTR]: this.io.gameId,
           [PLAYER_ID_ATTR]: this.io.playerId,
         })
-        this.io.transport = await dialPlayTransport(endpoints, {
+        const transport = await dialPlayTransport(endpoints, {
           onInputFrame: (frame) => handleFrame(this.io, frame),
           onWorldFrame: (frame) => handleFrame(this.io, frame),
           onMotion: (bytes) => handleMotion(this.io, bytes),
           onClose: (reason) => {
+            if (epoch !== this.io.connectEpoch) return
             stopHeartbeat(this.io)
             setServerSessionElapsedMs(null)
             clearServerTickIngressStats()
@@ -96,7 +110,12 @@ export class GameSyncSession {
             this.io.handlers.onClose(reason)
           },
         })
-        span.setAttribute('transport', this.io.transport.kind)
+        if (epoch !== this.io.connectEpoch || this.io.closed) {
+          transport.close()
+          return
+        }
+        this.io.transport = transport
+        span.setAttribute('transport', transport.kind)
         startHeartbeat(this.io)
       },
       {
@@ -104,6 +123,12 @@ export class GameSyncSession {
         [PLAYER_ID_ATTR]: this.io.playerId,
       },
     )
+  }
+
+  /** Dial again on the stored endpoints. Leaves the session open. */
+  async reconnect(): Promise<void> {
+    if (!this.endpoints || this.io.closed) return
+    await this.connect(this.endpoints)
   }
 
   close(): void {
@@ -162,6 +187,22 @@ export class GameSyncSession {
 
   sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
     writeResync(this.io, lastTickId, lastBoardRev)
+  }
+
+  sendRequestUntangle(): void {
+    writeRequestUntangle(this.io)
+  }
+
+  sendCastUntangleVote(approve: boolean): void {
+    writeCastUntangleVote(this.io, approve)
+  }
+
+  sendVetoUntangle(approve: boolean): void {
+    writeVetoUntangle(this.io, approve)
+  }
+
+  sendUntangleVoteConfig(approvalPercent: number, timeoutMs: number): void {
+    writeUntangleVoteConfig(this.io, approvalPercent, timeoutMs)
   }
 
   sendMissingUpdates(req: {

@@ -27,7 +27,7 @@ pub(super) async fn handle_game_session(
 
     let span = otel::game_session_span("WebTransport.Play", &game_id, &player_id);
     async move {
-        let (input_rx, world_rx, motion_rx, welcome) = attach_play_session(
+        let (input_rx, world_rx, motion_rx, welcome, conn_id) = attach_play_session(
             &games,
             &game_id,
             &player_id,
@@ -100,6 +100,7 @@ pub(super) async fn handle_game_session(
             inbound_stream,
             inbound_dgram,
             datagrams,
+            conn_id,
         };
         play.run().await
     }

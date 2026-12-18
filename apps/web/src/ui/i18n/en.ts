@@ -166,6 +166,32 @@ export const en: Messages = {
     backgroundAnalyzing: 'Reading the picture…',
     backgroundAnalysisFailed: 'Could not read this picture.',
     backgroundClose: 'Close',
+    untangle: 'Untangle',
+    untangleVoteTitle: 'Untangle the table?',
+    untangleVoteLede: (name, percent) =>
+      `${name} asked to untangle the pieces. ${percent}% yes votes are needed.`,
+    untangleVoteTally: (yes, no, needed, eligible) =>
+      `${yes} yes, ${no} no · ${needed} of ${eligible} needed`,
+    untangleCountdown: (seconds) => {
+      const minutes = Math.floor(seconds / 60)
+      const rest = String(seconds % 60).padStart(2, '0')
+      return `Time left: ${minutes}:${rest}`
+    },
+    untangleResultApproved: 'Untangle approved',
+    untangleResultDeclined: 'Untangle declined',
+    untangleResultTimeout: 'Vote timed out',
+    untangleResultVetoYes: 'Creator approved the untangle',
+    untangleResultVetoNo: 'Creator kept the current layout',
+    untangleYes: 'Yes',
+    untangleNo: 'No',
+    untanglePending: 'Not voted yet',
+    untangleVetoHint: 'As the session creator you can override this vote.',
+    untangleVetoYes: 'Veto: untangle',
+    untangleVetoNo: 'Veto: keep layout',
+    untangleVoteSettings: 'Untangle voting',
+    untangleApproval: 'Yes votes needed (%)',
+    untangleTimeout: 'Vote timeout (seconds)',
+    untangleSaveSettings: 'Save voting rules',
     piece: (row, col) => `Piece ${row}-${col}`,
     pointer: (name) => `${name}'s pointer`,
     handoverRight: 'Passing the piece to the right thumb',

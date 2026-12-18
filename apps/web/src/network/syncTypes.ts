@@ -7,6 +7,7 @@ import type {
   PoseSnapshot,
   PresenceUpdate,
   Tick,
+  UntangleVoteUpdate,
   Welcome,
 } from './gen/game_pb.ts'
 import type { PlayTransport } from './playTransport.ts'
@@ -36,7 +37,7 @@ export type GameSyncSessionOptions = {
 export const HIDDEN_TICK_COALESCE_MIN_MS = 48
 
 export type SyncHandlers = {
-  onWelcome: (welcome: Welcome) => void
+  onWelcome: (welcome: Welcome, seq: bigint) => void
   onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
   onPoseFanout: (fanout: PoseFanout, wire?: PoseDatagramWire) => void
@@ -45,6 +46,7 @@ export type SyncHandlers = {
   onMergeResult: (result: MergeResult) => void
   onPresence: (presence: PresenceUpdate) => void
   onGameEvent: (event: GameEvent) => void
+  onUntangleVote: (vote: UntangleVoteUpdate, seq: bigint) => void
   onHeartbeatAck: (rttMs: number) => void
   onClose: (reason: string) => void
 }
@@ -53,6 +55,8 @@ export type SyncIo = {
   transport: PlayTransport | null
   seq: bigint
   closed: boolean
+  /** Bumped on every dial so a replaced socket's close cannot clear the new one. */
+  connectEpoch: number
   heartbeatTimer: number
   pendingHeartbeat: { nonce: string; sentAt: number } | null
   lastTickDiagAtMs: number

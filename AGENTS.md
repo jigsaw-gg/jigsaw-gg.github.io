@@ -16,6 +16,9 @@ There is no test runner. For a UI change, run the dev server and use the page.
 `uvx pre-commit run -a` runs the repo hooks (whitespace, Prettier, ESLint, Rust fmt/check/clippy). `./manage.sh pre-commit` runs that same suite after `git add -A`. Use the wrapper only when the user asked for pre-commit. ESLint includes `eslint-plugin-boundaries` (package import matrix); the `eslint-local` pre-commit hook runs `npx eslint apps/web`.
 
 - Local game server: `./manage.sh run-rust-server-local` (loads repo-root `.env`, then `apps/server/.local.env` when present; needs mkcert files in `apps/server/certs/`)
+
+The Grok Build embedded browser does not trust the local mkcert CA. Its WebTransport handshake fails the certificate check (`CERTIFICATE_VERIFY_FAILED` / certificate unknown) and the client falls back to WebSocket. That is expected. When the server log or the play overlay shows it (`transport=websocket`), leave the fallback in place.
+
 - Regenerate TS protos: `./manage.sh gen-proto` or `npm run gen:proto`
 - Docker game server (repo root): `docker compose up --build` (optional `.docker.env` for container OTLP; see root `README.md`)
 
@@ -367,7 +370,7 @@ samples.
 
 ## Game server
 
-Lobby unaries (JSON or protobuf) on the HTTP port, e.g. `POST /v1/game/create`, `/v1/game/join`, `GET /v1/game/{id}`. Play: client owns WT/WS **bases** (scheme/host/port); `JoinGame` returns **path+query only** (`PlayEndpoints.webtransport_path` / `websocket_path`, e.g. `/game?…`). Client resolves those against its bases, then opens length-prefixed `StreamFrame`s on WT (two bidi streams) or WS (multiplexed). Server may change the path; it must not send another hostname/port.
+Lobby unaries (JSON or protobuf) on the HTTP port, e.g. `POST /v1/game/create`, `/v1/game/join`, `GET /v1/game/{id}`. Play: client owns WT/WS **bases** (scheme/host/port); `JoinGame` returns **path+query only** (`PlayEndpoints.webtransport_path` / `websocket_path`, e.g. `/game?…`). Client resolves those against its bases, then opens length-prefixed `StreamFrame`s on WT (two bidi streams) or WS (multiplexed). Server may change the path; it must not send another hostname/port. The Grok Build embedded browser fails the WebTransport certificate check and falls back to WebSocket; that fallback is expected and does not need troubleshooting.
 
 Client config (local `.env` or Pages variables):
 

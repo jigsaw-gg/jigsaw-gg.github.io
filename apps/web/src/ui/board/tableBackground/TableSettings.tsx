@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { UntangleVoteSettings } from '../untangle/UntangleVoteSettings.tsx'
+import type { UntangleVoteConfigState } from '../../../play/untangle.ts'
 import { TableBackgroundDialog } from './TableBackgroundDialog.tsx'
 import { TableCustomPicker } from './TableCustomPicker.tsx'
 import {
@@ -19,22 +21,30 @@ export function TableSettings({
   contrast,
   extras,
   adaptive,
+  untangleConfig,
+  canEditUntangle,
+  onUntangleConfig,
 }: {
   pref: TableBackgroundPref
   onChange: (pref: TableBackgroundPref) => void
   contrast: ImageContrast
   extras: readonly string[]
   adaptive: AdaptiveBackgroundState
+  untangleConfig?: UntangleVoteConfigState
+  canEditUntangle?: boolean
+  onUntangleConfig?: (approvalPercent: number, timeoutMs: number) => void
 }) {
   const { messages } = useI18n()
   const text = messages.play
   const titleId = useId()
   const pickerTitleId = useId()
+  const untangleTitleId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const pickerRef = useRef<HTMLInputElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [untangleOpen, setUntangleOpen] = useState(false)
 
   function closeDialog() {
     setPickerOpen(false)
@@ -42,7 +52,7 @@ export function TableSettings({
   }
 
   useEffect(() => {
-    if (!menuOpen && !dialogOpen) return
+    if (!menuOpen && !dialogOpen && !untangleOpen) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
@@ -50,11 +60,12 @@ export function TableSettings({
       else if (dialogOpen) {
         setPickerOpen(false)
         setDialogOpen(false)
-      } else setMenuOpen(false)
+      } else if (untangleOpen) setUntangleOpen(false)
+      else setMenuOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [menuOpen, dialogOpen, pickerOpen])
+  }, [menuOpen, dialogOpen, pickerOpen, untangleOpen])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -158,6 +169,19 @@ export function TableSettings({
           >
             {text.background}
           </button>
+          {canEditUntangle && untangleConfig && onUntangleConfig ? (
+            <button
+              type="button"
+              className="play-settings__item"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                setUntangleOpen(true)
+              }}
+            >
+              {text.untangleVoteSettings}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {dialogOpen ? (
@@ -176,6 +200,15 @@ export function TableSettings({
           onSuggested={chooseSuggested}
           onSuggestedExtra={chooseSuggestedExtra}
           onCustom={openCustom}
+        />
+      ) : null}
+      {untangleOpen && untangleConfig && onUntangleConfig ? (
+        <UntangleVoteSettings
+          key={`${untangleConfig.approvalPercent}-${untangleConfig.timeoutMs}`}
+          titleId={untangleTitleId}
+          config={untangleConfig}
+          onClose={() => setUntangleOpen(false)}
+          onSave={onUntangleConfig}
         />
       ) : null}
       {pickerOpen ? (

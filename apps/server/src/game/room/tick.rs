@@ -92,6 +92,8 @@ pub(super) fn tick_once(st: &mut RoomState) {
         return;
     }
 
+    super::untangle_vote::tick_vote(st);
+
     st.tick_id = st.tick_id.wrapping_add(1);
     let server_now = now_ms() as f64;
     let force_resync = st.tick_id.is_multiple_of(RESYNC_EVERY_TICKS);

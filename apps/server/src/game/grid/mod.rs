@@ -8,4 +8,4 @@ mod scatter;
 mod tests;
 
 pub use choose::{choose_grid, setups_equivalent, validate_setup};
-pub use scatter::initial_board;
+pub use scatter::{initial_board, scatter_reserve};

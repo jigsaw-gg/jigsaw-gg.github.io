@@ -52,6 +52,7 @@ export interface JoinGameResult {
   players: PlayerInfoJson[]
   play: PlayEndpoints
   negotiatedTransport: number
+  creatorPlayerId: string
 }
 
 export async function createGame(input: {

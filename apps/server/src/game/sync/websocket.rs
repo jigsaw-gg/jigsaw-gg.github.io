@@ -21,7 +21,7 @@ pub async fn handle_websocket_game(
     let span = otel::game_session_span("WebSocket.Play", &game_id, &player_id);
     async move {
         let (mut sink, mut stream) = socket.split();
-        let (mut input_rx, mut world_rx, _motion_rx, welcome) = match attach_play_session(
+        let (mut input_rx, mut world_rx, _motion_rx, welcome, conn_id) = match attach_play_session(
             &store,
             &game_id,
             &player_id,
@@ -199,7 +199,7 @@ pub async fn handle_websocket_game(
 
         send_task.abort();
         if let Some(room) = store.room(&game_id) {
-            room.detach(&player_id, false).await;
+            room.detach(&player_id, false, conn_id).await;
         }
         info!(%game_id, %player_id, "websocket /game disconnected");
     }

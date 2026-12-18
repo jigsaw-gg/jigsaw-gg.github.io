@@ -32,6 +32,7 @@ import {
 } from '../relayBoardGuard.ts'
 import type { RelayBoardApplyContext } from '../applyTick.ts'
 import { createMergeGate, type MergeGate } from './mergeGate.ts'
+import type { UntangleVoteState } from '../untangle.ts'
 
 export type Cell<T> = { current: T }
 
@@ -76,6 +77,7 @@ export type WorldRunDeps = {
   setWireTracks: (tracks: readonly WireTraceTrack[]) => void
   setYieldNonce: (update: number | ((n: number) => number)) => void
   setRttMs: (rtt: number | null) => void
+  setUntangleVote: (vote: UntangleVoteState) => void
   wireTraceBuffer: WireTraceBuffer
   restingRef: Cell<Placement[] | null>
   builtRef: Cell<BuiltGeometry | null>
@@ -118,6 +120,9 @@ export type WorldRun = WorldRunDeps & {
   lastAppliedBoardRev: bigint
   lastWorldFreshAtMs: number
   lastResyncRequestAtMs: number
+  lastVoteServerSeq: bigint
+  lastReconnectAtMs: number
+  reconnectInFlight: boolean
   lastParkingOtelAt: Map<string, number>
   lastPaintedPieceSample: Map<string, PaintedPieceOtelSample>
   pieceRevByIndex: Map<number, number>
@@ -165,6 +170,9 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastAppliedBoardRev: -1n,
     lastWorldFreshAtMs: 0,
     lastResyncRequestAtMs: 0,
+    lastVoteServerSeq: -1n,
+    lastReconnectAtMs: 0,
+    reconnectInFlight: false,
     lastParkingOtelAt: new Map(),
     lastPaintedPieceSample: new Map(),
     pieceRevByIndex: new Map(),

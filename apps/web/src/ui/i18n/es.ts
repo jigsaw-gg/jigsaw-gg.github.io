@@ -1,4 +1,5 @@
 import type { Messages } from './types.ts'
+import { esPlay } from './esPlay.ts'
 
 export const es: Messages = {
   nav: {
@@ -111,85 +112,7 @@ export const es: Messages = {
     host: 'anfitrión',
     fallback: 'Jugador',
   },
-  play: {
-    unknownTitle: 'Sesión desconocida',
-    unknownLede:
-      'Este enlace de invitación no corresponde a una sesión de puzle.',
-    joinTitle: 'Unirse al puzle',
-    joinLede:
-      'Elige el nombre que verán los demás jugadores antes de entrar en esta sesión.',
-    join: 'Unirse',
-    sessionTitle: 'Sesión de puzle',
-    sourcePeer:
-      'La configuración llegó de un jugador conectado y se guardó en este navegador.',
-    sourceServer:
-      'La configuración vino del servidor del juego y se cacheó en este navegador.',
-    sourceLocal:
-      'La configuración está cacheada en este navegador de una visita anterior.',
-    sourceWaiting: 'Uniéndose a la partida en el servidor…',
-    players: 'Jugadores',
-    persistence:
-      'El servidor guarda el tablero en vivo. Este navegador también cachea la configuración localmente durante 24 h de inactividad.',
-    waitingOthers: 'Esperando a que se unan otros jugadores.',
-    invite: 'Enlace de invitación',
-    inviteTelegram: 'Invitación de Telegram Mini App',
-    copied: 'Copiado',
-    copyInvite: 'Copiar invitación',
-    copyInviteTelegram: 'Copiar invitación de Telegram',
-    play: 'Jugar',
-    channel: 'Canal',
-    channelStatus: 'Estado del canal',
-    joined: 'Unido',
-    failed: 'Error',
-    expired: 'Caducado',
-    expiredLede:
-      'Esta partida ya no está en el servidor. Crea un puzle nuevo desde la página de inicio.',
-    joining: 'Uniéndose…',
-    image: 'Imagen',
-    pieces: 'Piezas',
-    seed: 'Semilla',
-    asking: 'Cargando la configuración desde el servidor…',
-    playArea: 'Área de juego',
-    imageError: 'No se pudo cargar la imagen del puzle.',
-    back: 'Volver',
-    rosterLabel: (count) => (count === 1 ? '1 jugador' : `${count} jugadores`),
-    connectionsCaption: 'Conexiones',
-    connections: (count) =>
-      count === 1 ? '1 conexión' : `${count} conexiones`,
-    settings: 'Ajustes',
-    background: 'Fondo',
-    backgroundTitle: 'Fondo de la mesa',
-    backgroundNeural: 'Neural',
-    backgroundAdaptive: 'Adaptativo',
-    backgroundAdaptiveLoading: 'Leyendo los bordes de las piezas…',
-    backgroundAdaptiveFailed: 'No se pudo crear el fondo adaptativo.',
-    backgroundSolid: 'Color sólido',
-    backgroundSuggested: 'Sugerido',
-    backgroundCustom: 'Personalizado',
-    backgroundAnalyzing: 'Leyendo la imagen…',
-    backgroundAnalysisFailed: 'No se pudo leer esta imagen.',
-    backgroundClose: 'Cerrar',
-    piece: (row, col) => `Pieza ${row}-${col}`,
-    pointer: (name) => `Puntero de ${name}`,
-    handoverRight: 'La pieza pasa al pulgar derecho',
-    handoverLeft: 'La pieza pasa al pulgar izquierdo',
-    gamepad: 'Mando conectado',
-    win: '¡Victoria!',
-    gamepadHelpCue: 'Ayuda',
-    gamepadHelpTitle: 'Mando',
-    gamepadHelpClose: 'Cerrar ayuda',
-    gamepadHelp: {
-      leftStick: 'Mueve el puntero o la pieza seleccionada',
-      rightStick: 'Desplaza la mesa, o mira mientras sostienes una pieza',
-      l1: 'Coge la pieza resaltada o suéltala',
-      r1: 'Mantén para mitad de velocidad de los sticks',
-      l2: 'Acercar',
-      r2: 'Alejar',
-      dpad: 'Salta el resaltado a una pieza cercana',
-      triangle: 'Muestra u oculta esta ayuda',
-      cross: 'Confirma el control de menú enfocado',
-    },
-  },
+  play: esPlay,
   errors: {
     appKeyMissing: 'La URL del servidor de juego no está configurada.',
     connection: 'Error de conexión',

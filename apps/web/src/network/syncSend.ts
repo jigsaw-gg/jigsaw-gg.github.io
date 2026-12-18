@@ -10,6 +10,11 @@ import {
   ReleaseControlSchema,
   GetMissingUpdatesSchema,
   ResyncRequestSchema,
+  RequestUntangleSchema,
+  CastUntangleVoteSchema,
+  VetoUntangleSchema,
+  SetUntangleVoteConfigSchema,
+  UntangleVoteConfigSchema,
   StreamFrameSchema,
   StreamKind,
   type ClientEnvelope,
@@ -174,6 +179,70 @@ export function sendMissingUpdates(
       body: {
         case: 'missingUpdates',
         value: create(GetMissingUpdatesSchema, req),
+      },
+    }),
+  )
+}
+
+export function sendRequestUntangle(io: SyncIo): void {
+  event('networking', 'game_untangle_request', {
+    [SESSION_ID_ATTR]: io.gameId,
+  })
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'requestUntangle',
+        value: create(RequestUntangleSchema, {}),
+      },
+    }),
+  )
+}
+
+export function sendCastUntangleVote(io: SyncIo, approve: boolean): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'castUntangleVote',
+        value: create(CastUntangleVoteSchema, { approve }),
+      },
+    }),
+  )
+}
+
+export function sendVetoUntangle(io: SyncIo, approve: boolean): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'vetoUntangle',
+        value: create(VetoUntangleSchema, { approve }),
+      },
+    }),
+  )
+}
+
+export function sendUntangleVoteConfig(
+  io: SyncIo,
+  approvalPercent: number,
+  timeoutMs: number,
+): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'setUntangleVoteConfig',
+        value: create(SetUntangleVoteConfigSchema, {
+          config: create(UntangleVoteConfigSchema, {
+            approvalPercent,
+            timeoutMs,
+          }),
+        }),
       },
     }),
   )

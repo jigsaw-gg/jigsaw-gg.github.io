@@ -10,6 +10,8 @@ mod scenario;
 mod sim;
 mod snap;
 mod tick;
+mod untangle_tally;
+mod untangle_vote;
 
 #[cfg(test)]
 mod tests;
@@ -31,11 +33,14 @@ use crate::game::sync_profile::SyncProfile;
 use crate::otel;
 use crate::proto::game::v1::{
     BoardSnapshot, HeldGroup, MotionSample, PieceState, PlayerInfo, PuzzleSetup, ServerEnvelope,
-    StreamFrame, TransportKind, server_envelope,
+    StreamFrame, TransportKind, UntangleVoteConfig, server_envelope,
 };
 
 #[derive(Debug, Clone)]
 pub struct PlayerOut {
+    /// Identifies this attach. A later detach from an older socket must not
+    /// clear the replacement connection.
+    pub conn_id: u64,
     pub input_tx: mpsc::UnboundedSender<StreamFrame>,
     pub world_tx: mpsc::UnboundedSender<StreamFrame>,
     /// WebTransport only. PoseFanout datagrams. Absent on WebSocket.
@@ -69,6 +74,7 @@ struct PlayerRuntime {
     relay_cursor: Option<MotionSample>,
     relay_held: Option<MotionSample>,
     out: Option<PlayerOut>,
+    conn_id: u64,
     wants_resync: bool,
     /// Sparse PoseFanout packet ids and fingerprints for this recipient.
     sync: RecipientSync,
@@ -84,6 +90,9 @@ pub struct RoomState {
     pub board: BoardSnapshot,
     holdings: HashMap<u32, Hold>,
     players: HashMap<String, PlayerRuntime>,
+    /// Last non-empty display name for each player id. Survives an explicit
+    /// leave so a play attach that races the next JoinGame still has the name.
+    known_display_names: HashMap<String, String>,
     tick_id: u64,
     server_seq: u64,
     empty_since: Option<Instant>,
@@ -102,6 +111,12 @@ pub struct RoomState {
     /// Accepted joins, oldest first. A later MergeGroups that still names a
     /// group these commits already changed is rejected and does not apply.
     committed_merges: VecDeque<CommittedMerge>,
+    pub creator_player_id: String,
+    /// Name from CreateGame. Used when the creator connects without one.
+    pub creator_display_name: String,
+    pub untangle_config: UntangleVoteConfig,
+    pub untangle_vote: untangle_vote::UntangleVoteState,
+    untangle_seq: u64,
 }
 
 impl RoomState {
@@ -115,6 +130,7 @@ impl RoomState {
         sync_profile: SyncProfile,
         relay_extra_pose_ticks: bool,
         visual_scenario: i32,
+        creator_player_id: String,
     ) -> Self {
         let cell_w = setup.image_width as f32 / cols.max(1) as f32;
         let cell_h = setup.image_height as f32 / rows.max(1) as f32;
@@ -129,6 +145,7 @@ impl RoomState {
             board,
             holdings: HashMap::new(),
             players: HashMap::new(),
+            known_display_names: HashMap::new(),
             tick_id: 0,
             server_seq: 0,
             empty_since: None,
@@ -141,6 +158,11 @@ impl RoomState {
             scenario: ScenarioDriver::from_code(visual_scenario),
             scenario_drop_until: None,
             committed_merges: VecDeque::new(),
+            creator_player_id,
+            creator_display_name: String::new(),
+            untangle_config: untangle_vote::default_config(),
+            untangle_vote: untangle_vote::UntangleVoteState::default(),
+            untangle_seq: 0,
         }
     }
 

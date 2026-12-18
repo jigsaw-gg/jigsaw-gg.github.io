@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use bytes::Bytes;
 use tokio::sync::mpsc;
 
@@ -21,9 +23,12 @@ pub async fn attach_play_session(
         mpsc::UnboundedReceiver<StreamFrame>,
         Option<mpsc::UnboundedReceiver<Bytes>>,
         StreamFrame,
+        u64,
     ),
     String,
 > {
+    static NEXT_CONN_ID: AtomicU64 = AtomicU64::new(1);
+    let conn_id = NEXT_CONN_ID.fetch_add(1, Ordering::Relaxed);
     let (input_tx, input_rx) = mpsc::unbounded_channel();
     let (world_tx, world_rx) = mpsc::unbounded_channel();
     let (motion_tx, motion_rx) = if transport == TransportKind::Webtransport {
@@ -33,6 +38,7 @@ pub async fn attach_play_session(
         (None, None)
     };
     let out = PlayerOut {
+        conn_id,
         input_tx,
         world_tx,
         motion_tx,
@@ -43,7 +49,7 @@ pub async fn attach_play_session(
         .attach_player(game_id, player_id, display_name, out)
         .await
         .map_err(|e| e.message())?;
-    Ok((input_rx, world_rx, motion_rx, welcome))
+    Ok((input_rx, world_rx, motion_rx, welcome, conn_id))
 }
 
 pub async fn deliver_client_envelope(

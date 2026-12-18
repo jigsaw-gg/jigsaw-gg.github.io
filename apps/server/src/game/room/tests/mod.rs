@@ -1,5 +1,7 @@
+mod attach;
 mod merge;
 mod rotate;
+mod untangle;
 
 use tokio::sync::{mpsc, oneshot};
 
@@ -40,6 +42,7 @@ fn room_extra(rotation_enabled: bool, extra_pose_ticks: bool) -> RoomState {
         SyncProfile::Repaired,
         extra_pose_ticks,
         0,
+        "p1".into(),
     );
     for p in &mut st.board.pieces {
         p.rotation = 0;
@@ -57,6 +60,7 @@ fn attach(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedReceiver<Stream
             player_id: player_id.into(),
             display_name: player_id.into(),
             out: PlayerOut {
+                conn_id: 0,
                 input_tx,
                 world_tx,
                 motion_tx: None,
@@ -173,6 +177,7 @@ fn attach_world(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedReceiver<
             player_id: player_id.into(),
             display_name: player_id.into(),
             out: PlayerOut {
+                conn_id: 0,
                 input_tx,
                 world_tx,
                 motion_tx: None,

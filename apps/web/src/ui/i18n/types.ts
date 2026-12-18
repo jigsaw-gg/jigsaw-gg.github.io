@@ -157,6 +157,31 @@ export interface Messages {
     backgroundAnalyzing: string
     backgroundAnalysisFailed: string
     backgroundClose: string
+    untangle: string
+    untangleVoteTitle: string
+    untangleVoteLede: (name: string, percent: number) => string
+    untangleVoteTally: (
+      yes: number,
+      no: number,
+      needed: number,
+      eligible: number,
+    ) => string
+    untangleCountdown: (seconds: number) => string
+    untangleResultApproved: string
+    untangleResultDeclined: string
+    untangleResultTimeout: string
+    untangleResultVetoYes: string
+    untangleResultVetoNo: string
+    untangleYes: string
+    untangleNo: string
+    untanglePending: string
+    untangleVetoHint: string
+    untangleVetoYes: string
+    untangleVetoNo: string
+    untangleVoteSettings: string
+    untangleApproval: string
+    untangleTimeout: string
+    untangleSaveSettings: string
     piece: (row: number, col: number) => string
     pointer: (name: string) => string
     handoverRight: string

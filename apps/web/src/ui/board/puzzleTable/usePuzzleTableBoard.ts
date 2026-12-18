@@ -33,10 +33,21 @@ export function usePuzzleTableBoard(
     () => model.pieces.map((piece) => pieceId(piece.col, piece.row)),
     [model.pieces],
   )
-  const area = useMemo(
-    () => playArea(layout.playW, layout.playH),
-    [layout.playW, layout.playH],
-  )
+  const area = useMemo(() => {
+    const base = playArea(layout.playW, layout.playH)
+    const pieces = pieceBounds(
+      placements,
+      layout.cellW,
+      layout.cellH,
+      layout.pad,
+    )
+    return {
+      minX: Math.min(base.minX, pieces.minX),
+      minY: Math.min(base.minY, pieces.minY),
+      maxX: Math.max(base.maxX, pieces.maxX),
+      maxY: Math.max(base.maxY, pieces.maxY),
+    }
+  }, [layout, placements])
   const opening = useMemo(() => {
     const pieces = pieceBounds(
       layout.placements,

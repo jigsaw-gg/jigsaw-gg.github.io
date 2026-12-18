@@ -1371,7 +1371,7 @@ textarea.gamepad-focused,
 .play-roster {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.25rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 10.5rem);
   z-index: 6;
 }
 
@@ -1460,6 +1460,156 @@ textarea.gamepad-focused,
 .play-roster__pieces {
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+}
+
+.play-untangle {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 6.5rem);
+  z-index: 6;
+}
+
+.play-untangle__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.play-untangle__button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.play-untangle__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.play-untangle__icon {
+  display: block;
+}
+
+.untangle-vote {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--board-limit) 45%, transparent);
+}
+
+.untangle-vote__panel {
+  width: min(24rem, 100%);
+  padding: 1rem 1.1rem 1.15rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+}
+
+.untangle-vote__title {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+}
+
+.untangle-vote__lede,
+.untangle-vote__tally,
+.untangle-vote__countdown,
+.untangle-vote__veto p {
+  margin: 0 0 0.55rem;
+}
+
+.untangle-vote__countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.untangle-result {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 21;
+  max-width: min(28rem, calc(100% - 2rem));
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  transform: translateX(-50%);
+  animation: untangle-result-life 3.2s ease forwards;
+  pointer-events: none;
+}
+
+@keyframes untangle-result-life {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-0.4rem);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-0.25rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .untangle-result {
+    animation: none;
+  }
+}
+
+.untangle-vote__list {
+  margin: 0 0 0.8rem;
+  padding-left: 1.1rem;
+}
+
+.untangle-vote__voter--self {
+  font-weight: 700;
+}
+
+.untangle-vote__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.untangle-vote__veto {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.untangle-settings__field {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0 0 0.75rem;
+}
+
+.untangle-settings__field input {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 .play-settings {

@@ -15,7 +15,16 @@ impl GameStore {
             return Err(StoreError::Invalid("game_id and player_id required".into()));
         }
 
-        let (setup, cols, rows, expires_at_ms, saved_board, visual_scenario) = {
+        let (
+            setup,
+            cols,
+            rows,
+            expires_at_ms,
+            saved_board,
+            visual_scenario,
+            creator_player_id,
+            creator_display_name,
+        ) = {
             let mut def = self
                 .inner
                 .definitions
@@ -32,6 +41,8 @@ impl GameStore {
                 def.expires_at_ms(),
                 def.saved_board.clone(),
                 def.visual_scenario,
+                def.creator_player_id.clone(),
+                def.creator_display_name.clone(),
             )
         };
 
@@ -42,6 +53,8 @@ impl GameStore {
             rows,
             saved_board,
             visual_scenario,
+            creator_player_id.clone(),
+            creator_display_name,
         );
         room.register_player(req.player_id.clone(), req.display_name.clone())
             .await
@@ -64,6 +77,7 @@ impl GameStore {
             players,
             play: Some(play),
             negotiated_transport: negotiated as i32,
+            creator_player_id,
         })
     }
 
@@ -73,7 +87,7 @@ impl GameStore {
         player_id: &str,
     ) -> Result<LeaveGameResponse, StoreError> {
         if let Some(room) = self.inner.rooms.get(game_id) {
-            room.detach(player_id, true).await;
+            room.detach(player_id, true, 0).await;
         }
         self.touch_activity(game_id);
         Ok(LeaveGameResponse {})
@@ -108,6 +122,8 @@ impl GameStore {
         rows: u32,
         saved_board: Option<BoardSnapshot>,
         visual_scenario: i32,
+        creator_player_id: String,
+        creator_display_name: String,
     ) -> Arc<RoomHandle> {
         if let Some(existing) = self.inner.rooms.get(game_id) {
             return existing.clone();
@@ -122,6 +138,8 @@ impl GameStore {
             self.inner.relay_extra_pose_ticks,
             visual_scenario,
             saved_board,
+            creator_player_id,
+            creator_display_name,
         );
         self.inner.rooms.insert(game_id.to_string(), room.clone());
         info!(%game_id, "live room created");
@@ -159,10 +177,21 @@ impl GameStore {
         let rows = def.rows;
         let saved_board = def.saved_board.clone();
         let visual_scenario = def.visual_scenario;
+        let creator_player_id = def.creator_player_id.clone();
+        let creator_display_name = def.creator_display_name.clone();
         drop(def);
 
         self.touch_activity(game_id);
-        let room = self.ensure_room(game_id, setup, cols, rows, saved_board, visual_scenario);
+        let room = self.ensure_room(
+            game_id,
+            setup,
+            cols,
+            rows,
+            saved_board,
+            visual_scenario,
+            creator_player_id,
+            creator_display_name,
+        );
         let attached = room
             .attach(player_id.to_string(), display_name.to_string(), out)
             .await

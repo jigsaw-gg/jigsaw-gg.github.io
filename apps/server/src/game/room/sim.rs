@@ -63,6 +63,33 @@ pub(super) async fn run_sim(
     info!(%game_id, "room sim stopped");
 }
 
+fn known_display_name(st: &RoomState, player_id: &str, display_name: String) -> String {
+    if !display_name.is_empty() {
+        return display_name;
+    }
+    if let Some(existing) = st.players.get(player_id)
+        && !existing.display_name.is_empty()
+    {
+        return existing.display_name.clone();
+    }
+    if let Some(known) = st.known_display_names.get(player_id)
+        && !known.is_empty()
+    {
+        return known.clone();
+    }
+    if player_id == st.creator_player_id {
+        return st.creator_display_name.clone();
+    }
+    String::new()
+}
+
+fn remember_display_name(st: &mut RoomState, player_id: &str, display_name: &str) {
+    if !display_name.is_empty() {
+        st.known_display_names
+            .insert(player_id.to_string(), display_name.to_string());
+    }
+}
+
 pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
     match cmd {
         RoomCommand::Register {
@@ -71,6 +98,8 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             reply,
         } => {
             st.empty_since = None;
+            let display_name = known_display_name(st, &player_id, display_name);
+            remember_display_name(st, &player_id, &display_name);
             let entry = st
                 .players
                 .entry(player_id.clone())
@@ -87,6 +116,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     relay_cursor: None,
                     relay_held: None,
                     out: None,
+                    conn_id: 0,
                     wants_resync: true,
                     sync: RecipientSync::default(),
                 });
@@ -107,6 +137,9 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             st.empty_since = None;
             let dual = out.dual_bidi;
             let transport = out.transport;
+            let conn_id = out.conn_id;
+            let display_name = known_display_name(st, &player_id, display_name);
+            remember_display_name(st, &player_id, &display_name);
             let entry = st
                 .players
                 .entry(player_id.clone())
@@ -123,6 +156,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     relay_cursor: None,
                     relay_held: None,
                     out: None,
+                    conn_id: 0,
                     wants_resync: true,
                     sync: RecipientSync::default(),
                 });
@@ -131,6 +165,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             }
             entry.online = true;
             entry.last_seen = Instant::now();
+            entry.conn_id = conn_id;
             entry.out = Some(out);
             entry.wants_resync = true;
             entry.sync = RecipientSync::default();
@@ -154,6 +189,9 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                     st.presentation_delay_ms
                 },
                 sync_profile: st.sync_profile.to_proto() as i32,
+                creator_player_id: st.creator_player_id.clone(),
+                untangle_vote_config: Some(st.untangle_config),
+                untangle_vote: Some(super::untangle_vote::vote_update(st)),
             }));
             let welcome = StreamFrame {
                 stream: StreamKind::World as i32,
@@ -176,25 +214,33 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
         RoomCommand::Detach {
             player_id,
             explicit_leave,
+            conn_id,
         } => {
-            force_release_player(st, &player_id, "disconnect");
-            if let Some(p) = st.players.get_mut(&player_id) {
-                p.out = None;
-                p.online = false;
-                if explicit_leave {
-                    // Keep roster entry briefly offline; presence notifies removal.
+            let stale = !explicit_leave
+                && st
+                    .players
+                    .get(&player_id)
+                    .is_some_and(|p| p.conn_id != conn_id);
+            if !stale {
+                force_release_player(st, &player_id, "disconnect");
+                if let Some(p) = st.players.get_mut(&player_id) {
+                    p.out = None;
+                    p.online = false;
+                    if explicit_leave {
+                        // Keep roster entry briefly offline; presence notifies removal.
+                    }
                 }
-            }
-            let removed = if explicit_leave {
-                st.players.remove(&player_id);
-                vec![player_id.clone()]
-            } else {
-                Vec::new()
-            };
-            let presence = build_presence_frame(st, removed);
-            broadcast_world(st, presence);
-            if st.players.values().all(|p| !p.online || p.out.is_none()) {
-                st.empty_since = Some(Instant::now());
+                let removed = if explicit_leave {
+                    st.players.remove(&player_id);
+                    vec![player_id.clone()]
+                } else {
+                    Vec::new()
+                };
+                let presence = build_presence_frame(st, removed);
+                broadcast_world(st, presence);
+                if st.players.values().all(|p| !p.online || p.out.is_none()) {
+                    st.empty_since = Some(Instant::now());
+                }
             }
         }
         RoomCommand::ClientInput {

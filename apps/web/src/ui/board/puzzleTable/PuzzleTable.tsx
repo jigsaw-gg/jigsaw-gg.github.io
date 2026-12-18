@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
+import type { UntangleVoteState } from '../../../play/untangle.ts'
+import { UntangleButton } from '../untangle/UntangleButton.tsx'
+import { UntangleVoteDialog } from '../untangle/UntangleVoteDialog.tsx'
+import { UntangleVoteResult } from '../untangle/UntangleVoteResult.tsx'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import { nearIncludes, type Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
@@ -35,6 +39,13 @@ export function PuzzleTable({
   onWireTracksPrefChange,
   devSave,
   players,
+  selfId,
+  creatorPlayerId,
+  untangleVote,
+  onUntangle,
+  onUntangleVote,
+  onUntangleVeto,
+  onUntangleConfig,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -58,6 +69,13 @@ export function PuzzleTable({
     self: boolean
     connections: number
   }[]
+  selfId: string
+  creatorPlayerId: string
+  untangleVote: UntangleVoteState
+  onUntangle: () => void
+  onUntangleVote: (approve: boolean) => void
+  onUntangleVeto: (approve: boolean) => void
+  onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
 }) {
   const { messages } = useI18n()
   const devMode = useDevModeEnabled()
@@ -234,20 +252,42 @@ export function PuzzleTable({
           handover={interaction.handover}
         />
         <PlayerRoster players={players} />
+        <div
+          className="play-untangle"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <UntangleButton
+            disabled={untangleVote.phase === 'open'}
+            onClick={onUntangle}
+          />
+        </div>
         <TableSettings
           pref={tableBackground.pref}
           onChange={tableBackground.setPref}
           contrast={tableBackground.contrast}
           extras={tableBackground.extras}
           adaptive={tableBackground.adaptive}
+          untangleConfig={untangleVote.config}
+          canEditUntangle={
+            selfId === (untangleVote.creatorPlayerId || creatorPlayerId)
+          }
+          onUntangleConfig={onUntangleConfig}
         />
+        <UntangleVoteDialog
+          vote={untangleVote}
+          selfId={selfId}
+          players={players}
+          onVote={onUntangleVote}
+          onVeto={onUntangleVeto}
+        />
+        <UntangleVoteResult vote={untangleVote} />
       </div>
     </div>
   )
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-roster, .table-background'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

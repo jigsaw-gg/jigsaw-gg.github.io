@@ -109,11 +109,16 @@ function openWebSocket(
       finish('websocket closed')
     }
 
+    // One StreamFrameReader: overlapping message handlers would interleave
+    // pushes and apply Welcome / vote frames out of wire order.
+    let inbound: Promise<void> = Promise.resolve()
     socket.onmessage = (event) => {
-      void (async () => {
-        const bytes = await payloadToBytes(event.data)
-        if (!bytes) return
-        try {
+      const data = event.data
+      inbound = inbound
+        .then(async () => {
+          if (closed) return
+          const bytes = await payloadToBytes(data)
+          if (!bytes || closed) return
           frames.push(bytes)
           for (;;) {
             const frame = frames.next()
@@ -121,10 +126,10 @@ function openWebSocket(
             if (frame.stream === StreamKind.INPUT) handlers.onInputFrame(frame)
             else handlers.onWorldFrame(frame)
           }
-        } catch (err) {
+        })
+        .catch((err: unknown) => {
           finish(err instanceof Error ? err.message : String(err))
-        }
-      })()
+        })
     }
   })
 }

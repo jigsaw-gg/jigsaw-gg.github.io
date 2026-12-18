@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
+import type { UntangleVoteState } from '../../../play/untangle.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import type { Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
@@ -23,6 +24,13 @@ export function PuzzleBoard({
   onWireTracksPrefChange,
   devSave,
   players,
+  selfId,
+  creatorPlayerId,
+  untangleVote,
+  onUntangle,
+  onUntangleVote,
+  onUntangleVeto,
+  onUntangleConfig,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -46,6 +54,13 @@ export function PuzzleBoard({
     self: boolean
     connections: number
   }[]
+  selfId: string
+  creatorPlayerId: string
+  untangleVote: UntangleVoteState
+  onUntangle: () => void
+  onUntangleVote: (approve: boolean) => void
+  onUntangleVeto: (approve: boolean) => void
+  onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
 }) {
   return (
     <PuzzleTable
@@ -67,6 +82,13 @@ export function PuzzleBoard({
       onWireTracksPrefChange={onWireTracksPrefChange}
       devSave={devSave}
       players={players}
+      selfId={selfId}
+      creatorPlayerId={creatorPlayerId}
+      untangleVote={untangleVote}
+      onUntangle={onUntangle}
+      onUntangleVote={onUntangleVote}
+      onUntangleVeto={onUntangleVeto}
+      onUntangleConfig={onUntangleConfig}
     />
   )
 }

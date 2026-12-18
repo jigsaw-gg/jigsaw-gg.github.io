@@ -156,10 +156,12 @@ service GameSync {
 enum StreamKind {
   STREAM_KIND_UNSPECIFIED = 0;
   // Client→server: Heartbeat, CursorUpdate, Claim, Release, MoveHeld, Merge,
-  // Rename, RotateHeld.
+  // Rename, RotateHeld, RequestUntangle, CastUntangleVote, VetoUntangle,
+  // SetUntangleVoteConfig.
   // Server→client: ClaimResult, MergeResult, HeartbeatAck, urgent GameEvent.
   STREAM_KIND_INPUT = 1;
-  // Server→client: Welcome, Tick (~10 Hz), PresenceUpdate, non-urgent GameEvent.
+  // Server→client: Welcome, Tick (~10 Hz), PresenceUpdate, non-urgent GameEvent,
+  // UntangleVoteUpdate.
   // Client→server: ResyncRequest, GetMissingUpdates, StreamPace (keep uplink thin).
   STREAM_KIND_WORLD = 2;
 }
@@ -311,6 +313,8 @@ message GetGameResponse {
 message JoinGameRequest {
   string game_id = 1;
   string player_id = 2;
+  // Shown to other players. The room keeps the last non-empty name for this
+  // player_id, so a play attach with an empty name still uses it.
   string display_name = 3;
   TransportPreference preferred_transport = 4;
 }
@@ -330,6 +334,9 @@ message JoinGameResponse {
   // configured WebTransport / WebSocket bases.
   PlayEndpoints play = 10;
   TransportKind negotiated_transport = 11;
+  // Player who called CreateGame. That player has veto on untangle votes and
+  // may change UntangleVoteConfig.
+  string creator_player_id = 12;
 }
 
 // Play dial targets after JoinGame.
@@ -510,7 +517,49 @@ message ClientEnvelope {
     StreamPace pace = 18;
     RotateHeld rotate = 19;
     GetMissingUpdates missing_updates = 20;
+    RequestUntangle request_untangle = 21;
+    CastUntangleVote cast_untangle_vote = 22;
+    VetoUntangle veto_untangle = 23;
+    SetUntangleVoteConfig set_untangle_vote_config = 24;
   }
+}
+
+// Ask the room to start an untangle vote. While a vote is already open this
+// resends the current UntangleVoteUpdate instead of starting another vote, so
+// a caller that missed the first broadcast still gets the dialog. Ignored
+// when the sender is not an online player. The initiator is counted as a yes
+// vote. When the room has one eligible voter, the vote resolves at once.
+// Eligible voters are online human players (scripted scenario bots do not
+// vote).
+message RequestUntangle {}
+
+// Yes or no on the open untangle vote. A later cast from the same player
+// replaces the earlier one. Ignored when no vote is open.
+message CastUntangleVote {
+  bool approve = 1;
+}
+
+// Creator-only. Ends the open vote immediately: approve=true applies untangle,
+// approve=false rejects it, regardless of the current tally.
+message VetoUntangle {
+  bool approve = 1;
+}
+
+// Creator-only. Updates the room's untangle vote rules. approval_percent is
+// clamped to 1..100. timeout_ms is clamped to 5000..180000. A change during an
+// open vote applies to that vote's remaining tally; the deadline is not reset.
+message SetUntangleVoteConfig {
+  UntangleVoteConfig config = 1;
+}
+
+// Room rules for untangle votes. Defaults: approval_percent=80, timeout_ms=60000.
+message UntangleVoteConfig {
+  // Yes votes needed, as a percent of eligible online players. 80 means
+  // ceil(0.80 * eligible) yes votes. Abstentions count against the motion.
+  uint32 approval_percent = 1;
+  // How long the vote stays open. On timeout the vote is cancelled, ballots
+  // are cleared, and the room returns to idle so a new vote can start.
+  uint32 timeout_ms = 2;
 }
 
 // Ask server for an immediate PoseSnapshot on the world stream and the next Tick
@@ -651,7 +700,63 @@ message ServerEnvelope {
     PoseSnapshot pose_snapshot = 19;
     // Reply to GetMissingUpdates. Reliable world stream, same as PoseSnapshot.
     MissingUpdates missing_updates = 20;
+    // Current untangle vote, including the idle snapshot after a vote ends.
+    UntangleVoteUpdate untangle_vote = 21;
   }
+}
+
+enum UntangleVotePhase {
+  UNTANGLE_VOTE_PHASE_UNSPECIFIED = 0;
+  UNTANGLE_VOTE_PHASE_IDLE = 1;
+  UNTANGLE_VOTE_PHASE_OPEN = 2;
+  UNTANGLE_VOTE_PHASE_PASSED = 3;
+  UNTANGLE_VOTE_PHASE_FAILED = 4;
+}
+
+enum UntangleVoteResolution {
+  UNTANGLE_VOTE_RESOLUTION_UNSPECIFIED = 0;
+  UNTANGLE_VOTE_RESOLUTION_TALLY = 1;
+  UNTANGLE_VOTE_RESOLUTION_TIMEOUT = 2;
+  UNTANGLE_VOTE_RESOLUTION_VETO = 3;
+}
+
+message UntangleVoteBallot {
+  string player_id = 1;
+  bool approve = 2;
+}
+
+// One eligible voter on an untangle vote. choice UNSPECIFIED means they have
+// not voted yet; their display_name is still shown in the voters list.
+enum UntangleVoteChoice {
+  UNTANGLE_VOTE_CHOICE_UNSPECIFIED = 0;
+  UNTANGLE_VOTE_CHOICE_YES = 1;
+  UNTANGLE_VOTE_CHOICE_NO = 2;
+}
+
+message UntangleVoter {
+  string player_id = 1;
+  string display_name = 2;
+  UntangleVoteChoice choice = 3;
+}
+
+// Snapshot of the room's untangle vote. Sent on Welcome, whenever the vote
+// or config changes, and after a vote resolves. PASSED or FAILED stays until
+// the next RequestUntangle. A timeout cancels the vote: phase returns to IDLE,
+// ballots are cleared, and resolution is TIMEOUT.
+message UntangleVoteUpdate {
+  UntangleVotePhase phase = 1;
+  string request_id = 2;
+  string initiator_player_id = 3;
+  repeated UntangleVoteBallot ballots = 4;
+  uint32 eligible_count = 5;
+  uint32 yes_needed = 6;
+  UntangleVoteConfig config = 7;
+  string creator_player_id = 8;
+  int64 deadline_ms = 9;
+  UntangleVoteResolution resolution = 10;
+  // Every eligible voter, including players who have not voted. Clients show
+  // display_name here instead of only the ballots already cast.
+  repeated UntangleVoter voters = 11;
 }
 
 // Current poses for players still stale after the holes in GetMissingUpdates.
@@ -701,6 +806,9 @@ message Welcome {
   // tick_hz; clients MUST use this for remote presentation smoothing (ms).
   uint32 presentation_delay_ms = 9;
   WorldSyncProfile sync_profile = 10;
+  string creator_player_id = 11;
+  UntangleVoteConfig untangle_vote_config = 12;
+  UntangleVoteUpdate untangle_vote = 13;
 }
 
 // Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
@@ -777,6 +885,10 @@ message GameEvent {
     KIND_ROOM_CLOSED = 2;
     KIND_FORCE_RELEASE = 3;
     KIND_RESYNC_REQUIRED = 4;
+    // Untangle passed. `board` is the resting board after groups were spread
+    // apart and packed back. Holds were released first (KIND_FORCE_RELEASE
+    // is also sent when anyone was holding).
+    KIND_UNTANGLE = 5;
   }
   Kind kind = 1;
   string message = 2;

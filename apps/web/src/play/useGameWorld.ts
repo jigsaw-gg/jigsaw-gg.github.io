@@ -18,6 +18,7 @@ import {
   type WireTraceTrack,
 } from '../world/wireTraceBuffer.ts'
 import { runWorldSession } from './worldSession/run.ts'
+import { IDLE_UNTANGLE_VOTE, type UntangleVoteState } from './untangle.ts'
 
 export type { RemoteCursor }
 
@@ -54,6 +55,11 @@ export function useGameWorld(
   reportDragEnd: (placements: Placement[]) => void
   reportDragCancel: () => void
   wireTracks: readonly WireTraceTrack[]
+  untangleVote: UntangleVoteState
+  requestUntangle: () => void
+  castUntangleVote: (approve: boolean) => void
+  vetoUntangle: (approve: boolean) => void
+  setUntangleVoteConfig: (approvalPercent: number, timeoutMs: number) => void
 } {
   const built = useMemo(() => {
     if (!setup || cols === null || rows === null) return null
@@ -86,6 +92,8 @@ export function useGameWorld(
   const [rttMs, setRttMs] = useState<number | null>(null)
   const wireTraceBuffer = useMemo(() => new WireTraceBuffer(), [])
   const [wireTracks, setWireTracks] = useState<readonly WireTraceTrack[]>([])
+  const [untangleVote, setUntangleVote] =
+    useState<UntangleVoteState>(IDLE_UNTANGLE_VOTE)
 
   const restingRef = useRef<Placement[] | null>(null)
   const builtRef = useRef(built)
@@ -157,6 +165,7 @@ export function useGameWorld(
       setWireTracks,
       setYieldNonce,
       setRttMs,
+      setUntangleVote,
       wireTraceBuffer,
       restingRef,
       builtRef,
@@ -207,6 +216,21 @@ export function useGameWorld(
   const reportDragCancel = useCallback(() => {
     api.current.reportDragCancel()
   }, [])
+  const requestUntangle = useCallback(() => {
+    sessionRef.current?.sendRequestUntangle()
+  }, [])
+  const castUntangleVote = useCallback((approve: boolean) => {
+    sessionRef.current?.sendCastUntangleVote(approve)
+  }, [])
+  const vetoUntangle = useCallback((approve: boolean) => {
+    sessionRef.current?.sendVetoUntangle(approve)
+  }, [])
+  const setUntangleVoteConfig = useCallback(
+    (approvalPercent: number, timeoutMs: number) => {
+      sessionRef.current?.sendUntangleVoteConfig(approvalPercent, timeoutMs)
+    },
+    [],
+  )
   return {
     placements: view,
     cursors,
@@ -221,5 +245,10 @@ export function useGameWorld(
     reportDragEnd,
     reportDragCancel,
     wireTracks,
+    untangleVote,
+    requestUntangle,
+    castUntangleVote,
+    vetoUntangle,
+    setUntangleVoteConfig,
   }
 }

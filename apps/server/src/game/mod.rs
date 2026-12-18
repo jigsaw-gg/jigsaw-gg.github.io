@@ -16,6 +16,7 @@ mod scenario;
 mod store;
 pub mod sync;
 pub mod sync_profile;
+mod untangle;
 
 pub use grid::choose_grid;
 pub use store::{GameStore, StoreError};

@@ -86,7 +86,11 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         }
         client_envelope::Body::Rename(rename) => {
             if let Some(p) = st.players.get_mut(player_id) {
-                p.display_name = rename.display_name;
+                p.display_name = rename.display_name.clone();
+            }
+            if !rename.display_name.is_empty() {
+                st.known_display_names
+                    .insert(player_id.to_string(), rename.display_name);
             }
             let presence = build_presence_frame(st, Vec::new());
             broadcast_world(st, presence);
@@ -105,6 +109,18 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         }
         client_envelope::Body::MissingUpdates(req) => {
             reply_missing_updates(st, player_id, req);
+        }
+        client_envelope::Body::RequestUntangle(_) => {
+            super::untangle_vote::handle_request(st, player_id);
+        }
+        client_envelope::Body::CastUntangleVote(vote) => {
+            super::untangle_vote::handle_cast(st, player_id, vote);
+        }
+        client_envelope::Body::VetoUntangle(veto) => {
+            super::untangle_vote::handle_veto(st, player_id, veto);
+        }
+        client_envelope::Body::SetUntangleVoteConfig(req) => {
+            super::untangle_vote::handle_set_config(st, player_id, req);
         }
     }
 }

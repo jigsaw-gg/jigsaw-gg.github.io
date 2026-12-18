@@ -67,6 +67,7 @@ export function PlaySession({
     board,
     play,
     joinGeneration,
+    creatorPlayerId,
     applyPresence,
   } = session
   const peerNames = useMemo(() => {
@@ -258,6 +259,13 @@ export function PlaySession({
             ) : undefined
           }
           players={players}
+          selfId={playerId}
+          creatorPlayerId={creatorPlayerId}
+          untangleVote={world.untangleVote}
+          onUntangle={world.requestUntangle}
+          onUntangleVote={world.castUntangleVote}
+          onUntangleVeto={world.vetoUntangle}
+          onUntangleConfig={world.setUntangleVoteConfig}
         />
       )}
     </>

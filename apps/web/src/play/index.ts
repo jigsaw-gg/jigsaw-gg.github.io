@@ -34,3 +34,9 @@ export {
   type ImagePaletteJson,
 } from './lobby.ts'
 export { playError } from './errorCodes.ts'
+export {
+  DEFAULT_UNTANGLE_CONFIG,
+  IDLE_UNTANGLE_VOTE,
+  type UntangleVoteConfigState,
+  type UntangleVoteState,
+} from './untangle.ts'

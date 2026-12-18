@@ -75,8 +75,28 @@ fn reserve_around_image(
     ((a1_w * scale) as f32, (a1_h * scale) as f32)
 }
 
-/// Deterministic initial board (simplified port of client `scatterPieces`).
-pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot {
+/// Center clearing left empty at game start, in board pixels.
+pub fn scatter_reserve(setup: &PuzzleSetup, cols: u32, rows: u32) -> (f32, f32, f32, f32) {
+    let layout = scatter_layout(setup, cols, rows);
+    (
+        -layout.reserve_w / 2.0 + layout.shift_x,
+        -layout.reserve_h / 2.0 + layout.shift_y,
+        layout.reserve_w / 2.0 + layout.shift_x,
+        layout.reserve_h / 2.0 + layout.shift_y,
+    )
+}
+
+struct ScatterLayout {
+    cell_w: f32,
+    cell_h: f32,
+    reserve_w: f32,
+    reserve_h: f32,
+    shift_x: f32,
+    shift_y: f32,
+    slots: Vec<(f32, f32)>,
+}
+
+fn scatter_layout(setup: &PuzzleSetup, cols: u32, rows: u32) -> ScatterLayout {
     let n = (cols * rows) as usize;
     let cell_w = setup.image_width as f32 / cols as f32;
     let cell_h = setup.image_height as f32 / rows as f32;
@@ -93,8 +113,6 @@ pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot
         cell_h,
         setup.seed,
     );
-
-    let mut rng = mulberry32(mix_seed(setup.seed, SCATTER_SALT));
     let slots = slots_around_reserve(n, reserve_w, reserve_h, cell_w, cell_h, gap_x, gap_y);
 
     let mut min_x = -reserve_w / 2.0;
@@ -107,8 +125,28 @@ pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot
         max_x = max_x.max(slot.0 + cell_w);
         max_y = max_y.max(slot.1 + cell_h);
     }
-    let shift_x = margin_x - min_x;
-    let shift_y = margin_y - min_y;
+    ScatterLayout {
+        cell_w,
+        cell_h,
+        reserve_w,
+        reserve_h,
+        shift_x: margin_x - min_x,
+        shift_y: margin_y - min_y,
+        slots,
+    }
+}
+
+/// Deterministic initial board (simplified port of client `scatterPieces`).
+pub fn initial_board(setup: &PuzzleSetup, cols: u32, rows: u32) -> BoardSnapshot {
+    let n = (cols * rows) as usize;
+    let layout = scatter_layout(setup, cols, rows);
+    let cell_w = layout.cell_w;
+    let cell_h = layout.cell_h;
+    let shift_x = layout.shift_x;
+    let shift_y = layout.shift_y;
+    let slots = layout.slots;
+
+    let mut rng = mulberry32(mix_seed(setup.seed, SCATTER_SALT));
 
     let mut order: Vec<u32> = (0..n as u32).collect();
     for i in (1..order.len()).rev() {

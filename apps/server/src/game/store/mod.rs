@@ -26,6 +26,7 @@ pub struct GameDefinition {
     pub cols: u32,
     pub rows: u32,
     pub creator_player_id: String,
+    pub creator_display_name: String,
     pub created_at_ms: i64,
     pub last_activity_at: Instant,
     pub expires_at: Instant,

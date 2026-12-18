@@ -110,6 +110,7 @@ impl RoomState {
                 relay_cursor: None,
                 relay_held: None,
                 out: None,
+                conn_id: 0,
                 wants_resync: false,
                 sync: RecipientSync::default(),
             },

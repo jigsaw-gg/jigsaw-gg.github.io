@@ -32,6 +32,7 @@ impl GamePlay {
             mut inbound_stream,
             mut inbound_dgram,
             datagrams,
+            conn_id,
         } = self;
         let games2 = games.clone();
         let gid = game_id.clone();
@@ -187,7 +188,7 @@ impl GamePlay {
         }
 
         if let Some(room) = games.room(&game_id) {
-            room.detach(&player_id, false).await;
+            room.detach(&player_id, false, conn_id).await;
         }
         info!(%game_id, %player_id, "WebTransport /game disconnected");
         Ok(())

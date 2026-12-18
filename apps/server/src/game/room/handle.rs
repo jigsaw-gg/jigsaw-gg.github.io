@@ -24,6 +24,8 @@ pub enum RoomCommand {
     Detach {
         player_id: String,
         explicit_leave: bool,
+        /// Socket that is closing. Ignored when `explicit_leave` is set.
+        conn_id: u64,
     },
     ClientInput {
         player_id: String,
@@ -54,6 +56,8 @@ impl RoomHandle {
         relay_extra_pose_ticks: bool,
         visual_scenario: i32,
         saved_board: Option<BoardSnapshot>,
+        creator_player_id: String,
+        creator_display_name: String,
     ) -> Arc<Self> {
         let mut state = RoomState::new(
             game_id.clone(),
@@ -64,7 +68,9 @@ impl RoomHandle {
             sync_profile,
             relay_extra_pose_ticks,
             visual_scenario,
+            creator_player_id,
         );
+        state.creator_display_name = creator_display_name;
         if let Some(board) = saved_board {
             state.board = board;
         }
@@ -116,12 +122,13 @@ impl RoomHandle {
         reply_rx.await.map_err(|_| "room closed".to_string())
     }
 
-    pub async fn detach(&self, player_id: &str, explicit_leave: bool) {
+    pub async fn detach(&self, player_id: &str, explicit_leave: bool, conn_id: u64) {
         let _ = self
             .cmd_tx
             .send(RoomCommand::Detach {
                 player_id: player_id.to_string(),
                 explicit_leave,
+                conn_id,
             })
             .await;
     }

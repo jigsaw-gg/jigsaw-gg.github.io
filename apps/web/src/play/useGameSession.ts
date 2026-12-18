@@ -33,6 +33,7 @@ export interface GameSessionState {
   board: BoardSnapshotJson | null
   play: PlayEndpoints | null
   joinGeneration: number
+  creatorPlayerId: string
   applyPresence: (
     players: {
       playerId: string
@@ -75,6 +76,8 @@ export function useGameSession(
   const [board, setBoard] = useState<BoardSnapshotJson | null>(null)
   const [play, setPlay] = useState<PlayEndpoints | null>(null)
   const [joinGeneration, setJoinGeneration] = useState(0)
+  const [creatorPlayerId, setCreatorPlayerId] = useState('')
+  const [selfPresenceName, setSelfPresenceName] = useState('')
 
   const applyPresence = useCallback(
     (
@@ -92,14 +95,25 @@ export function useGameSession(
         }
         return next
       })
-      setPeers(
-        list
-          .filter((p) => p.playerId !== player.id && p.online)
-          .map((p) => ({ id: p.playerId, name: p.displayName }))
+      const mine = list.find((entry) => entry.playerId === player.id)
+      const mineName = mine?.displayName.trim() ?? ''
+      if (mineName) setSelfPresenceName(mineName)
+      setPeers((prev) => {
+        const known = new Map(prev.map((peer) => [peer.id, peer.name]))
+        for (const entry of list) {
+          const name = entry.displayName.trim()
+          if (name) known.set(entry.playerId, name)
+        }
+        return list
+          .filter((entry) => entry.playerId !== player.id && entry.online)
+          .map((entry) => ({
+            id: entry.playerId,
+            name: known.get(entry.playerId) || entry.displayName.trim(),
+          }))
           .sort(
             (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-          ),
-      )
+          )
+      })
     },
     [player.id],
   )
@@ -126,6 +140,7 @@ export function useGameSession(
         setRows(result.rows)
         setBoard(result.board)
         setPlay(result.play)
+        setCreatorPlayerId(result.creatorPlayerId)
         applyPresence(result.players)
         setPhase('live')
         setJoinGeneration((n) => n + 1)
@@ -188,7 +203,7 @@ export function useGameSession(
     () => [
       {
         id: player.id,
-        name: player.name,
+        name: selfPresenceName || player.name,
         self: true,
         connections: connectionCounts.get(player.id) ?? 0,
       },
@@ -198,7 +213,7 @@ export function useGameSession(
         connections: connectionCounts.get(peer.id) ?? 0,
       })),
     ],
-    [player.id, player.name, peers, connectionCounts],
+    [player.id, player.name, selfPresenceName, peers, connectionCounts],
   )
 
   return {
@@ -213,6 +228,7 @@ export function useGameSession(
     board,
     play,
     joinGeneration,
+    creatorPlayerId,
     applyPresence,
   }
 }

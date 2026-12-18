@@ -43,6 +43,7 @@ struct GamePlay {
     inbound_stream: GlitchInboundQueue<ClientEnvelope>,
     inbound_dgram: GlitchInboundQueue<Bytes>,
     datagrams: Connection,
+    conn_id: u64,
 }
 
 pub async fn serve(

@@ -49,6 +49,7 @@ impl GameStore {
             cols,
             rows,
             creator_player_id: req.creator_player_id,
+            creator_display_name: req.creator_display_name,
             created_at_ms: now_ms(),
             last_activity_at: now,
             expires_at: now + GAME_TTL,

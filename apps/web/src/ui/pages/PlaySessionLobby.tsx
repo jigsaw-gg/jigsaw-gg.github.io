@@ -14,8 +14,9 @@ function playerLabel(
   const tags: string[] = []
   if (player.self) tags.push(text.you)
   if (player.id === masterId) tags.push(text.host)
-  if (tags.length === 0) return player.name
-  return `${player.name} (${tags.join(', ')})`
+  const name = player.name.trim() || text.fallback
+  if (tags.length === 0) return name
+  return `${name} (${tags.join(', ')})`
 }
 
 export function PlaySessionLobby({

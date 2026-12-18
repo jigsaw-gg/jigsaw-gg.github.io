@@ -5,6 +5,7 @@ import {
   type GameEvent,
   type MergeResult,
   type PresenceUpdate,
+  type UntangleVoteUpdate,
   type Welcome,
 } from '../../network/gen/game_pb.ts'
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
@@ -16,10 +17,11 @@ import {
 import { profilesMatch } from '../../world/syncProfile.ts'
 import { pieceStateToJson } from '../applyTick.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
+import { voteFromProto, voteFromWelcome } from '../untangle.ts'
 import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
 
-export function onWelcome(run: WorldRun, welcome: Welcome): void {
+export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
   run.lastAppliedWorldTickId = -1n
   run.lastPoseTickId = -1n
   run.posePkt.clear()
@@ -31,7 +33,7 @@ export function onWelcome(run: WorldRun, welcome: Welcome): void {
   run.wireTraceBuffer.clear()
   run.authoritativeWireRef.current.clear()
   run.remoteMotionStaleRef.current.clear()
-  run.lastWorldFreshAtMs = 0
+  run.lastWorldFreshAtMs = performance.now()
   if (isDevModeEnabled()) run.setWireTracks([])
   const serverProfile = activeProfileFromWelcome(welcome)
   if (!profilesMatch(run.localSyncPreference, serverProfile)) {
@@ -50,8 +52,12 @@ export function onWelcome(run: WorldRun, welcome: Welcome): void {
   run.remotePresentationRef.current.clear()
   run.lastPaintedPieceSample.clear()
   run.applyPresenceRef.current(welcome.players)
+  if (seq >= run.lastVoteServerSeq) {
+    run.lastVoteServerSeq = seq
+    run.setUntangleVote(voteFromWelcome(welcome))
+  }
   run.holdingsRef.current = [...welcome.holdings]
-  if (welcome.board && run.builtRef.current && !run.welcomeBoardApplied) {
+  if (welcome.board && run.builtRef.current) {
     run.welcomeBoardApplied = true
     run.absorbAuthoritativeBoard(
       {
@@ -127,8 +133,21 @@ export function onPresence(run: WorldRun, presence: PresenceUpdate): void {
   }
 }
 
+export function onUntangleVote(
+  run: WorldRun,
+  vote: UntangleVoteUpdate,
+  seq: bigint,
+): void {
+  if (seq < run.lastVoteServerSeq) return
+  run.lastVoteServerSeq = seq
+  run.setUntangleVote(voteFromProto(vote))
+}
+
 export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
-  if (gameEvent.kind === GameEvent_Kind.FORCE_RELEASE) {
+  if (
+    gameEvent.kind === GameEvent_Kind.FORCE_RELEASE ||
+    gameEvent.kind === GameEvent_Kind.UNTANGLE
+  ) {
     event('piece-logic', 'game_force_release', {
       [SESSION_ID_ATTR]: run.sessionId,
     })

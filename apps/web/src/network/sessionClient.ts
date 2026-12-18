@@ -98,6 +98,7 @@ export async function joinGame(input: {
         players?: PlayerInfoJson[]
         play?: RawPlayEndpoints
         negotiatedTransport?: number
+        creatorPlayerId?: string
       }>('/v1/game/join', {
         gameId: input.gameId,
         playerId: input.playerId,
@@ -117,6 +118,7 @@ export async function joinGame(input: {
         players: raw.players ?? [],
         play,
         negotiatedTransport: Number(raw.negotiatedTransport ?? 0),
+        creatorPlayerId: raw.creatorPlayerId ?? '',
       }
       span.setAttributes({
         cols: result.cols,
