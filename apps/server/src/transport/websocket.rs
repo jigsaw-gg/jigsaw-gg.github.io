@@ -54,6 +54,7 @@ pub fn router(state: HttpState) -> Router {
         state.network_glitch.clone(),
     );
     Router::new()
+        .route("/", get(|| async { "jigsaw-gg-server\n" }))
         .route("/healthz", get(|| async { "ok" }))
         .route("/ws", get(ws_upgrade))
         .route("/game", get(game_ws_upgrade))

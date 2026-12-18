@@ -66,10 +66,7 @@ pub fn from_image(
         radius_blocks,
         halo_blocks,
     };
-    let mut pieces = Vec::with_capacity(puzzle.pieces.len());
-    for piece in &puzzle.pieces {
-        pieces.push(sample_piece(piece.col, piece.row, &piece.points, &grid));
-    }
+    let pieces = sample_pieces(&puzzle, &grid);
 
     Ok(AdaptiveMap {
         block_size: block,
@@ -80,6 +77,39 @@ pub fn from_image(
         cell_w: puzzle.cell_w,
         cell_h: puzzle.cell_h,
         pieces,
+    })
+}
+
+fn sample_pieces(
+    puzzle: &crate::jigsaw::PuzzleGeom,
+    grid: &SampleGrid<'_>,
+) -> Vec<super::model::AdaptivePiece> {
+    let pieces = &puzzle.pieces;
+    let workers = std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(1)
+        .clamp(1, pieces.len().max(1));
+    if workers == 1 || pieces.len() < 4 {
+        return pieces
+            .iter()
+            .map(|piece| sample_piece(piece.col, piece.row, &piece.points, grid))
+            .collect();
+    }
+    let chunk = pieces.len().div_ceil(workers);
+    std::thread::scope(|scope| {
+        let mut joins = Vec::new();
+        for group in pieces.chunks(chunk) {
+            joins.push(scope.spawn(move || {
+                group
+                    .iter()
+                    .map(|piece| sample_piece(piece.col, piece.row, &piece.points, grid))
+                    .collect::<Vec<_>>()
+            }));
+        }
+        joins
+            .into_iter()
+            .flat_map(|join| join.join().expect("adaptive background worker"))
+            .collect()
     })
 }
 

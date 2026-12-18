@@ -104,30 +104,44 @@ function clamp(value: number, min: number, max: number): number {
 
 function srgbToLab(r: number, g: number, b: number): Lab {
   return linearSrgbToOklab(
-    srgbChannelToLinear(r / 255),
-    srgbChannelToLinear(g / 255),
-    srgbChannelToLinear(b / 255),
+    srgbChannelToLinear(r),
+    srgbChannelToLinear(g),
+    srgbChannelToLinear(b),
   )
 }
 
 function labToSrgb(lab: Lab): { r: number; g: number; b: number } {
   const linear = oklabToLinearSrgb(lab.L, lab.a, lab.b)
   return {
-    r: Math.round(linearToSrgb(linear.r) * 255),
-    g: Math.round(linearToSrgb(linear.g) * 255),
-    b: Math.round(linearToSrgb(linear.b) * 255),
+    r: linearToSrgbByte(linear.r),
+    g: linearToSrgbByte(linear.g),
+    b: linearToSrgbByte(linear.b),
   }
 }
 
-function srgbChannelToLinear(channel: number): number {
-  return channel <= 0.04045
-    ? channel / 12.92
-    : ((channel + 0.055) / 1.055) ** 2.4
+const SRGB_TO_LINEAR = new Float32Array(256)
+const LINEAR_TO_SRGB = new Uint8Array(4096)
+for (let i = 0; i < 256; i += 1) {
+  const channel = i / 255
+  SRGB_TO_LINEAR[i] =
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+for (let i = 0; i < 4096; i += 1) {
+  const channel = i / 4095
+  const srgb =
+    channel <= 0.0031308
+      ? 12.92 * channel
+      : 1.055 * channel ** (1 / 2.4) - 0.055
+  LINEAR_TO_SRGB[i] = Math.round(Math.min(1, Math.max(0, srgb)) * 255)
 }
 
-function linearToSrgb(channel: number): number {
+function srgbChannelToLinear(channel: number): number {
+  return SRGB_TO_LINEAR[channel] ?? 0
+}
+
+function linearToSrgbByte(channel: number): number {
   const c = Math.min(1, Math.max(0, channel))
-  return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055
+  return LINEAR_TO_SRGB[Math.round(c * 4095)] ?? 0
 }
 
 function linearSrgbToOklab(r: number, g: number, b: number): Lab {

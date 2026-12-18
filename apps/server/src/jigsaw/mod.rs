@@ -5,4 +5,4 @@ mod dip;
 mod random;
 mod razor;
 
-pub use cut::{Point, build_puzzle};
+pub use cut::{Point, PuzzleGeom, build_puzzle};

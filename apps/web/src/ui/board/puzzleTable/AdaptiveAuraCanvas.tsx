@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { paintAdaptiveAuras } from '../../../draw/index.ts'
 import type { Bounds, Placement } from '../../../world/placement/index.ts'
 import type { AdaptiveBackgroundState } from '../tableBackground/useAdaptiveBackground.ts'
@@ -19,7 +19,7 @@ export function AdaptiveAuraCanvas({
   const width = Math.max(1, frame.maxX - frame.minX)
   const height = Math.max(1, frame.maxY - frame.minY)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || adaptive.status !== 'ready') return
     paintAdaptiveAuras(

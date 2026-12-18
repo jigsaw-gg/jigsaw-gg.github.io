@@ -1539,6 +1539,8 @@ textarea.gamepad-focused,
 
 .table-background__panel {
   width: min(28rem, 100%);
+  max-height: min(100%, calc(100dvh - 2rem));
+  overflow: auto;
   padding: 1rem 1.1rem 1.15rem;
   border-radius: 0.85rem;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1567,9 +1569,8 @@ textarea.gamepad-focused,
 
 .table-background__map {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 0.5rem;
-  min-height: 12.5rem;
 }
 
 .table-background__cell {
@@ -1600,6 +1601,7 @@ textarea.gamepad-focused,
 }
 
 .table-background__neural {
+  min-height: 4.5rem;
   background-color: var(--board);
   background-image: url('./assets/neural-table-light.svg');
   background-repeat: repeat;
@@ -1611,6 +1613,7 @@ textarea.gamepad-focused,
 }
 
 .table-background__adaptive {
+  min-height: 4.5rem;
   background:
     radial-gradient(circle at 28% 32%, #3d6ea8 0 18%, transparent 42%),
     radial-gradient(circle at 72% 64%, #a85a3d 0 16%, transparent 40%), #2a3140;
@@ -1641,12 +1644,13 @@ textarea.gamepad-focused,
 .table-background__group-tiles {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   gap: 0.35rem;
-  min-height: 8.5rem;
 }
 
 .table-background__suggested {
+  flex: 1.35;
   gap: 0.3rem;
   padding: 0.35rem;
 }
@@ -1695,7 +1699,7 @@ textarea.gamepad-focused,
 }
 
 .table-background__group-tiles > .table-background__custom {
-  flex: 0.8;
+  flex: 0.85;
   min-height: 2.75rem;
 }
 

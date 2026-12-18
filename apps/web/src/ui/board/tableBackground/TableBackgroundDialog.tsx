@@ -85,21 +85,6 @@ export function TableBackgroundDialog({
               {text.backgroundNeural}
             </span>
           </button>
-          <button
-            type="button"
-            className={
-              pref.mode === 'adaptive'
-                ? 'table-background__cell table-background__adaptive table-background__cell--selected'
-                : 'table-background__cell table-background__adaptive'
-            }
-            role="radio"
-            aria-checked={pref.mode === 'adaptive'}
-            onClick={onAdaptive}
-          >
-            <span className="table-background__tile-label">
-              {text.backgroundAdaptive}
-            </span>
-          </button>
           <div
             className={
               pref.mode === 'solid'
@@ -178,6 +163,21 @@ export function TableBackgroundDialog({
               </button>
             </div>
           </div>
+          <button
+            type="button"
+            className={
+              pref.mode === 'adaptive'
+                ? 'table-background__cell table-background__adaptive table-background__cell--selected'
+                : 'table-background__cell table-background__adaptive'
+            }
+            role="radio"
+            aria-checked={pref.mode === 'adaptive'}
+            onClick={onAdaptive}
+          >
+            <span className="table-background__tile-label">
+              {text.backgroundAdaptive}
+            </span>
+          </button>
         </div>
         {contrast.status === 'loading' ? (
           <p className="table-background__note">{text.backgroundAnalyzing}</p>

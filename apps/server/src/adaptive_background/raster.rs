@@ -95,40 +95,67 @@ pub(super) fn raster_coverage(
     let setup_w = grid.setup_w;
     let setup_h = grid.setup_h;
     let (piece_min_x, piece_min_y, piece_max_x, piece_max_y) = piece_bounds(points);
-    let mut cover = vec![0.0; (width * height) as usize];
+    let mut hits = vec![0u8; (width * height) as usize];
     const STEPS: i32 = 4;
-    for ly in 0..height {
-        for lx in 0..width {
-            let block_x0 = origin_x as f64 * block as f64 + lx as f64 * block as f64;
+    let inv_steps = 1.0 / STEPS as f64;
+    let mut xs = Vec::new();
+    if points.len() >= 3 {
+        for ly in 0..height {
             let block_y0 = origin_y as f64 * block as f64 + ly as f64 * block as f64;
-            if block_x0 > piece_max_x
-                || block_y0 > piece_max_y
-                || block_x0 + (block as f64) < piece_min_x
-                || block_y0 + (block as f64) < piece_min_y
-            {
+            if block_y0 > piece_max_y || block_y0 + (block as f64) < piece_min_y {
                 continue;
             }
-            let mut hits = 0;
-            let mut total = 0;
             for sy in 0..STEPS {
-                for sx in 0..STEPS {
-                    let x = origin_x as f64 * block as f64
-                        + (lx as f64 + (sx as f64 + 0.5) / STEPS as f64) * block as f64;
-                    let y = origin_y as f64 * block as f64
-                        + (ly as f64 + (sy as f64 + 0.5) / STEPS as f64) * block as f64;
-                    total += 1;
-                    if x < 0.0 || y < 0.0 || x >= setup_w as f64 || y >= setup_h as f64 {
+                let y = origin_y as f64 * block as f64
+                    + (ly as f64 + (sy as f64 + 0.5) * inv_steps) * block as f64;
+                if y < 0.0 || y >= setup_h as f64 {
+                    continue;
+                }
+                scan_intersections(points, y, &mut xs);
+                if xs.len() < 2 {
+                    continue;
+                }
+                let mut span = 0usize;
+                for lx in 0..width {
+                    let block_x0 = origin_x as f64 * block as f64 + lx as f64 * block as f64;
+                    if block_x0 > piece_max_x || block_x0 + (block as f64) < piece_min_x {
                         continue;
                     }
-                    if point_in_polygon(x, y, points) {
-                        hits += 1;
+                    for sx in 0..STEPS {
+                        let x = origin_x as f64 * block as f64
+                            + (lx as f64 + (sx as f64 + 0.5) * inv_steps) * block as f64;
+                        if x < 0.0 || x >= setup_w as f64 {
+                            continue;
+                        }
+                        while span + 1 < xs.len() && x >= xs[span + 1] {
+                            span += 2;
+                        }
+                        if span + 1 < xs.len() && x >= xs[span] && x < xs[span + 1] {
+                            hits[(ly * width + lx) as usize] += 1;
+                        }
                     }
                 }
             }
-            cover[(ly * width + lx) as usize] = hits as f64 / total as f64;
         }
     }
-    cover
+    let total = (STEPS * STEPS) as f64;
+    hits.into_iter()
+        .map(|count| f64::from(count) / total)
+        .collect()
+}
+
+fn scan_intersections(points: &[Point], y: f64, xs: &mut Vec<f64>) {
+    xs.clear();
+    let mut j = points.len() - 1;
+    for i in 0..points.len() {
+        let pi = points[i];
+        let pj = points[j];
+        if (pi.y > y) != (pj.y > y) {
+            xs.push((pj.x - pi.x) * (y - pi.y) / (pj.y - pi.y) + pi.x);
+        }
+        j = i;
+    }
+    xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 }
 
 fn piece_bounds(points: &[Point]) -> (f64, f64, f64, f64) {
@@ -143,25 +170,6 @@ fn piece_bounds(points: &[Point]) -> (f64, f64, f64, f64) {
         max_y = max_y.max(point.y);
     }
     (min_x, min_y, max_x, max_y)
-}
-
-fn point_in_polygon(x: f64, y: f64, points: &[Point]) -> bool {
-    let mut inside = false;
-    if points.len() < 3 {
-        return false;
-    }
-    let mut j = points.len() - 1;
-    for i in 0..points.len() {
-        let pi = points[i];
-        let pj = points[j];
-        let intersect = ((pi.y > y) != (pj.y > y))
-            && (x < (pj.x - pi.x) * (y - pi.y) / (pj.y - pi.y + 0.0) + pi.x);
-        if intersect {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
 }
 
 pub(super) fn srgb_to_linear(channel: u8) -> f64 {
