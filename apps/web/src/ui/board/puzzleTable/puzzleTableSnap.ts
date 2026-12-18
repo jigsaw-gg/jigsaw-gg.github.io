@@ -16,7 +16,7 @@ import type {
 
 export type PuzzleTableSnapActions = Pick<
   PuzzleTableActions,
-  'beginSlide' | 'launchSnap' | 'pulseGroup' | 'moveDragToWorld'
+  'beginSlide' | 'launchSnap' | 'pulsePieces' | 'moveDragToWorld'
 >
 
 export function createPuzzleTableSnap(
@@ -70,10 +70,7 @@ export function createPuzzleTableSnap(
     beginSlide()
   }
 
-  function pulseGroup(group: string) {
-    const ids = s()
-      .placementsRef.current.filter((piece) => piece.group === group)
-      .map((piece) => piece.id)
+  function pulsePieces(ids: readonly string[]) {
     if (ids.length === 0) return
     s().setPulses((current) => {
       const next = new Map(current)
@@ -150,7 +147,7 @@ export function createPuzzleTableSnap(
     if (result.snapped) {
       hapticImpact('medium')
       launchSnap(moved, placements)
-      pulseGroup(drag.group)
+      pulsePieces(result.joinedIds)
       s().onDrag(placements, drag.id)
       if (drag.pointerId === GAMEPAD_POINTER) {
         s().padGroupRef.current = drag.group
@@ -169,7 +166,7 @@ export function createPuzzleTableSnap(
   return {
     beginSlide,
     launchSnap,
-    pulseGroup,
+    pulsePieces,
     moveDragToWorld,
   }
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
-import type { Placement } from '../../../world/placement/index.ts'
+import { nearIncludes, type Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useDevModeEnabled } from '../../useDevMode.ts'
@@ -143,11 +143,7 @@ export function PuzzleTable({
         ) {
           return 3
         }
-        if (
-          interaction.near &&
-          (placement.group === interaction.near.group ||
-            placement.group === interaction.near.neighborGroup)
-        ) {
+        if (nearIncludes(interaction.near, placement.id)) {
           return 2
         }
         return 1

@@ -32,8 +32,15 @@ export interface ScatteredBoard {
 }
 
 export interface NearPair {
-  group: string
-  neighborGroup: string
+  /** Pieces whose matching edges sit inside the highlight distance. */
+  pieceIds: readonly string[]
+}
+
+export function nearIncludes(
+  near: NearPair | null,
+  pieceId: string,
+): boolean {
+  return near !== null && near.pieceIds.includes(pieceId)
 }
 
 export interface Camera {

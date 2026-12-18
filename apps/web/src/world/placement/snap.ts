@@ -118,6 +118,38 @@ function approaches(
   return found
 }
 
+function collectPieceIds(
+  pending: readonly Approach[],
+  limit: number,
+  neighborGroup?: string,
+): string[] {
+  const pieceIds: string[] = []
+  const seen = new Set<string>()
+  for (const item of pending) {
+    if (item.distance >= limit) break
+    if (neighborGroup !== undefined && item.neighborGroup !== neighborGroup) {
+      continue
+    }
+    if (!seen.has(item.pieceId)) {
+      seen.add(item.pieceId)
+      pieceIds.push(item.pieceId)
+    }
+    if (!seen.has(item.neighborId)) {
+      seen.add(item.neighborId)
+      pieceIds.push(item.neighborId)
+    }
+  }
+  return pieceIds
+}
+
+function nearFromApproaches(
+  pending: readonly Approach[],
+  highlight: number,
+): NearPair | null {
+  const pieceIds = collectPieceIds(pending, highlight)
+  return pieceIds.length > 0 ? { pieceIds } : null
+}
+
 /** True when every piece shares one group (the assembled puzzle). */
 export function isPuzzleComplete(placements: readonly Placement[]): boolean {
   if (placements.length === 0) return false
@@ -133,10 +165,18 @@ export function pullToNeighbors(
   cellH: number,
   highlight: number,
   snap: number,
-): { placements: Placement[]; near: NearPair | null; snapped: boolean } {
+): {
+  placements: Placement[]
+  near: NearPair | null
+  snapped: boolean
+  /** Pieces whose edges met on this snap. Empty when nothing joined. */
+  joinedIds: readonly string[]
+} {
   let current = placements
   let snapped = false
   let moved = false
+  const joinedIds: string[] = []
+  const joinedSeen = new Set<string>()
   // Surviving id is the neighbor's: matches MergeGroups (moving → target) so
   // reportDrag sees groupChanged and sends the merge RPC.
   let activeGroup = group
@@ -146,14 +186,11 @@ export function pullToNeighbors(
       (item) => item.distance < snap && (!moved || item.distance < ALIGNED),
     )
     if (!best) {
-      const closest = pending[0]
       return {
         placements: current,
-        near:
-          closest && closest.distance < highlight
-            ? { group: activeGroup, neighborGroup: closest.neighborGroup }
-            : null,
+        near: nearFromApproaches(pending, highlight),
         snapped,
+        joinedIds,
       }
     }
     if (!moved) {
@@ -166,6 +203,17 @@ export function pullToNeighbors(
     }
     const movingGroup = activeGroup
     const targetGroup = best.neighborGroup
+    // After the aligning shift, only edges that actually meet belong to the
+    // join. `snap` is wide enough to catch nearby pieces that are not flush.
+    for (const id of collectPieceIds(
+      approaches(current, movingGroup, cellW, cellH),
+      ALIGNED,
+      targetGroup,
+    )) {
+      if (joinedSeen.has(id)) continue
+      joinedSeen.add(id)
+      joinedIds.push(id)
+    }
     current = current.map((piece) =>
       piece.group === movingGroup ? { ...piece, group: targetGroup } : piece,
     )
@@ -176,5 +224,5 @@ export function pullToNeighbors(
       neighborGroup: movingGroup,
     })
   }
-  return { placements: current, near: null, snapped }
+  return { placements: current, near: null, snapped, joinedIds }
 }

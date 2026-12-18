@@ -17,7 +17,7 @@ export type PuzzleTableDragPanActions = Pick<
   | 'rememberMembers'
   | 'beginSlide'
   | 'launchSnap'
-  | 'pulseGroup'
+  | 'pulsePieces'
   | 'twoThumbNow'
   | 'clearHandover'
   | 'syncHandover'

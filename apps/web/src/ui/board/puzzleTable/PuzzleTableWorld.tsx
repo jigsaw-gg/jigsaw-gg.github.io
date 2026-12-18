@@ -1,6 +1,10 @@
 import type { PuzzleModel } from '../../../jigsaw/index.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
-import type { NearPair, Placement } from '../../../world/placement/index.ts'
+import {
+  nearIncludes,
+  type NearPair,
+  type Placement,
+} from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { CheatNeighborArrows } from './CheatNeighborArrows.tsx'
 import { PadGroupHighlight } from './PadGroupHighlight.tsx'
@@ -111,11 +115,7 @@ export function PuzzleTableWorld({
             piece={piece}
             placement={placement}
             layout={layout}
-            near={
-              near !== null &&
-              (placement.group === near.group ||
-                placement.group === near.neighborGroup)
-            }
+            near={nearIncludes(near, placement.id)}
             pulse={pulses.get(placement.id) ?? 0}
             offsetX={slide?.x ?? 0}
             offsetY={slide?.y ?? 0}

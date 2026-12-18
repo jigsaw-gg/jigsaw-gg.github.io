@@ -5,6 +5,7 @@ export {
   type NearPair,
   type Placement,
   type ScatteredBoard,
+  nearIncludes,
 } from './types.ts'
 export { scatterPieces } from './scatter.ts'
 export {
