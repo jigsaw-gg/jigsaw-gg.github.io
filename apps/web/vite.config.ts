@@ -7,6 +7,10 @@ import { lanHttpsOptions } from '../../dev/devHttps.ts'
 import { viteBuildMetaPlugin } from './build/viteBuildMetaPlugin.ts'
 import { viteConfigJsonRestartPlugin } from './build/viteConfigJsonRestartPlugin.ts'
 import {
+  telegramSdkSsrStub,
+  vitePrerenderHomePlugin,
+} from './build/vitePrerenderHomePlugin.ts'
+import {
   DEFAULT_DEV_PORT,
   resolveBuildInfo,
   resolveOtel,
@@ -45,13 +49,19 @@ export default defineConfig(({ mode }) => {
     // jigsaw-gg.github.io is served from the domain root.
     base: '/',
     server,
+    ssr: {
+      // Keep the Telegram SDK inside Vite SSR so the stub can replace it.
+      noExternal: ['@twa-dev/sdk'],
+    },
     plugins: [
       viteBuildMetaPlugin(repoRoot),
       viteConfigJsonRestartPlugin(repoRoot),
+      telegramSdkSsrStub(),
       react(),
       shareImageCacheBust(webRoot),
       githubPagesSpaFallback(webRoot),
       duplicateAgentsMd(webRoot),
+      vitePrerenderHomePlugin(webRoot),
       browserLogPlugin(),
     ],
     define: {

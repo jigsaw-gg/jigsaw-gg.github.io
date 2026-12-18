@@ -1,5 +1,6 @@
 import { initOtel, event, withSpan } from './otel/index.ts'
 import './index.css'
+import './App.css'
 
 // OTEL first so networking / input modules that load with App already export.
 await initOtel()

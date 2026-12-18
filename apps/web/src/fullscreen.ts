@@ -20,6 +20,7 @@ function emit(): void {
 }
 
 export function fullscreenElement(): Element | null {
+  if (typeof document === 'undefined') return null
   return (
     document.fullscreenElement ??
     webkitDocument().webkitFullscreenElement ??
@@ -28,6 +29,7 @@ export function fullscreenElement(): Element | null {
 }
 
 export function isImmersive(): boolean {
+  if (typeof document === 'undefined') return false
   return document.documentElement.classList.contains(IMMERSIVE_CLASS)
 }
 

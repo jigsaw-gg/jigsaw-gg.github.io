@@ -77,36 +77,41 @@ export function PuzzlesPage() {
     () => false,
   )
   const devMode = useDevModeEnabled()
-  const [imageSize, setImageSize] = useState<{
-    width: number
-    height: number
+  const [imageLoad, setImageLoad] = useState<{
+    url: string
+    size: { width: number; height: number } | null
+    failed: boolean
   } | null>(null)
-  const [imageFailed, setImageFailed] = useState(false)
-  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const src = imageUrl.trim()
+    if (!src) return
     const img = new Image()
     img.onload = () => {
       if (cancelled) return
-      setImageSize({ width: img.naturalWidth, height: img.naturalHeight })
-      setImageFailed(false)
-      setLoadedPreviewUrl(src)
+      setImageLoad({
+        url: src,
+        size: { width: img.naturalWidth, height: img.naturalHeight },
+        failed: false,
+      })
     }
     img.onerror = () => {
       if (cancelled) return
-      setImageSize(null)
-      setImageFailed(true)
-      setLoadedPreviewUrl(null)
+      setImageLoad({ url: src, size: null, failed: true })
     }
     img.src = src
     return () => {
       cancelled = true
     }
   }, [imageUrl])
+
+  const previewSrc = imageUrl.trim()
+  const imageSize = imageLoad?.url === previewSrc ? imageLoad.size : null
+  const imageFailed =
+    previewSrc === '' || (imageLoad?.url === previewSrc && imageLoad.failed)
 
   const count = Number(pieceCount)
   const countOk =
@@ -139,8 +144,7 @@ export function PuzzlesPage() {
       },
     })
   }, [autoCreate, imageUrl, imageSize, countOk, name, count, seed])
-  const showPreview =
-    loadedPreviewUrl === imageUrl.trim() && loadedPreviewUrl !== ''
+  const showPreview = previewSrc !== '' && !imageFailed
   const grid =
     imageSize && countOk
       ? chooseGrid(count, imageSize.width, imageSize.height)
@@ -257,7 +261,7 @@ export function PuzzlesPage() {
             {showPreview && (
               <img
                 className="setup-preview__image"
-                src={loadedPreviewUrl}
+                src={previewSrc}
                 alt={text.imagePreview}
               />
             )}

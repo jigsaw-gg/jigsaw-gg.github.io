@@ -31,9 +31,11 @@ export function matchLocale(tag: string): Locale | null {
 }
 
 export function detectBrowserLocale(
-  languages: readonly string[] = navigator.languages?.length
-    ? navigator.languages
-    : [navigator.language],
+  languages: readonly string[] = typeof navigator === 'undefined'
+    ? ['en']
+    : navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language],
 ): Locale {
   for (const tag of languages) {
     if (!tag) continue

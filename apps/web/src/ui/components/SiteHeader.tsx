@@ -13,8 +13,10 @@ export function SiteHeader() {
   const { messages } = useI18n()
   const devMode = useDevModeEnabled()
   const { pathname } = useLocation()
-  const [compact, setCompact] = useState(
-    () => window.matchMedia(COMPACT_NAV).matches,
+  const [compact, setCompact] = useState(() =>
+    typeof window === 'undefined'
+      ? false
+      : window.matchMedia(COMPACT_NAV).matches,
   )
   const [open, setOpen] = useState(false)
   const [menuPath, setMenuPath] = useState(pathname)
