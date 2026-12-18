@@ -1,7 +1,25 @@
-use crate::game::constants::MOTION_Q;
+use crate::game::constants::{MOTION_Q, SLOT_GAP};
 use crate::proto::game::v1::PieceState;
 
-pub(super) const GAP_FRACTION: f32 = 0.18;
+/// Same slot gap as the opening scatter (`SLOT_GAP` × cell size).
+#[derive(Clone, Copy)]
+pub(super) struct Gap {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Gap {
+    pub fn scatter(cell_w: f32, cell_h: f32) -> Self {
+        Self {
+            x: cell_w * SLOT_GAP,
+            y: cell_h * SLOT_GAP,
+        }
+    }
+
+    pub fn pad(self) -> (f32, f32) {
+        (self.x / 2.0, self.y / 2.0)
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Aabb {
@@ -41,12 +59,12 @@ pub(super) fn piece_aabb(piece: &PieceState, cell_w: f32, cell_h: f32) -> Aabb {
     }
 }
 
-pub(super) fn inflate(aabb: Aabb, pad: f32) -> Aabb {
+pub(super) fn inflate(aabb: Aabb, pad_x: f32, pad_y: f32) -> Aabb {
     Aabb {
-        min_x: aabb.min_x - pad,
-        min_y: aabb.min_y - pad,
-        max_x: aabb.max_x + pad,
-        max_y: aabb.max_y + pad,
+        min_x: aabb.min_x - pad_x,
+        min_y: aabb.min_y - pad_y,
+        max_x: aabb.max_x + pad_x,
+        max_y: aabb.max_y + pad_y,
     }
 }
 

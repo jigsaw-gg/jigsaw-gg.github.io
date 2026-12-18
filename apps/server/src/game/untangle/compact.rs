@@ -1,5 +1,5 @@
 use super::expand::ray_dir;
-use super::geom::{Aabb, translate_group};
+use super::geom::{Aabb, Gap, translate_group};
 use super::groups::{Group, group_hits_others, group_hits_reserve, refresh_centroids};
 use crate::proto::game::v1::PieceState;
 
@@ -21,9 +21,8 @@ pub(super) fn compact_along_rays(
     reserve: Aabb,
     cell_w: f32,
     cell_h: f32,
-    gap: f32,
+    gap: Gap,
 ) {
-    let pad = gap / 2.0;
     for _ in 0..48 {
         let mut moved = false;
         let mut order: Vec<usize> = (0..groups.len()).collect();
@@ -62,9 +61,9 @@ pub(super) fn compact_along_rays(
                 let mid = (lo + hi) / 2.0;
                 restore_members(pieces, &snapshot);
                 translate_group(pieces, &members, -ux * mid, -uy * mid);
-                let hits_other = group_hits_others(pieces, groups, index, cell_w, cell_h, pad);
-                let hits_reserve =
-                    !exempt && group_hits_reserve(pieces, &groups[index], cell_w, cell_h, reserve);
+                let hits_other = group_hits_others(pieces, groups, index, cell_w, cell_h, gap);
+                let hits_reserve = !exempt
+                    && group_hits_reserve(pieces, &groups[index], cell_w, cell_h, reserve, gap);
                 if hits_other || hits_reserve {
                     hi = mid;
                 } else {

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::geom::{Aabb, group_centroid, inflate, overlaps, piece_aabb};
+use super::geom::{Aabb, Gap, group_centroid, inflate, overlaps, piece_aabb};
 use crate::proto::game::v1::{BoardSnapshot, PieceState};
 
 const LARGE_GROUP_FRACTION: f32 = 0.15;
@@ -105,12 +105,12 @@ pub(super) fn groups_overlap(
     groups: &[Group],
     cell_w: f32,
     cell_h: f32,
-    gap: f32,
+    gap: Gap,
 ) -> bool {
-    let pad = gap / 2.0;
+    let (pad_x, pad_y) = gap.pad();
     for i in 0..groups.len() {
         for j in (i + 1)..groups.len() {
-            if groups_pair_overlap(pieces, &groups[i], &groups[j], cell_w, cell_h, pad) {
+            if groups_pair_overlap(pieces, &groups[i], &groups[j], cell_w, cell_h, pad_x, pad_y) {
                 return true;
             }
         }
@@ -124,14 +124,15 @@ fn groups_pair_overlap(
     b: &Group,
     cell_w: f32,
     cell_h: f32,
-    pad: f32,
+    pad_x: f32,
+    pad_y: f32,
 ) -> bool {
     for &ia in &a.members {
         let Some(pa) = pieces.get(ia) else { continue };
-        let aa = inflate(piece_aabb(pa, cell_w, cell_h), pad);
+        let aa = inflate(piece_aabb(pa, cell_w, cell_h), pad_x, pad_y);
         for &ib in &b.members {
             let Some(pb) = pieces.get(ib) else { continue };
-            let bb = inflate(piece_aabb(pb, cell_w, cell_h), pad);
+            let bb = inflate(piece_aabb(pb, cell_w, cell_h), pad_x, pad_y);
             if overlaps(aa, bb) {
                 return true;
             }
@@ -146,16 +147,17 @@ pub(super) fn group_hits_others(
     group_index: usize,
     cell_w: f32,
     cell_h: f32,
-    pad: f32,
+    gap: Gap,
 ) -> bool {
     let Some(group) = groups.get(group_index) else {
         return false;
     };
+    let (pad_x, pad_y) = gap.pad();
     for (index, other) in groups.iter().enumerate() {
         if index == group_index {
             continue;
         }
-        if groups_pair_overlap(pieces, group, other, cell_w, cell_h, pad) {
+        if groups_pair_overlap(pieces, group, other, cell_w, cell_h, pad_x, pad_y) {
             return true;
         }
     }
@@ -168,12 +170,14 @@ pub(super) fn group_hits_reserve(
     cell_w: f32,
     cell_h: f32,
     reserve: Aabb,
+    gap: Gap,
 ) -> bool {
+    let padded = inflate(reserve, gap.x, gap.y);
     for &index in &group.members {
         let Some(piece) = pieces.get(index) else {
             continue;
         };
-        if overlaps(piece_aabb(piece, cell_w, cell_h), reserve) {
+        if overlaps(piece_aabb(piece, cell_w, cell_h), padded) {
             return true;
         }
     }

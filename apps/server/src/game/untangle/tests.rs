@@ -1,7 +1,7 @@
 use super::*;
 use crate::game::constants::MOTION_Q;
 use crate::game::grid::{choose_grid, initial_board};
-use geom::{inflate, overlaps, piece_aabb, quant};
+use geom::{Gap, inflate, overlaps, piece_aabb, quant};
 
 fn setup() -> PuzzleSetup {
     PuzzleSetup {
@@ -14,8 +14,19 @@ fn setup() -> PuzzleSetup {
     }
 }
 
-fn any_overlap(board: &BoardSnapshot, cell_w: f32, cell_h: f32, gap: f32) -> bool {
-    let pad = gap / 2.0;
+fn session_setup() -> PuzzleSetup {
+    PuzzleSetup {
+        image_url: "https://example.test/p.png".into(),
+        image_width: 1050,
+        image_height: 1247,
+        piece_count: 30,
+        seed: 3_602_842_677,
+        rotation_enabled: false,
+    }
+}
+
+fn any_overlap(board: &BoardSnapshot, cell_w: f32, cell_h: f32, gap: Gap) -> bool {
+    let (pad_x, pad_y) = gap.pad();
     for i in 0..board.pieces.len() {
         for j in (i + 1)..board.pieces.len() {
             let a = &board.pieces[i];
@@ -24,14 +35,21 @@ fn any_overlap(board: &BoardSnapshot, cell_w: f32, cell_h: f32, gap: f32) -> boo
                 continue;
             }
             if overlaps(
-                inflate(piece_aabb(a, cell_w, cell_h), pad),
-                inflate(piece_aabb(b, cell_w, cell_h), pad),
+                inflate(piece_aabb(a, cell_w, cell_h), pad_x, pad_y),
+                inflate(piece_aabb(b, cell_w, cell_h), pad_x, pad_y),
             ) {
                 return true;
             }
         }
     }
     false
+}
+
+fn slack_gap(gap: Gap) -> Gap {
+    Gap {
+        x: (gap.x - 1.0).max(0.0),
+        y: (gap.y - 1.0).max(0.0),
+    }
 }
 
 #[test]
@@ -46,8 +64,24 @@ fn stacked_pieces_separate_and_keep_a_gap() {
         piece.y_q = 100 * MOTION_Q;
     }
     untangle_board(&mut board, &setup, cols, rows, cell_w, cell_h);
-    let gap = GAP_FRACTION * cell_w.min(cell_h);
-    assert!(!any_overlap(&board, cell_w, cell_h, gap * 0.5));
+    let gap = slack_gap(Gap::scatter(cell_w, cell_h));
+    assert!(!any_overlap(&board, cell_w, cell_h, gap));
+}
+
+#[test]
+fn session_board_keeps_scatter_spacing_after_untangle() {
+    let setup = session_setup();
+    let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
+    let mut board = initial_board(&setup, cols, rows);
+    let cell_w = setup.image_width as f32 / cols as f32;
+    let cell_h = setup.image_height as f32 / rows as f32;
+    for piece in &mut board.pieces {
+        piece.x_q = 100 * MOTION_Q;
+        piece.y_q = 100 * MOTION_Q;
+    }
+    untangle_board(&mut board, &setup, cols, rows, cell_w, cell_h);
+    let gap = slack_gap(Gap::scatter(cell_w, cell_h));
+    assert!(!any_overlap(&board, cell_w, cell_h, gap));
 }
 
 #[test]
@@ -65,10 +99,12 @@ fn small_groups_stay_out_of_the_center_reserve() {
         max_x,
         max_y,
     };
+    let gap = slack_gap(Gap::scatter(cell_w, cell_h));
+    let padded = inflate(reserve, gap.x, gap.y);
     for piece in &board.pieces {
         assert!(
-            !overlaps(piece_aabb(piece, cell_w, cell_h), reserve),
-            "loose piece {} entered the reserve",
+            !overlaps(piece_aabb(piece, cell_w, cell_h), padded),
+            "loose piece {} entered the reserve gap",
             piece.piece_index
         );
     }

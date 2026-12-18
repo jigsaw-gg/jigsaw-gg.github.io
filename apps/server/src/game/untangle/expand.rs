@@ -54,7 +54,7 @@ pub(super) fn expand_until_clear(
     origin: (f32, f32),
     cell_w: f32,
     cell_h: f32,
-    gap: f32,
+    gap: super::geom::Gap,
 ) {
     let origins = snapshot_origins(pieces, groups);
     if !super::groups::groups_overlap(pieces, groups, cell_w, cell_h, gap) {

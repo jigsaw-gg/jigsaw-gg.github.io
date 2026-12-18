@@ -1,6 +1,7 @@
 //! Spread connected groups apart along rays from the table center, then pack
-//! them back without overlap. The start-of-game center reserve stays empty
-//! except for large groups and long connected image edges.
+//! them back with the opening scatter slot gap. The start-of-game center
+//! reserve stays empty, with that same gap, except for large groups and long
+//! connected image edges.
 
 mod compact;
 mod expand;
@@ -13,7 +14,7 @@ use crate::game::grid::scatter_reserve;
 use crate::proto::game::v1::{BoardSnapshot, PuzzleSetup};
 use compact::compact_along_rays;
 use expand::{expand_until_clear, ray_dir};
-use geom::{Aabb, GAP_FRACTION, translate_group};
+use geom::{Aabb, Gap, translate_group};
 use groups::{collect_groups, refresh_centroids};
 
 /// Rearrange resting groups: expand along rays from the table center until
@@ -29,7 +30,7 @@ pub fn untangle_board(
     if board.pieces.is_empty() {
         return;
     }
-    let gap = GAP_FRACTION * cell_w.min(cell_h);
+    let gap = Gap::scatter(cell_w, cell_h);
     let (rmin_x, rmin_y, rmax_x, rmax_y) = scatter_reserve(setup, cols, rows);
     let reserve = Aabb {
         min_x: rmin_x,
