@@ -16,6 +16,17 @@ pub(super) fn handle_claim(
 ) {
     let _guard = otel::piece_logic_span("claim").entered();
     otel::record_room_actor(&st.game_id, player_id);
+    if super::untangle_anim::animating(st) {
+        let result = st.server_envelope(server_envelope::Body::ClaimResult(ClaimResult {
+            client_claim_id: claim.client_claim_id,
+            accepted: false,
+            granted_piece_indices: Vec::new(),
+            denied_piece_indices: claim.piece_indices.clone(),
+            holder_player_id: String::new(),
+        }));
+        send_input_to(st, player_id, result);
+        return;
+    }
     let mut granted = Vec::new();
     let mut denied = Vec::new();
     let mut holder = String::new();
@@ -173,6 +184,9 @@ pub(super) fn handle_rotate(
     otel::record_room_actor(&st.game_id, player_id);
     let turns = rotate.quarter_turns % 4;
     if !st.setup.rotation_enabled || turns == 0 {
+        return;
+    }
+    if super::untangle_anim::animating(st) {
         return;
     }
     let held_group = |group_id: u32| {

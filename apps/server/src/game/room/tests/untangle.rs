@@ -6,31 +6,6 @@ use crate::proto::game::v1::{
 };
 
 #[test]
-fn solo_request_untangles_immediately() {
-    let mut st = room(false);
-    let _rx = attach(&mut st, "p1");
-    let before: Vec<_> = st
-        .board
-        .pieces
-        .iter()
-        .map(|p| (p.piece_index, p.x_q, p.y_q))
-        .collect();
-    send(
-        &mut st,
-        "p1",
-        client_envelope::Body::RequestUntangle(Default::default()),
-    );
-    assert_eq!(st.untangle_vote.phase, UntangleVotePhase::Passed);
-    let after: Vec<_> = st
-        .board
-        .pieces
-        .iter()
-        .map(|p| (p.piece_index, p.x_q, p.y_q))
-        .collect();
-    assert_ne!(before, after);
-}
-
-#[test]
 fn two_players_need_both_yes_votes_at_eighty_percent() {
     let mut st = room(false);
     let _a = attach(&mut st, "p1");

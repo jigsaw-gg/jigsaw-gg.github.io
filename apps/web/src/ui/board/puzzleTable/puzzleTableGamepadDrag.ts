@@ -25,6 +25,7 @@ export function createPuzzleTableGamepadDrag(
   a: () => PuzzleTableActions,
 ) {
   function beginGamepadDrag(id: string): boolean {
+    if (s().untangleLockedRef.current) return false
     const placement = s().placementsRef.current.find((piece) => piece.id === id)
     if (!placement) return false
     const existing = s().dragRef.current

@@ -78,6 +78,7 @@ export type WorldRunDeps = {
   setYieldNonce: (update: number | ((n: number) => number)) => void
   setRttMs: (rtt: number | null) => void
   setUntangleVote: (vote: UntangleVoteState) => void
+  setUntangleAnimating: (animating: boolean) => void
   wireTraceBuffer: WireTraceBuffer
   restingRef: Cell<Placement[] | null>
   builtRef: Cell<BuiltGeometry | null>
@@ -121,6 +122,9 @@ export type WorldRun = WorldRunDeps & {
   lastWorldFreshAtMs: number
   lastResyncRequestAtMs: number
   lastVoteServerSeq: bigint
+  untangleAnimating: boolean
+  untanglePaintFrom: Placement[] | null
+  untanglePaintAtMs: number
   lastReconnectAtMs: number
   reconnectInFlight: boolean
   lastParkingOtelAt: Map<string, number>
@@ -171,6 +175,9 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastWorldFreshAtMs: 0,
     lastResyncRequestAtMs: 0,
     lastVoteServerSeq: -1n,
+    untangleAnimating: false,
+    untanglePaintFrom: null,
+    untanglePaintAtMs: 0,
     lastReconnectAtMs: 0,
     reconnectInFlight: false,
     lastParkingOtelAt: new Map(),

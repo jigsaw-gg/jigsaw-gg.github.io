@@ -262,6 +262,7 @@ export function PlaySession({
           selfId={playerId}
           creatorPlayerId={creatorPlayerId}
           untangleVote={world.untangleVote}
+          untangleAnimating={world.untangleAnimating}
           onUntangle={world.requestUntangle}
           onUntangleVote={world.castUntangleVote}
           onUntangleVeto={world.vetoUntangle}

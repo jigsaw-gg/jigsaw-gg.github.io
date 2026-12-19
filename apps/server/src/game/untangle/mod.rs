@@ -3,6 +3,7 @@
 //! reserve stays empty, with that same gap, except for large groups and long
 //! connected image edges.
 
+pub mod anim;
 mod compact;
 mod expand;
 mod geom;

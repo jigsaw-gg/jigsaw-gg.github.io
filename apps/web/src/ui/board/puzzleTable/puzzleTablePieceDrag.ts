@@ -49,7 +49,7 @@ export function createPuzzleTablePieceDrag(
     event: React.PointerEvent<HTMLCanvasElement>,
     id: string,
   ) {
-    if (s().boardLockedRef.current) return
+    if (s().boardLockedRef.current || s().untangleLockedRef.current) return
     if (s().pinchActiveRef.current) return
     if (event.button !== 0) return
     const held = s().dragRef.current

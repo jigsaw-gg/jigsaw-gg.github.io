@@ -27,6 +27,7 @@ export function PuzzleBoard({
   selfId,
   creatorPlayerId,
   untangleVote,
+  untangleAnimating,
   onUntangle,
   onUntangleVote,
   onUntangleVeto,
@@ -57,6 +58,7 @@ export function PuzzleBoard({
   selfId: string
   creatorPlayerId: string
   untangleVote: UntangleVoteState
+  untangleAnimating: boolean
   onUntangle: () => void
   onUntangleVote: (approve: boolean) => void
   onUntangleVeto: (approve: boolean) => void
@@ -85,6 +87,7 @@ export function PuzzleBoard({
       selfId={selfId}
       creatorPlayerId={creatorPlayerId}
       untangleVote={untangleVote}
+      untangleAnimating={untangleAnimating}
       onUntangle={onUntangle}
       onUntangleVote={onUntangleVote}
       onUntangleVeto={onUntangleVeto}

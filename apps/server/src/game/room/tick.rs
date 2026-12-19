@@ -85,6 +85,8 @@ pub(super) fn tick_once(st: &mut RoomState) {
         broadcast_world(st, presence);
     }
 
+    super::untangle_anim::sample(st);
+
     if st.players.values().all(|p| p.out.is_none()) {
         if st.empty_since.is_none() {
             st.empty_since = Some(Instant::now());
@@ -144,6 +146,7 @@ pub(super) fn tick_once(st: &mut RoomState) {
             piece_deltas,
             holdings: st.holdings_proto(),
             resync,
+            untangle_anim_remaining_ms: super::untangle_anim::remaining_ms(st),
         };
         deliver_tick(st, &pid, tick);
     }
@@ -188,6 +191,7 @@ pub(super) fn broadcast_pose_tick(st: &mut RoomState) {
             piece_deltas: Vec::new(),
             holdings: st.holdings_proto(),
             resync: false,
+            untangle_anim_remaining_ms: super::untangle_anim::remaining_ms(st),
         };
         deliver_pose_tick(st, &pid, tick);
     }

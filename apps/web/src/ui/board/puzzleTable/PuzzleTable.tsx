@@ -42,6 +42,7 @@ export function PuzzleTable({
   selfId,
   creatorPlayerId,
   untangleVote,
+  untangleAnimating,
   onUntangle,
   onUntangleVote,
   onUntangleVeto,
@@ -72,6 +73,7 @@ export function PuzzleTable({
   selfId: string
   creatorPlayerId: string
   untangleVote: UntangleVoteState
+  untangleAnimating: boolean
   onUntangle: () => void
   onUntangleVote: (approve: boolean) => void
   onUntangleVeto: (approve: boolean) => void
@@ -88,6 +90,7 @@ export function PuzzleTable({
     onDrag,
     onDragEnd,
     onDragCancel,
+    untangleAnimating,
   )
   usePuzzleTableLifecycle(
     board,
@@ -257,7 +260,7 @@ export function PuzzleTable({
           onPointerDown={(event) => event.stopPropagation()}
         >
           <UntangleButton
-            disabled={untangleVote.phase === 'open'}
+            disabled={untangleVote.phase === 'open' || untangleAnimating}
             onClick={onUntangle}
           />
         </div>

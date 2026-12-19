@@ -46,6 +46,7 @@ export function acceptWorldTick(
   }
   run.lastAppliedWorldTickId = tid
   run.lastWorldFreshAtMs = tickNow
+  noteUntangleAnim(run, tick.untangleAnimRemainingMs)
 
   const boardRev = tick.boardRev
   // Relay drops the whole tick until the release rev arrives. Repaired keeps
@@ -185,6 +186,10 @@ export function acceptWorldTick(
     holdingCount: tick.holdings.length,
     heldIds,
   })
+  if (tick.untangleAnimRemainingMs > 0 && current) {
+    run.untanglePaintFrom = current.map((piece) => ({ ...piece }))
+    run.untanglePaintAtMs = tickNow
+  }
   run.applyBoard(boardResult.placements)
   if (boardRev > run.lastAppliedBoardRev) {
     run.lastAppliedBoardRev = boardRev
@@ -210,4 +215,15 @@ export function acceptWorldTick(
     geo,
     placements: boardResult.placements,
   }
+}
+
+function noteUntangleAnim(run: WorldRun, remainingMs: number): void {
+  const animating = remainingMs > 0
+  if (run.untangleAnimating === animating) return
+  run.untangleAnimating = animating
+  if (!animating) {
+    run.untanglePaintFrom = null
+    run.untanglePaintAtMs = 0
+  }
+  run.setUntangleAnimating(animating)
 }

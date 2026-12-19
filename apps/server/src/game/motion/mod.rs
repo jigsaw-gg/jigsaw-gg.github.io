@@ -80,6 +80,7 @@ impl Default for Trajectory {
 
 impl Trajectory {
     /// Exact world pose, no blend and no mover clock. Not a client sample.
+    #[cfg(test)]
     pub fn snap_absolute(
         &mut self,
         x: f32,

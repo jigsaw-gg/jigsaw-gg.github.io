@@ -12,10 +12,38 @@ import {
   cursorsEqual,
   sameStrings,
 } from '../../world/paintState/index.ts'
+import type { Placement } from '../../world/placement/index.ts'
 import { cancelMergeGate } from './mergeGate.ts'
 import { observeRemotePaint } from './paintObserve.ts'
 import { paintParkingAndFrame } from './paintFrame.ts'
 import type { WorldRun } from './runtime.ts'
+
+const UNTANGLE_PAINT_MS = 20
+
+function untanglePaintRest(
+  run: WorldRun,
+  resting: Placement[],
+  now: number,
+): Placement[] {
+  const from = run.untanglePaintFrom
+  if (!run.untangleAnimating || !from || from.length !== resting.length) {
+    return resting
+  }
+  const t = Math.min(
+    1,
+    Math.max(0, (now - run.untanglePaintAtMs) / UNTANGLE_PAINT_MS),
+  )
+  if (t >= 1) return resting
+  return resting.map((piece, index) => {
+    const start = from[index]
+    if (!start || start.id !== piece.id) return piece
+    return {
+      ...piece,
+      x: start.x + (piece.x - start.x) * t,
+      y: start.y + (piece.y - start.y) * t,
+    }
+  })
+}
 
 const PAINT_BACKUP_FOCUSED_MS = 50
 const PAINT_BACKUP_UNFOCUSED_VISIBLE_MS = 33
@@ -40,7 +68,8 @@ export function startWorldPaint(
     lastPaintAt = now
     run.sessionRef.current?.flushHiddenCoalescedTicksIfDue(now)
     run.maybeRequestResync(now, 'paint')
-    const frame = paintParkingAndFrame(run, resting, now, dtSec)
+    const paintedRest = untanglePaintRest(run, resting, now)
+    const frame = paintParkingAndFrame(run, paintedRest, now, dtSec)
     observeRemotePaint(run, frame, now)
     run.setCursors((prev) =>
       cursorsEqual(prev, frame.cursors) ? prev : frame.cursors,

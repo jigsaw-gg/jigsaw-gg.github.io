@@ -155,6 +155,14 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
     run.resetDragSender()
     run.setYieldNonce((n) => n + 1)
   }
+  if (gameEvent.kind === GameEvent_Kind.UNTANGLE) {
+    run.untangleAnimating = true
+    run.untanglePaintFrom = run.restingRef.current
+      ? run.restingRef.current.map((piece) => ({ ...piece }))
+      : null
+    run.untanglePaintAtMs = performance.now()
+    run.setUntangleAnimating(true)
+  }
   if (gameEvent.board && run.builtRef.current) {
     run.absorbAuthoritativeBoard(
       {

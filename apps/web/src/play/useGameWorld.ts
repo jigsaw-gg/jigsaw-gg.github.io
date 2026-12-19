@@ -56,6 +56,7 @@ export function useGameWorld(
   reportDragCancel: () => void
   wireTracks: readonly WireTraceTrack[]
   untangleVote: UntangleVoteState
+  untangleAnimating: boolean
   requestUntangle: () => void
   castUntangleVote: (approve: boolean) => void
   vetoUntangle: (approve: boolean) => void
@@ -94,6 +95,7 @@ export function useGameWorld(
   const [wireTracks, setWireTracks] = useState<readonly WireTraceTrack[]>([])
   const [untangleVote, setUntangleVote] =
     useState<UntangleVoteState>(IDLE_UNTANGLE_VOTE)
+  const [untangleAnimating, setUntangleAnimating] = useState(false)
 
   const restingRef = useRef<Placement[] | null>(null)
   const builtRef = useRef(built)
@@ -166,6 +168,7 @@ export function useGameWorld(
       setYieldNonce,
       setRttMs,
       setUntangleVote,
+      setUntangleAnimating,
       wireTraceBuffer,
       restingRef,
       builtRef,
@@ -246,6 +249,7 @@ export function useGameWorld(
     reportDragCancel,
     wireTracks,
     untangleVote,
+    untangleAnimating,
     requestUntangle,
     castUntangleVote,
     vetoUntangle,

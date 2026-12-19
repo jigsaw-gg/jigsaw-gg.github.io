@@ -131,17 +131,33 @@ pub fn apply_untangle(st: &mut RoomState) {
     for player_id in holders {
         force_release_player(st, &player_id, "untangle");
     }
+    let from = super::untangle_anim::snapshot_poses(st);
+    let mut packed = st.board.clone();
     untangle_board(
-        &mut st.board,
+        &mut packed,
         &st.setup,
         st.cols,
         st.rows,
         st.cell_w,
         st.cell_h,
     );
+    let to: Vec<_> = packed
+        .pieces
+        .iter()
+        .map(|piece| super::untangle_anim::PiecePose {
+            piece_index: piece.piece_index,
+            x_q: piece.x_q,
+            y_q: piece.y_q,
+        })
+        .collect();
     st.bump_board_rev();
     for player in st.players.values_mut() {
         player.wants_resync = true;
+    }
+    if super::untangle_anim::poses_differ(&from, &to) {
+        super::untangle_anim::start(st, from, to);
+    } else {
+        st.board = packed;
     }
     let event = st.server_envelope(server_envelope::Body::GameEvent(GameEvent {
         kind: game_event::Kind::Untangle as i32,

@@ -1,15 +1,18 @@
 //! Live room: shared board + holdings + per-player streams + 10 Hz sim.
 
 mod claim;
+mod command;
 mod fanout;
 mod handle;
 mod input;
 mod merge;
+mod merge_commit;
 mod pose;
 mod scenario;
 mod sim;
 mod snap;
 mod tick;
+mod untangle_anim;
 mod untangle_tally;
 mod untangle_vote;
 
@@ -21,7 +24,7 @@ pub use handle::{AttachResult, RoomCommand, RoomHandle};
 use std::collections::{HashMap, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use self::merge::CommittedMerge;
+use self::merge_commit::CommittedMerge;
 use bytes::Bytes;
 use tokio::sync::mpsc;
 
@@ -117,6 +120,8 @@ pub struct RoomState {
     pub untangle_config: UntangleVoteConfig,
     pub untangle_vote: untangle_vote::UntangleVoteState,
     untangle_seq: u64,
+    /// In-flight untangle motion. `None` when the board is idle.
+    pub untangle_anim: Option<untangle_anim::UntangleAnim>,
 }
 
 impl RoomState {
@@ -163,6 +168,7 @@ impl RoomState {
             untangle_config: untangle_vote::default_config(),
             untangle_vote: untangle_vote::UntangleVoteState::default(),
             untangle_seq: 0,
+            untangle_anim: None,
         }
     }
 

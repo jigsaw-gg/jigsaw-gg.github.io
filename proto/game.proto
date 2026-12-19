@@ -819,6 +819,11 @@ message Tick {
   // clients retain the last member list while the player remains in holdings.
   repeated HeldGroup holdings = 5;
   bool resync = 6;
+  // Remaining milliseconds of the untangle motion. The server eases every
+  // resting piece from its pre-untangle pose to the packed pose over 1 s
+  // (sine ease-in-out). 0 when the board is idle. Clients ignore grabs
+  // while this is non-zero.
+  uint32 untangle_anim_remaining_ms = 7;
 }
 
 message PlayerPose {
@@ -875,9 +880,11 @@ message GameEvent {
     KIND_ROOM_CLOSED = 2;
     KIND_FORCE_RELEASE = 3;
     KIND_RESYNC_REQUIRED = 4;
-    // Untangle passed. `board` is the resting board after groups were spread
-    // apart and packed back. Holds were released first (KIND_FORCE_RELEASE
-    // is also sent when anyone was holding).
+    // Untangle passed. `board` is the resting board at the start of the
+    // motion (holds released first; KIND_FORCE_RELEASE is also sent when
+    // anyone was holding). The server then eases pieces to the packed
+    // layout over 1 s; Tick.untangle_anim_remaining_ms counts that window
+    // down. The packed poses land on the last ticks of that window.
     KIND_UNTANGLE = 5;
   }
   Kind kind = 1;
