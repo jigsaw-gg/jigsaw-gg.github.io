@@ -17,6 +17,10 @@ import {
 } from '../../core/devMode.ts'
 import { useConditionalDevMode, useDevModeEnabled } from '../useDevMode.ts'
 
+const MIT_LICENSE_URL =
+  'https://github.com/jigsaw-gg/jigsaw-gg.github.io/blob/master/LICENSE'
+const SONNISS_LICENSE_URL = 'https://sonniss.com/gdc-bundle-license/'
+
 function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
@@ -242,6 +246,33 @@ export function AboutPage() {
       </section>
 
       <AboutDiagnostics relay={relay} />
+
+      <section
+        className="status-card about-license"
+        aria-labelledby="about-license-title"
+      >
+        <div className="status-card__header">
+          <h2 id="about-license-title">{about.licenseTitle}</h2>
+        </div>
+        <p className="about-license__text">
+          {about.licenseProject}{' '}
+          <a href={MIT_LICENSE_URL} target="_blank" rel="noopener noreferrer">
+            {about.licenseMit}
+          </a>
+          .
+        </p>
+        <p className="about-license__text">
+          {about.licenseSound}{' '}
+          <a
+            href={SONNISS_LICENSE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {about.licenseSonniss}
+          </a>
+          .
+        </p>
+      </section>
     </main>
   )
 }

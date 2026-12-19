@@ -11,6 +11,9 @@ import { useI18n } from '../../i18n/useI18n.ts'
 import { useDevModeEnabled } from '../../useDevMode.ts'
 import { pieceAtPoint } from './cheatNeighbors.ts'
 import { PlayerRoster } from '../playerRoster/PlayerRoster.tsx'
+import { SoundToggle } from '../sound/SoundToggle.tsx'
+import { useConnectSound } from '../sound/useConnectSound.ts'
+import { useSoundPref } from '../sound/useSoundPref.ts'
 import { TableSettings } from '../tableBackground/TableSettings.tsx'
 import { useTableBackground } from '../tableBackground/useTableBackground.ts'
 import { PuzzleTableChrome } from './PuzzleTableChrome.tsx'
@@ -82,7 +85,9 @@ export function PuzzleTable({
   const { messages } = useI18n()
   const devMode = useDevModeEnabled()
   const tableBackground = useTableBackground(setup)
+  const sound = useSoundPref()
   const board = usePuzzleTableBoard(setup, sharedPlacements)
+  useConnectSound(board.placements, active, sound.enabled)
   const interaction = usePuzzleTableInteraction(
     board,
     active,
@@ -264,6 +269,7 @@ export function PuzzleTable({
             onClick={onUntangle}
           />
         </div>
+        <SoundToggle enabled={sound.enabled} onToggle={sound.toggle} />
         <TableSettings
           pref={tableBackground.pref}
           onChange={tableBackground.setPref}
@@ -290,7 +296,7 @@ export function PuzzleTable({
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

@@ -81,6 +81,12 @@ export const en: Messages = {
     optionsTitle: 'Options',
     optionsWebTransport: 'WebTransport',
     optionsWebSocket: 'WebSocket',
+    licenseTitle: 'License',
+    licenseProject: 'This project is released under the',
+    licenseMit: 'MIT License',
+    licenseSound:
+      'The piece-connect sound is from the Sonniss GDC Game Audio Bundle and is used under the',
+    licenseSonniss: 'Sonniss GDC bundle license',
   },
   puzzles: {
     title: 'New puzzle',
@@ -156,6 +162,8 @@ export const en: Messages = {
     connections: (count) =>
       count === 1 ? '1 connection' : `${count} connections`,
     settings: 'Settings',
+    soundMute: 'Mute sound',
+    soundUnmute: 'Enable sound',
     background: 'Background',
     backgroundTitle: 'Table background',
     backgroundNeural: 'Neural',

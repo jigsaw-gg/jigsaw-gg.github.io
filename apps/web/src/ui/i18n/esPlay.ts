@@ -45,6 +45,8 @@ export const esPlay: Messages['play'] = {
   connectionsCaption: 'Conexiones',
   connections: (count) => (count === 1 ? '1 conexión' : `${count} conexiones`),
   settings: 'Ajustes',
+  soundMute: 'Silenciar',
+  soundUnmute: 'Activar sonido',
   background: 'Fondo',
   backgroundTitle: 'Fondo de la mesa',
   backgroundNeural: 'Neural',

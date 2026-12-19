@@ -86,6 +86,12 @@ export const ru: Messages = {
     optionsTitle: 'Параметры',
     optionsWebTransport: 'WebTransport',
     optionsWebSocket: 'WebSocket',
+    licenseTitle: 'Лицензия',
+    licenseProject: 'Этот проект распространяется по',
+    licenseMit: 'лицензии MIT',
+    licenseSound:
+      'Звук соединения деталей взят из Sonniss GDC Game Audio Bundle и используется по',
+    licenseSonniss: 'лицензии бандла GDC от Sonniss',
   },
   puzzles: {
     title: 'Новый пазл',

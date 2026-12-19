@@ -45,3 +45,9 @@ Optional **`.docker.env`** supplies container-friendly OTLP hosts (`host.docker.
 ## Protocol changes
 
 Edit `proto/*.proto`, then `./manage.sh gen-proto` and rebuild the server (`cargo build --manifest-path apps/server/Cargo.toml`).
+
+## License
+
+The source in this repository is licensed under the [MIT License](LICENSE), except for the piece-connect sound files in `apps/web/public/sounds/`.
+
+Those sound files are converted from the Sonniss GDC Game Audio Bundle and remain under the [Sonniss GDC Game Audio Bundle License](https://sonniss.com/gdc-bundle-license/).

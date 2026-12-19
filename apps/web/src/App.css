@@ -478,6 +478,23 @@
   margin: 1.5rem 0;
 }
 
+.about-license {
+  margin: 1.5rem 0;
+}
+
+.about-license__text {
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+.about-license__text:last-child {
+  margin-bottom: 0;
+}
+
+.about-license__text a {
+  color: var(--accent);
+}
+
 .about-options__list {
   display: flex;
   flex-direction: column;
@@ -1385,7 +1402,7 @@ textarea.gamepad-focused,
 .play-roster {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 10.5rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 13.75rem);
   z-index: 6;
 }
 
@@ -1479,7 +1496,7 @@ textarea.gamepad-focused,
 .play-untangle {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 6.5rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 9.75rem);
   z-index: 6;
 }
 
@@ -1624,6 +1641,37 @@ textarea.gamepad-focused,
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+.play-sound {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 6.5rem);
+  z-index: 6;
+}
+
+.play-sound__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.play-sound__button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.play-sound__icon {
+  display: block;
 }
 
 .play-settings {

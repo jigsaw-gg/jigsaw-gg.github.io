@@ -78,6 +78,11 @@ export interface Messages {
     optionsTitle: string
     optionsWebTransport: string
     optionsWebSocket: string
+    licenseTitle: string
+    licenseProject: string
+    licenseMit: string
+    licenseSound: string
+    licenseSonniss: string
   }
   puzzles: {
     title: string
@@ -146,6 +151,8 @@ export interface Messages {
     connectionsCaption: string
     connections: (count: number) => string
     settings: string
+    soundMute: string
+    soundUnmute: string
     background: string
     backgroundTitle: string
     backgroundNeural: string

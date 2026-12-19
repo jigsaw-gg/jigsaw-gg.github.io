@@ -83,6 +83,12 @@ export const es: Messages = {
     optionsTitle: 'Opciones',
     optionsWebTransport: 'WebTransport',
     optionsWebSocket: 'WebSocket',
+    licenseTitle: 'Licencia',
+    licenseProject: 'Este proyecto se publica bajo la',
+    licenseMit: 'licencia MIT',
+    licenseSound:
+      'El sonido de conexión de piezas procede del Sonniss GDC Game Audio Bundle y se usa bajo la',
+    licenseSonniss: 'licencia del bundle GDC de Sonniss',
   },
   puzzles: {
     title: 'Nuevo puzle',
