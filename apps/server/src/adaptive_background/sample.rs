@@ -1,10 +1,10 @@
-//! Rasterize each piece and sample a fading brush around its outline.
+//! Downsample the puzzle image onto a block grid the client can reuse.
+
+use base64::Engine;
 
 use super::AdaptiveQuery;
-use super::brush::sample_piece;
 pub use super::model::AdaptiveMap;
-use super::raster::{SampleGrid, downsample_blocks};
-use crate::jigsaw::build_puzzle;
+use super::raster::{downsample_blocks, linear_to_u8};
 
 pub fn from_bytes(
     bytes: &[u8],
@@ -35,12 +35,6 @@ pub fn from_image(
     if img_w == 0 || img_h == 0 {
         return Err("empty image".into());
     }
-    let puzzle = build_puzzle(
-        query.image_width,
-        query.image_height,
-        query.piece_count,
-        query.seed,
-    );
     let block = block_size.max(1);
     let blocks_x = query.image_width.div_ceil(block);
     let blocks_y = query.image_height.div_ceil(block);
@@ -52,70 +46,24 @@ pub fn from_image(
         blocks_x,
         blocks_y,
     );
-    let radius_px = brush_radius(puzzle.cell_w, puzzle.cell_h, block);
-    let radius_blocks = ((radius_px / block as f64).ceil() as i32).max(2);
-    let halo_blocks = radius_blocks.saturating_mul(HALO_REACH).max(radius_blocks);
-
-    let grid = SampleGrid {
-        colors: &colors,
-        blocks_x,
-        blocks_y,
-        block,
-        setup_w: query.image_width,
-        setup_h: query.image_height,
-        radius_blocks,
-        halo_blocks,
-    };
-    let pieces = sample_pieces(&puzzle, &grid);
+    let mut packed = vec![0u8; colors.len() * 4];
+    for (index, color) in colors.iter().enumerate() {
+        if !color.opaque {
+            continue;
+        }
+        let offset = index * 4;
+        packed[offset] = linear_to_u8(color.r);
+        packed[offset + 1] = linear_to_u8(color.g);
+        packed[offset + 2] = linear_to_u8(color.b);
+        packed[offset + 3] = 255;
+    }
 
     Ok(AdaptiveMap {
         block_size: block,
         image_width: query.image_width,
         image_height: query.image_height,
-        cols: puzzle.cols,
-        rows: puzzle.rows,
-        cell_w: puzzle.cell_w,
-        cell_h: puzzle.cell_h,
-        pieces,
+        blocks_x,
+        blocks_y,
+        rgba_base64: base64::engine::general_purpose::STANDARD.encode(packed),
     })
-}
-
-fn sample_pieces(
-    puzzle: &crate::jigsaw::PuzzleGeom,
-    grid: &SampleGrid<'_>,
-) -> Vec<super::model::AdaptivePiece> {
-    let pieces = &puzzle.pieces;
-    let workers = std::thread::available_parallelism()
-        .map(|count| count.get())
-        .unwrap_or(1)
-        .clamp(1, pieces.len().max(1));
-    if workers == 1 || pieces.len() < 4 {
-        return pieces
-            .iter()
-            .map(|piece| sample_piece(piece.col, piece.row, &piece.points, grid))
-            .collect();
-    }
-    let chunk = pieces.len().div_ceil(workers);
-    std::thread::scope(|scope| {
-        let mut joins = Vec::new();
-        for group in pieces.chunks(chunk) {
-            joins.push(scope.spawn(move || {
-                group
-                    .iter()
-                    .map(|piece| sample_piece(piece.col, piece.row, &piece.points, grid))
-                    .collect::<Vec<_>>()
-            }));
-        }
-        joins
-            .into_iter()
-            .flat_map(|join| join.join().expect("adaptive background worker"))
-            .collect()
-    })
-}
-
-/// Painted aura radius, as a multiple of the edge-color brush.
-pub(super) const HALO_REACH: i32 = 10;
-
-fn brush_radius(cell_w: f64, cell_h: f64, block: u32) -> f64 {
-    (cell_w.min(cell_h) * 0.32).clamp(block as f64 * 3.0, block as f64 * 8.0)
 }

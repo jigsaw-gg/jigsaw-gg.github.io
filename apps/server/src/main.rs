@@ -6,7 +6,6 @@ mod glitch_egress;
 mod hub;
 mod id;
 mod image_palette;
-mod jigsaw;
 mod network_glitch;
 mod otel;
 mod proto;

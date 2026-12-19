@@ -6,7 +6,6 @@
  */
 
 import { mixSeed, mulberry32 } from '../../../jigsaw/index.ts'
-import type { AdaptivePieceHaloJson } from '../../../play/index.ts'
 
 const SHIFT_SALT = 0xa11ce
 const MIN_DISTANCE = 0.28
@@ -14,31 +13,29 @@ const MIN_DISTANCE = 0.28
 type Lab = { L: number; a: number; b: number }
 
 export function shiftPieceHalo(
-  piece: AdaptivePieceHaloJson,
+  rgba: Uint8ClampedArray,
+  col: number,
+  row: number,
   cols: number,
   seed: number,
 ): Uint8ClampedArray {
-  const index = piece.row * cols + piece.col
+  const index = row * cols + col
   const rng = mulberry32(mixSeed(seed >>> 0, SHIFT_SALT + index * 1_009))
   const hue = rng() * Math.PI * 2
   const chroma = 0.11 + rng() * 0.05
-  const mean = meanLab(piece.rgba)
+  const mean = meanLab(rgba)
   const targetL = mean.L >= 0.55 ? 0.32 + rng() * 0.08 : 0.78 + rng() * 0.08
   const identity: Lab = {
     L: targetL,
     a: Math.cos(hue) * chroma,
     b: Math.sin(hue) * chroma,
   }
-  const out = new Uint8ClampedArray(piece.rgba.length)
-  for (let i = 0; i < piece.rgba.length; i += 4) {
-    const alpha = piece.rgba[i + 3] ?? 0
+  const out = new Uint8ClampedArray(rgba.length)
+  for (let i = 0; i < rgba.length; i += 4) {
+    const alpha = rgba[i + 3] ?? 0
     out[i + 3] = alpha
     if (alpha === 0) continue
-    const sample = srgbToLab(
-      piece.rgba[i] ?? 0,
-      piece.rgba[i + 1] ?? 0,
-      piece.rgba[i + 2] ?? 0,
-    )
+    const sample = srgbToLab(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0)
     const shifted = remap(sample, mean, identity)
     const rgb = labToSrgb(shifted)
     out[i] = rgb.r

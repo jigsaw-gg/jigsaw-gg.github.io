@@ -22,7 +22,7 @@ import type { Message, UnknownEnum } from '@bufbuild/protobuf'
 export const file_game: GenFile =
   /*@__PURE__*/
   fileDesc(
-    'CgpnYW1lLnByb3RvEgdnYW1lLnYxIigKE0FuYWx5emVJbWFnZVJlcXVlc3QSEQoJaW1hZ2VfdXJsGAEgASgJIkEKFEFuYWx5emVJbWFnZVJlc3BvbnNlEhMKC3NhbXBsZWRfaGV4GAEgASgJEhQKDGNvbnRyYXN0X2hleBgCIAEoCSKDAQogQW5hbHl6ZUFkYXB0aXZlQmFja2dyb3VuZFJlcXVlc3QSEQoJaW1hZ2VfdXJsGAEgASgJEhMKC2ltYWdlX3dpZHRoGAIgASgNEhQKDGltYWdlX2hlaWdodBgDIAEoDRITCgtwaWVjZV9jb3VudBgEIAEoDRIMCgRzZWVkGAUgASgNIoUBChFBZGFwdGl2ZVBpZWNlSGFsbxILCgNjb2wYASABKA0SCwoDcm93GAIgASgNEhAKCG9yaWdpbl94GAMgASgFEhAKCG9yaWdpbl95GAQgASgFEg0KBXdpZHRoGAUgASgNEg4KBmhlaWdodBgGIAEoDRITCgtyZ2JhX2Jhc2U2NBgHIAEoCSLKAQohQW5hbHl6ZUFkYXB0aXZlQmFja2dyb3VuZFJlc3BvbnNlEhIKCmJsb2NrX3NpemUYASABKA0SEwoLaW1hZ2Vfd2lkdGgYAiABKA0SFAoMaW1hZ2VfaGVpZ2h0GAMgASgNEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRIOCgZjZWxsX3cYBiABKAESDgoGY2VsbF9oGAcgASgBEioKBnBpZWNlcxgIIAMoCzIaLmdhbWUudjEuQWRhcHRpdmVQaWVjZUhhbG8irgEKC1N0cmVhbUZyYW1lEiMKBnN0cmVhbRgBIAEoDjITLmdhbWUudjEuU3RyZWFtS2luZBILCgNzZXEYAiABKAQSDwoHdGltZV9tcxgDIAEoAxIpCgZjbGllbnQYCiABKAsyFy5nYW1lLnYxLkNsaWVudEVudmVsb3BlSAASKQoGc2VydmVyGAsgASgLMhcuZ2FtZS52MS5TZXJ2ZXJFbnZlbG9wZUgAQgYKBGJvZHkihwEKDk1vdGlvbkRhdGFncmFtEgsKA3NlcRgBIAEoBBIPCgd0aW1lX21zGAIgASgDEikKBmNsaWVudBgKIAEoCzIXLmdhbWUudjEuQ2xpZW50RW52ZWxvcGVIABIkCgVwb3NlcxgLIAEoCzITLmdhbWUudjEuUG9zZUZhbm91dEgAQgYKBGJvZHkiaQoKUG9zZUZhbm91dBIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEhEKCXBhY2tldF9pZBgEIAEoBCKIAQoLUHV6emxlU2V0dXASEQoJaW1hZ2VfdXJsGAEgASgJEhMKC2ltYWdlX3dpZHRoGAIgASgNEhQKDGltYWdlX2hlaWdodBgDIAEoDRITCgtwaWVjZV9jb3VudBgEIAEoDRIMCgRzZWVkGAUgASgNEhgKEHJvdGF0aW9uX2VuYWJsZWQYBiABKAgixwEKEUNyZWF0ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAkSGQoRY3JlYXRvcl9wbGF5ZXJfaWQYAiABKAkSHAoUY3JlYXRvcl9kaXNwbGF5X25hbWUYAyABKAkSIwoFc2V0dXAYBCABKAsyFC5nYW1lLnYxLlB1enpsZVNldHVwEhEKCXNhdmVfanNvbhgFIAEoCRIwCg92aXN1YWxfc2NlbmFyaW8YBiABKA4yFy5nYW1lLnYxLlZpc3VhbFNjZW5hcmlvIpQBChJDcmVhdGVHYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIjCgVzZXR1cBgCIAEoCzIULmdhbWUudjEuUHV6emxlU2V0dXASFQoNY3JlYXRlZF9hdF9tcxgDIAEoAxIVCg1leHBpcmVzX2F0X21zGAQgASgDEgwKBGNvbHMYBSABKA0SDAoEcm93cxgGIAEoDSIhCg5HZXRHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgJIr0BCg9HZXRHYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIjCgVzZXR1cBgCIAEoCzIULmdhbWUudjEuUHV6emxlU2V0dXASFQoNY3JlYXRlZF9hdF9tcxgDIAEoAxIVCg1leHBpcmVzX2F0X21zGAQgASgDEgwKBGNvbHMYBSABKA0SDAoEcm93cxgGIAEoDRIZChFjcmVhdG9yX3BsYXllcl9pZBgHIAEoCRIPCgdleHBpcmVkGAggASgIIoYBCg9Kb2luR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEjkKE3ByZWZlcnJlZF90cmFuc3BvcnQYBCABKA4yHC5nYW1lLnYxLlRyYW5zcG9ydFByZWZlcmVuY2Ui6gIKEEpvaW5HYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSIwoFc2V0dXAYAyABKAsyFC5nYW1lLnYxLlB1enpsZVNldHVwEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRIWCg5zZXJ2ZXJfdGltZV9tcxgGIAEoAxIVCg1leHBpcmVzX2F0X21zGAcgASgDEiUKBWJvYXJkGAggASgLMhYuZ2FtZS52MS5Cb2FyZFNuYXBzaG90EiQKB3BsYXllcnMYCSADKAsyEy5nYW1lLnYxLlBsYXllckluZm8SJAoEcGxheRgKIAEoCzIWLmdhbWUudjEuUGxheUVuZHBvaW50cxI0ChRuZWdvdGlhdGVkX3RyYW5zcG9ydBgLIAEoDjIWLmdhbWUudjEuVHJhbnNwb3J0S2luZBIZChFjcmVhdG9yX3BsYXllcl9pZBgMIAEoCSJCCg1QbGF5RW5kcG9pbnRzEhkKEXdlYnRyYW5zcG9ydF9wYXRoGAEgASgJEhYKDndlYnNvY2tldF9wYXRoGAIgASgJIjYKEExlYXZlR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkiEwoRTGVhdmVHYW1lUmVzcG9uc2UiNQoPU2F2ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAkSEQoJcGxheWVyX2lkGAIgASgJIjcKEFNhdmVHYW1lUmVzcG9uc2USEQoJc2F2ZV9qc29uGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJIloKClBsYXllckluZm8SEQoJcGxheWVyX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIOCgZvbmxpbmUYAyABKAgSEwoLY29ubmVjdGlvbnMYBCABKA0iqwEKClBpZWNlU3RhdGUSEwoLcGllY2VfaW5kZXgYASABKA0SCwoDeF9xGAIgASgFEgsKA3lfcRgDIAEoBRIQCghncm91cF9pZBgEIAEoDRILCgNyZXYYBSABKA0SEAoIcm90YXRpb24YBiABKA0SHQoVbGFzdF9jb21taXRfcGxheWVyX2lkGAcgASgJEh4KFmNvbm5lY3RlZF9ieV9wbGF5ZXJfaWQYCCABKAkiRwoNQm9hcmRTbmFwc2hvdBIRCglib2FyZF9yZXYYASABKAQSIwoGcGllY2VzGAIgAygLMhMuZ2FtZS52MS5QaWVjZVN0YXRlInwKCUhlbGRHcm91cBIRCglwbGF5ZXJfaWQYASABKAkSGgoSYW5jaG9yX3BpZWNlX2luZGV4GAIgASgNEhAKCGdyb3VwX2lkGAMgASgNEhwKFG1lbWJlcl9waWVjZV9pbmRpY2VzGAQgAygNEhAKCHJvdGF0aW9uGAUgASgNIrcBCgxNb3Rpb25TYW1wbGUSDAoEaGlkZRgBIAEoCBIOCgZhbmNob3IYAiABKAgSEAoIYWJzb2x1dGUYAyABKAgSCwoDeF9xGAQgASgFEgsKA3lfcRgFIAEoBRINCgVkdF9tcxgGIAEoDRIMCgR2eF9xGAcgASgFEgwKBHZ5X3EYCCABKAUSDAoEYXhfcRgJIAEoBRIMCgRheV9xGAogASgFEhYKDmNsaWVudF90aW1lX21zGAsgASgNIo8GCg5DbGllbnRFbnZlbG9wZRIPCgdnYW1lX2lkGAEgASgJEhEKCXBsYXllcl9pZBgCIAEoCRILCgNzZXEYAyABKAQSFgoOY2xpZW50X3RpbWVfbXMYBCABKAMSJwoJaGVhcnRiZWF0GAogASgLMhIuZ2FtZS52MS5IZWFydGJlYXRIABInCgZjdXJzb3IYCyABKAsyFS5nYW1lLnYxLkN1cnNvclVwZGF0ZUgAEiYKBWNsYWltGAwgASgLMhUuZ2FtZS52MS5DbGFpbUNvbnRyb2xIABIqCgdyZWxlYXNlGA0gASgLMhcuZ2FtZS52MS5SZWxlYXNlQ29udHJvbEgAEiYKCW1vdmVfaGVsZBgOIAEoCzIRLmdhbWUudjEuTW92ZUhlbGRIABIlCgVtZXJnZRgPIAEoCzIULmdhbWUudjEuTWVyZ2VHcm91cHNIABInCgZyZW5hbWUYECABKAsyFS5nYW1lLnYxLlJlbmFtZVBsYXllckgAEigKBnJlc3luYxgRIAEoCzIWLmdhbWUudjEuUmVzeW5jUmVxdWVzdEgAEiMKBHBhY2UYEiABKAsyEy5nYW1lLnYxLlN0cmVhbVBhY2VIABIlCgZyb3RhdGUYEyABKAsyEy5nYW1lLnYxLlJvdGF0ZUhlbGRIABI1Cg9taXNzaW5nX3VwZGF0ZXMYFCABKAsyGi5nYW1lLnYxLkdldE1pc3NpbmdVcGRhdGVzSAASNAoQcmVxdWVzdF91bnRhbmdsZRgVIAEoCzIYLmdhbWUudjEuUmVxdWVzdFVudGFuZ2xlSAASNwoSY2FzdF91bnRhbmdsZV92b3RlGBYgASgLMhkuZ2FtZS52MS5DYXN0VW50YW5nbGVWb3RlSAASLgoNdmV0b191bnRhbmdsZRgXIAEoCzIVLmdhbWUudjEuVmV0b1VudGFuZ2xlSAASQgoYc2V0X3VudGFuZ2xlX3ZvdGVfY29uZmlnGBggASgLMh4uZ2FtZS52MS5TZXRVbnRhbmdsZVZvdGVDb25maWdIAEIGCgRib2R5IhEKD1JlcXVlc3RVbnRhbmdsZSIjChBDYXN0VW50YW5nbGVWb3RlEg8KB2FwcHJvdmUYASABKAgiHwoMVmV0b1VudGFuZ2xlEg8KB2FwcHJvdmUYASABKAgiRAoVU2V0VW50YW5nbGVWb3RlQ29uZmlnEisKBmNvbmZpZxgBIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnIkIKElVudGFuZ2xlVm90ZUNvbmZpZxIYChBhcHByb3ZhbF9wZXJjZW50GAEgASgNEhIKCnRpbWVvdXRfbXMYAiABKA0iPQoNUmVzeW5jUmVxdWVzdBIUCgxsYXN0X3RpY2tfaWQYASABKAQSFgoObGFzdF9ib2FyZF9yZXYYAiABKAQijgEKEUdldE1pc3NpbmdVcGRhdGVzEhkKEW1pc3NpbmdfdXBkYXRlX2lkGAEgASgJEh4KFmxhdGVzdF9yZWNlaXZlZF9wYWNrZXQYAiABKAQSFwoPbWlzc2luZ19wYWNrZXRzGAMgAygEEiUKHWVhcmxpZXN0X3VuaW50ZXJydXB0ZWRfcGFja2V0GAQgASgEIikKClN0cmVhbVBhY2USGwoTYnVmZmVyZWRfdGlja19jb3VudBgBIAEoDSIaCglIZWFydGJlYXQSDQoFbm9uY2UYASABKAkiNQoMQ3Vyc29yVXBkYXRlEiUKBm1vdGlvbhgBIAEoCzIVLmdhbWUudjEuTW90aW9uU2FtcGxlIloKDENsYWltQ29udHJvbBIVCg1waWVjZV9pbmRpY2VzGAEgAygNEhoKEmFuY2hvcl9waWVjZV9pbmRleBgCIAEoDRIXCg9jbGllbnRfY2xhaW1faWQYAyABKAQiUQoOUmVsZWFzZUNvbnRyb2wSFQoNcGllY2VfaW5kaWNlcxgBIAMoDRIoCgtmaW5hbF9wb3NlcxgCIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZSJ9CghNb3ZlSGVsZBIaChJhbmNob3JfcGllY2VfaW5kZXgYASABKA0SEAoIZ3JvdXBfaWQYAiABKA0SHAoUbWVtYmVyX3BpZWNlX2luZGljZXMYAyADKA0SJQoGbW90aW9uGAQgASgLMhUuZ2FtZS52MS5Nb3Rpb25TYW1wbGUizAEKC01lcmdlR3JvdXBzEhcKD21vdmluZ19ncm91cF9pZBgBIAEoDRIXCg90YXJnZXRfZ3JvdXBfaWQYAiABKA0SHQoVbW92aW5nX21lbWJlcl9pbmRpY2VzGAMgAygNEh0KFXRhcmdldF9tZW1iZXJfaW5kaWNlcxgEIAMoDRIZChFtb3ZpbmdfYW5jaG9yX3hfcRgFIAEoBRIZChFtb3ZpbmdfYW5jaG9yX3lfcRgGIAEoBRIXCg9jbGllbnRfbWVyZ2VfaWQYByABKAQiUQoKUm90YXRlSGVsZBIaChJhbmNob3JfcGllY2VfaW5kZXgYASABKA0SEAoIZ3JvdXBfaWQYAiABKA0SFQoNcXVhcnRlcl90dXJucxgDIAEoDSIkCgxSZW5hbWVQbGF5ZXISFAoMZGlzcGxheV9uYW1lGAEgASgJIqsECg5TZXJ2ZXJFbnZlbG9wZRIPCgdnYW1lX2lkGAEgASgJEgsKA3NlcRgCIAEoBBIWCg5zZXJ2ZXJfdGltZV9tcxgDIAEoAxIaChJzZXNzaW9uX2VsYXBzZWRfbXMYBCABKAMSIwoHd2VsY29tZRgKIAEoCzIQLmdhbWUudjEuV2VsY29tZUgAEh0KBHRpY2sYCyABKAsyDS5nYW1lLnYxLlRpY2tIABIsCgxjbGFpbV9yZXN1bHQYDCABKAsyFC5nYW1lLnYxLkNsYWltUmVzdWx0SAASLAoMbWVyZ2VfcmVzdWx0GA0gASgLMhQuZ2FtZS52MS5NZXJnZVJlc3VsdEgAEisKCHByZXNlbmNlGA4gASgLMhcuZ2FtZS52MS5QcmVzZW5jZVVwZGF0ZUgAEigKCmdhbWVfZXZlbnQYDyABKAsyEi5nYW1lLnYxLkdhbWVFdmVudEgAEi4KDWhlYXJ0YmVhdF9hY2sYECABKAsyFS5nYW1lLnYxLkhlYXJ0YmVhdEFja0gAEi4KDXBvc2Vfc25hcHNob3QYEyABKAsyFS5nYW1lLnYxLlBvc2VTbmFwc2hvdEgAEjIKD21pc3NpbmdfdXBkYXRlcxgUIAEoCzIXLmdhbWUudjEuTWlzc2luZ1VwZGF0ZXNIABI0Cg11bnRhbmdsZV92b3RlGBUgASgLMhsuZ2FtZS52MS5VbnRhbmdsZVZvdGVVcGRhdGVIAEIGCgRib2R5IjgKElVudGFuZ2xlVm90ZUJhbGxvdBIRCglwbGF5ZXJfaWQYASABKAkSDwoHYXBwcm92ZRgCIAEoCCJlCg1VbnRhbmdsZVZvdGVyEhEKCXBsYXllcl9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSKwoGY2hvaWNlGAMgASgOMhsuZ2FtZS52MS5VbnRhbmdsZVZvdGVDaG9pY2UihAMKElVudGFuZ2xlVm90ZVVwZGF0ZRIpCgVwaGFzZRgBIAEoDjIaLmdhbWUudjEuVW50YW5nbGVWb3RlUGhhc2USEgoKcmVxdWVzdF9pZBgCIAEoCRIbChNpbml0aWF0b3JfcGxheWVyX2lkGAMgASgJEiwKB2JhbGxvdHMYBCADKAsyGy5nYW1lLnYxLlVudGFuZ2xlVm90ZUJhbGxvdBIWCg5lbGlnaWJsZV9jb3VudBgFIAEoDRISCgp5ZXNfbmVlZGVkGAYgASgNEisKBmNvbmZpZxgHIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnEhkKEWNyZWF0b3JfcGxheWVyX2lkGAggASgJEhMKC2RlYWRsaW5lX21zGAkgASgDEjMKCnJlc29sdXRpb24YCiABKA4yHy5nYW1lLnYxLlVudGFuZ2xlVm90ZVJlc29sdXRpb24SJgoGdm90ZXJzGAsgAygLMhYuZ2FtZS52MS5VbnRhbmdsZVZvdGVyImkKDk1pc3NpbmdVcGRhdGVzEhkKEW1pc3NpbmdfdXBkYXRlX2lkGAEgASgJEhYKDmhlYWRfcGFja2V0X2lkGAIgASgEEiQKB3BsYXllcnMYAyADKAsyEy5nYW1lLnYxLlBsYXllclBvc2UiuwEKDFBvc2VTbmFwc2hvdBIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEhYKDnNlcnZlcl90aW1lX21zGAQgASgDEiMKBnBpZWNlcxgFIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZRIkCghob2xkaW5ncxgGIAMoCzISLmdhbWUudjEuSGVsZEdyb3VwIt4DCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRIlCgVib2FyZBgCIAEoCzIWLmdhbWUudjEuQm9hcmRTbmFwc2hvdBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJJbmZvEiQKCGhvbGRpbmdzGAQgAygLMhIuZ2FtZS52MS5IZWxkR3JvdXASDwoHdGlja19oehgFIAEoDRIcChRoZWFydGJlYXRfdGltZW91dF9tcxgGIAEoDRIZChFkdWFsX2JpZGlfc3RyZWFtcxgHIAEoCBIpCgl0cmFuc3BvcnQYCCABKA4yFi5nYW1lLnYxLlRyYW5zcG9ydEtpbmQSHQoVcHJlc2VudGF0aW9uX2RlbGF5X21zGAkgASgNEi8KDHN5bmNfcHJvZmlsZRgKIAEoDjIZLmdhbWUudjEuV29ybGRTeW5jUHJvZmlsZRIZChFjcmVhdG9yX3BsYXllcl9pZBgLIAEoCRI5ChR1bnRhbmdsZV92b3RlX2NvbmZpZxgMIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnEjIKDXVudGFuZ2xlX3ZvdGUYDSABKAsyGy5nYW1lLnYxLlVudGFuZ2xlVm90ZVVwZGF0ZSKxAQoEVGljaxIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEikKDHBpZWNlX2RlbHRhcxgEIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZRIkCghob2xkaW5ncxgFIAMoCzISLmdhbWUudjEuSGVsZEdyb3VwEg4KBnJlc3luYxgGIAEoCCL4AQoKUGxheWVyUG9zZRIRCglwbGF5ZXJfaWQYASABKAkSJQoGY3Vyc29yGAIgASgLMhUuZ2FtZS52MS5Nb3Rpb25TYW1wbGUSIwoEaGVsZBgDIAEoCzIVLmdhbWUudjEuTW90aW9uU2FtcGxlEh8KF2hlbGRfYW5jaG9yX3BpZWNlX2luZGV4GAQgASgNEhUKDWhlbGRfZ3JvdXBfaWQYBSABKA0SGwoTaGVsZF9tZW1iZXJfaW5kaWNlcxgGIAMoDRIbChNjdXJzb3JfbW90aW9uX3N0YWxlGAcgASgIEhkKEWhlbGRfbW90aW9uX3N0YWxlGAggASgIIo8BCgtDbGFpbVJlc3VsdBIXCg9jbGllbnRfY2xhaW1faWQYASABKAQSEAoIYWNjZXB0ZWQYAiABKAgSHQoVZ3JhbnRlZF9waWVjZV9pbmRpY2VzGAMgAygNEhwKFGRlbmllZF9waWVjZV9pbmRpY2VzGAQgAygNEhgKEGhvbGRlcl9wbGF5ZXJfaWQYBSABKAkisAEKC01lcmdlUmVzdWx0EhcKD2NsaWVudF9tZXJnZV9pZBgBIAEoBBIQCghhY2NlcHRlZBgCIAEoCBIaChJyZXN1bHRpbmdfZ3JvdXBfaWQYAyABKA0SHAoUbWVtYmVyX3BpZWNlX2luZGljZXMYBCADKA0SJQoFYm9hcmQYBSABKAsyFi5nYW1lLnYxLkJvYXJkU25hcHNob3QSFQoNcmVqZWN0X3JlYXNvbhgGIAEoCSJSCg5QcmVzZW5jZVVwZGF0ZRIkCgdwbGF5ZXJzGAEgAygLMhMuZ2FtZS52MS5QbGF5ZXJJbmZvEhoKEnJlbW92ZWRfcGxheWVyX2lkcxgCIAMoCSKbAgoJR2FtZUV2ZW50EiUKBGtpbmQYASABKA4yFy5nYW1lLnYxLkdhbWVFdmVudC5LaW5kEg8KB21lc3NhZ2UYAiABKAkSHgoWcmVsZWFzZWRfcGllY2VfaW5kaWNlcxgDIAMoDRIlCgVib2FyZBgEIAEoCzIWLmdhbWUudjEuQm9hcmRTbmFwc2hvdCKOAQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASFQoRS0lORF9HQU1FX0VYUElSRUQQARIUChBLSU5EX1JPT01fQ0xPU0VEEAISFgoSS0lORF9GT1JDRV9SRUxFQVNFEAMSGAoUS0lORF9SRVNZTkNfUkVRVUlSRUQQBBIRCg1LSU5EX1VOVEFOR0xFEAUiNQoMSGVhcnRiZWF0QWNrEg0KBW5vbmNlGAEgASgJEhYKDnNlcnZlcl90aW1lX21zGAIgASgDKlcKClN0cmVhbUtpbmQSGwoXU1RSRUFNX0tJTkRfVU5TUEVDSUZJRUQQABIVChFTVFJFQU1fS0lORF9JTlBVVBABEhUKEVNUUkVBTV9LSU5EX1dPUkxEEAIqvgEKDlZpc3VhbFNjZW5hcmlvEh8KG1ZJU1VBTF9TQ0VOQVJJT19VTlNQRUNJRklFRBAAEioKJlZJU1VBTF9TQ0VOQVJJT19QQUNLRVRfTE9TU19GSU5BTF9SRVNUEAESIwofVklTVUFMX1NDRU5BUklPX1NJTl9SRUNPTlNUUlVDVBACEhsKF1ZJU1VBTF9TQ0VOQVJJT19aSUdfWkFHEAMSHQoZVklTVUFMX1NDRU5BUklPX0dSQUJfU0tFVxAEKqUBChNUcmFuc3BvcnRQcmVmZXJlbmNlEiQKIFRSQU5TUE9SVF9QUkVGRVJFTkNFX1VOU1BFQ0lGSUVEEAASJQohVFJBTlNQT1JUX1BSRUZFUkVOQ0VfV0VCVFJBTlNQT1JUEAESIgoeVFJBTlNQT1JUX1BSRUZFUkVOQ0VfV0VCU09DS0VUEAISHQoZVFJBTlNQT1JUX1BSRUZFUkVOQ0VfQVVUTxADKm4KDVRyYW5zcG9ydEtpbmQSHgoaVFJBTlNQT1JUX0tJTkRfVU5TUEVDSUZJRUQQABIfChtUUkFOU1BPUlRfS0lORF9XRUJUUkFOU1BPUlQQARIcChhUUkFOU1BPUlRfS0lORF9XRUJTT0NLRVQQAiq0AQoRVW50YW5nbGVWb3RlUGhhc2USIwofVU5UQU5HTEVfVk9URV9QSEFTRV9VTlNQRUNJRklFRBAAEhwKGFVOVEFOR0xFX1ZPVEVfUEhBU0VfSURMRRABEhwKGFVOVEFOR0xFX1ZPVEVfUEhBU0VfT1BFThACEh4KGlVOVEFOR0xFX1ZPVEVfUEhBU0VfUEFTU0VEEAMSHgoaVU5UQU5HTEVfVk9URV9QSEFTRV9GQUlMRUQQBCqvAQoWVW50YW5nbGVWb3RlUmVzb2x1dGlvbhIoCiRVTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVU5TUEVDSUZJRUQQABIiCh5VTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVEFMTFkQARIkCiBVTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVElNRU9VVBACEiEKHVVOVEFOR0xFX1ZPVEVfUkVTT0xVVElPTl9WRVRPEAMqdQoSVW50YW5nbGVWb3RlQ2hvaWNlEiQKIFVOVEFOR0xFX1ZPVEVfQ0hPSUNFX1VOU1BFQ0lGSUVEEAASHAoYVU5UQU5HTEVfVk9URV9DSE9JQ0VfWUVTEAESGwoXVU5UQU5HTEVfVk9URV9DSE9JQ0VfTk8QAip1ChBXb3JsZFN5bmNQcm9maWxlEiIKHldPUkxEX1NZTkNfUFJPRklMRV9VTlNQRUNJRklFRBAAEh8KG1dPUkxEX1NZTkNfUFJPRklMRV9SRVBBSVJFRBABEhwKGFdPUkxEX1NZTkNfUFJPRklMRV9SRUxBWRACMtgCCgtHYW1lU2Vzc2lvbhJFCgpDcmVhdGVHYW1lEhouZ2FtZS52MS5DcmVhdGVHYW1lUmVxdWVzdBobLmdhbWUudjEuQ3JlYXRlR2FtZVJlc3BvbnNlEjwKB0dldEdhbWUSFy5nYW1lLnYxLkdldEdhbWVSZXF1ZXN0GhguZ2FtZS52MS5HZXRHYW1lUmVzcG9uc2USPwoISm9pbkdhbWUSGC5nYW1lLnYxLkpvaW5HYW1lUmVxdWVzdBoZLmdhbWUudjEuSm9pbkdhbWVSZXNwb25zZRJCCglMZWF2ZUdhbWUSGS5nYW1lLnYxLkxlYXZlR2FtZVJlcXVlc3QaGi5nYW1lLnYxLkxlYXZlR2FtZVJlc3BvbnNlEj8KCFNhdmVHYW1lEhguZ2FtZS52MS5TYXZlR2FtZVJlcXVlc3QaGS5nYW1lLnYxLlNhdmVHYW1lUmVzcG9uc2UyzwEKDEltYWdlUGFsZXR0ZRJLCgxBbmFseXplSW1hZ2USHC5nYW1lLnYxLkFuYWx5emVJbWFnZVJlcXVlc3QaHS5nYW1lLnYxLkFuYWx5emVJbWFnZVJlc3BvbnNlEnIKGUFuYWx5emVBZGFwdGl2ZUJhY2tncm91bmQSKS5nYW1lLnYxLkFuYWx5emVBZGFwdGl2ZUJhY2tncm91bmRSZXF1ZXN0GiouZ2FtZS52MS5BbmFseXplQWRhcHRpdmVCYWNrZ3JvdW5kUmVzcG9uc2UyQgoIR2FtZVN5bmMSNgoEUGxheRIULmdhbWUudjEuU3RyZWFtRnJhbWUaFC5nYW1lLnYxLlN0cmVhbUZyYW1lKAEwAUICUAFiBnByb3RvMw',
+    'CgpnYW1lLnByb3RvEgdnYW1lLnYxIigKE0FuYWx5emVJbWFnZVJlcXVlc3QSEQoJaW1hZ2VfdXJsGAEgASgJIkEKFEFuYWx5emVJbWFnZVJlc3BvbnNlEhMKC3NhbXBsZWRfaGV4GAEgASgJEhQKDGNvbnRyYXN0X2hleBgCIAEoCSKDAQogQW5hbHl6ZUFkYXB0aXZlQmFja2dyb3VuZFJlcXVlc3QSEQoJaW1hZ2VfdXJsGAEgASgJEhMKC2ltYWdlX3dpZHRoGAIgASgNEhQKDGltYWdlX2hlaWdodBgDIAEoDRITCgtwaWVjZV9jb3VudBgEIAEoDRIMCgRzZWVkGAUgASgNIpsBCiFBbmFseXplQWRhcHRpdmVCYWNrZ3JvdW5kUmVzcG9uc2USEgoKYmxvY2tfc2l6ZRgBIAEoDRITCgtpbWFnZV93aWR0aBgCIAEoDRIUCgxpbWFnZV9oZWlnaHQYAyABKA0SEAoIYmxvY2tzX3gYBCABKA0SEAoIYmxvY2tzX3kYBSABKA0SEwoLcmdiYV9iYXNlNjQYBiABKAkirgEKC1N0cmVhbUZyYW1lEiMKBnN0cmVhbRgBIAEoDjITLmdhbWUudjEuU3RyZWFtS2luZBILCgNzZXEYAiABKAQSDwoHdGltZV9tcxgDIAEoAxIpCgZjbGllbnQYCiABKAsyFy5nYW1lLnYxLkNsaWVudEVudmVsb3BlSAASKQoGc2VydmVyGAsgASgLMhcuZ2FtZS52MS5TZXJ2ZXJFbnZlbG9wZUgAQgYKBGJvZHkihwEKDk1vdGlvbkRhdGFncmFtEgsKA3NlcRgBIAEoBBIPCgd0aW1lX21zGAIgASgDEikKBmNsaWVudBgKIAEoCzIXLmdhbWUudjEuQ2xpZW50RW52ZWxvcGVIABIkCgVwb3NlcxgLIAEoCzITLmdhbWUudjEuUG9zZUZhbm91dEgAQgYKBGJvZHkiaQoKUG9zZUZhbm91dBIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEhEKCXBhY2tldF9pZBgEIAEoBCKIAQoLUHV6emxlU2V0dXASEQoJaW1hZ2VfdXJsGAEgASgJEhMKC2ltYWdlX3dpZHRoGAIgASgNEhQKDGltYWdlX2hlaWdodBgDIAEoDRITCgtwaWVjZV9jb3VudBgEIAEoDRIMCgRzZWVkGAUgASgNEhgKEHJvdGF0aW9uX2VuYWJsZWQYBiABKAgixwEKEUNyZWF0ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAkSGQoRY3JlYXRvcl9wbGF5ZXJfaWQYAiABKAkSHAoUY3JlYXRvcl9kaXNwbGF5X25hbWUYAyABKAkSIwoFc2V0dXAYBCABKAsyFC5nYW1lLnYxLlB1enpsZVNldHVwEhEKCXNhdmVfanNvbhgFIAEoCRIwCg92aXN1YWxfc2NlbmFyaW8YBiABKA4yFy5nYW1lLnYxLlZpc3VhbFNjZW5hcmlvIpQBChJDcmVhdGVHYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIjCgVzZXR1cBgCIAEoCzIULmdhbWUudjEuUHV6emxlU2V0dXASFQoNY3JlYXRlZF9hdF9tcxgDIAEoAxIVCg1leHBpcmVzX2F0X21zGAQgASgDEgwKBGNvbHMYBSABKA0SDAoEcm93cxgGIAEoDSIhCg5HZXRHYW1lUmVxdWVzdBIPCgdnYW1lX2lkGAEgASgJIr0BCg9HZXRHYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIjCgVzZXR1cBgCIAEoCzIULmdhbWUudjEuUHV6emxlU2V0dXASFQoNY3JlYXRlZF9hdF9tcxgDIAEoAxIVCg1leHBpcmVzX2F0X21zGAQgASgDEgwKBGNvbHMYBSABKA0SDAoEcm93cxgGIAEoDRIZChFjcmVhdG9yX3BsYXllcl9pZBgHIAEoCRIPCgdleHBpcmVkGAggASgIIoYBCg9Kb2luR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEjkKE3ByZWZlcnJlZF90cmFuc3BvcnQYBCABKA4yHC5nYW1lLnYxLlRyYW5zcG9ydFByZWZlcmVuY2Ui6gIKEEpvaW5HYW1lUmVzcG9uc2USDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSIwoFc2V0dXAYAyABKAsyFC5nYW1lLnYxLlB1enpsZVNldHVwEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRIWCg5zZXJ2ZXJfdGltZV9tcxgGIAEoAxIVCg1leHBpcmVzX2F0X21zGAcgASgDEiUKBWJvYXJkGAggASgLMhYuZ2FtZS52MS5Cb2FyZFNuYXBzaG90EiQKB3BsYXllcnMYCSADKAsyEy5nYW1lLnYxLlBsYXllckluZm8SJAoEcGxheRgKIAEoCzIWLmdhbWUudjEuUGxheUVuZHBvaW50cxI0ChRuZWdvdGlhdGVkX3RyYW5zcG9ydBgLIAEoDjIWLmdhbWUudjEuVHJhbnNwb3J0S2luZBIZChFjcmVhdG9yX3BsYXllcl9pZBgMIAEoCSJCCg1QbGF5RW5kcG9pbnRzEhkKEXdlYnRyYW5zcG9ydF9wYXRoGAEgASgJEhYKDndlYnNvY2tldF9wYXRoGAIgASgJIjYKEExlYXZlR2FtZVJlcXVlc3QSDwoHZ2FtZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkiEwoRTGVhdmVHYW1lUmVzcG9uc2UiNQoPU2F2ZUdhbWVSZXF1ZXN0Eg8KB2dhbWVfaWQYASABKAkSEQoJcGxheWVyX2lkGAIgASgJIjcKEFNhdmVHYW1lUmVzcG9uc2USEQoJc2F2ZV9qc29uGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJIloKClBsYXllckluZm8SEQoJcGxheWVyX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIOCgZvbmxpbmUYAyABKAgSEwoLY29ubmVjdGlvbnMYBCABKA0iqwEKClBpZWNlU3RhdGUSEwoLcGllY2VfaW5kZXgYASABKA0SCwoDeF9xGAIgASgFEgsKA3lfcRgDIAEoBRIQCghncm91cF9pZBgEIAEoDRILCgNyZXYYBSABKA0SEAoIcm90YXRpb24YBiABKA0SHQoVbGFzdF9jb21taXRfcGxheWVyX2lkGAcgASgJEh4KFmNvbm5lY3RlZF9ieV9wbGF5ZXJfaWQYCCABKAkiRwoNQm9hcmRTbmFwc2hvdBIRCglib2FyZF9yZXYYASABKAQSIwoGcGllY2VzGAIgAygLMhMuZ2FtZS52MS5QaWVjZVN0YXRlInwKCUhlbGRHcm91cBIRCglwbGF5ZXJfaWQYASABKAkSGgoSYW5jaG9yX3BpZWNlX2luZGV4GAIgASgNEhAKCGdyb3VwX2lkGAMgASgNEhwKFG1lbWJlcl9waWVjZV9pbmRpY2VzGAQgAygNEhAKCHJvdGF0aW9uGAUgASgNIrcBCgxNb3Rpb25TYW1wbGUSDAoEaGlkZRgBIAEoCBIOCgZhbmNob3IYAiABKAgSEAoIYWJzb2x1dGUYAyABKAgSCwoDeF9xGAQgASgFEgsKA3lfcRgFIAEoBRINCgVkdF9tcxgGIAEoDRIMCgR2eF9xGAcgASgFEgwKBHZ5X3EYCCABKAUSDAoEYXhfcRgJIAEoBRIMCgRheV9xGAogASgFEhYKDmNsaWVudF90aW1lX21zGAsgASgNIo8GCg5DbGllbnRFbnZlbG9wZRIPCgdnYW1lX2lkGAEgASgJEhEKCXBsYXllcl9pZBgCIAEoCRILCgNzZXEYAyABKAQSFgoOY2xpZW50X3RpbWVfbXMYBCABKAMSJwoJaGVhcnRiZWF0GAogASgLMhIuZ2FtZS52MS5IZWFydGJlYXRIABInCgZjdXJzb3IYCyABKAsyFS5nYW1lLnYxLkN1cnNvclVwZGF0ZUgAEiYKBWNsYWltGAwgASgLMhUuZ2FtZS52MS5DbGFpbUNvbnRyb2xIABIqCgdyZWxlYXNlGA0gASgLMhcuZ2FtZS52MS5SZWxlYXNlQ29udHJvbEgAEiYKCW1vdmVfaGVsZBgOIAEoCzIRLmdhbWUudjEuTW92ZUhlbGRIABIlCgVtZXJnZRgPIAEoCzIULmdhbWUudjEuTWVyZ2VHcm91cHNIABInCgZyZW5hbWUYECABKAsyFS5nYW1lLnYxLlJlbmFtZVBsYXllckgAEigKBnJlc3luYxgRIAEoCzIWLmdhbWUudjEuUmVzeW5jUmVxdWVzdEgAEiMKBHBhY2UYEiABKAsyEy5nYW1lLnYxLlN0cmVhbVBhY2VIABIlCgZyb3RhdGUYEyABKAsyEy5nYW1lLnYxLlJvdGF0ZUhlbGRIABI1Cg9taXNzaW5nX3VwZGF0ZXMYFCABKAsyGi5nYW1lLnYxLkdldE1pc3NpbmdVcGRhdGVzSAASNAoQcmVxdWVzdF91bnRhbmdsZRgVIAEoCzIYLmdhbWUudjEuUmVxdWVzdFVudGFuZ2xlSAASNwoSY2FzdF91bnRhbmdsZV92b3RlGBYgASgLMhkuZ2FtZS52MS5DYXN0VW50YW5nbGVWb3RlSAASLgoNdmV0b191bnRhbmdsZRgXIAEoCzIVLmdhbWUudjEuVmV0b1VudGFuZ2xlSAASQgoYc2V0X3VudGFuZ2xlX3ZvdGVfY29uZmlnGBggASgLMh4uZ2FtZS52MS5TZXRVbnRhbmdsZVZvdGVDb25maWdIAEIGCgRib2R5IhEKD1JlcXVlc3RVbnRhbmdsZSIjChBDYXN0VW50YW5nbGVWb3RlEg8KB2FwcHJvdmUYASABKAgiHwoMVmV0b1VudGFuZ2xlEg8KB2FwcHJvdmUYASABKAgiRAoVU2V0VW50YW5nbGVWb3RlQ29uZmlnEisKBmNvbmZpZxgBIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnIkIKElVudGFuZ2xlVm90ZUNvbmZpZxIYChBhcHByb3ZhbF9wZXJjZW50GAEgASgNEhIKCnRpbWVvdXRfbXMYAiABKA0iPQoNUmVzeW5jUmVxdWVzdBIUCgxsYXN0X3RpY2tfaWQYASABKAQSFgoObGFzdF9ib2FyZF9yZXYYAiABKAQijgEKEUdldE1pc3NpbmdVcGRhdGVzEhkKEW1pc3NpbmdfdXBkYXRlX2lkGAEgASgJEh4KFmxhdGVzdF9yZWNlaXZlZF9wYWNrZXQYAiABKAQSFwoPbWlzc2luZ19wYWNrZXRzGAMgAygEEiUKHWVhcmxpZXN0X3VuaW50ZXJydXB0ZWRfcGFja2V0GAQgASgEIikKClN0cmVhbVBhY2USGwoTYnVmZmVyZWRfdGlja19jb3VudBgBIAEoDSIaCglIZWFydGJlYXQSDQoFbm9uY2UYASABKAkiNQoMQ3Vyc29yVXBkYXRlEiUKBm1vdGlvbhgBIAEoCzIVLmdhbWUudjEuTW90aW9uU2FtcGxlIloKDENsYWltQ29udHJvbBIVCg1waWVjZV9pbmRpY2VzGAEgAygNEhoKEmFuY2hvcl9waWVjZV9pbmRleBgCIAEoDRIXCg9jbGllbnRfY2xhaW1faWQYAyABKAQiUQoOUmVsZWFzZUNvbnRyb2wSFQoNcGllY2VfaW5kaWNlcxgBIAMoDRIoCgtmaW5hbF9wb3NlcxgCIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZSJ9CghNb3ZlSGVsZBIaChJhbmNob3JfcGllY2VfaW5kZXgYASABKA0SEAoIZ3JvdXBfaWQYAiABKA0SHAoUbWVtYmVyX3BpZWNlX2luZGljZXMYAyADKA0SJQoGbW90aW9uGAQgASgLMhUuZ2FtZS52MS5Nb3Rpb25TYW1wbGUizAEKC01lcmdlR3JvdXBzEhcKD21vdmluZ19ncm91cF9pZBgBIAEoDRIXCg90YXJnZXRfZ3JvdXBfaWQYAiABKA0SHQoVbW92aW5nX21lbWJlcl9pbmRpY2VzGAMgAygNEh0KFXRhcmdldF9tZW1iZXJfaW5kaWNlcxgEIAMoDRIZChFtb3ZpbmdfYW5jaG9yX3hfcRgFIAEoBRIZChFtb3ZpbmdfYW5jaG9yX3lfcRgGIAEoBRIXCg9jbGllbnRfbWVyZ2VfaWQYByABKAQiUQoKUm90YXRlSGVsZBIaChJhbmNob3JfcGllY2VfaW5kZXgYASABKA0SEAoIZ3JvdXBfaWQYAiABKA0SFQoNcXVhcnRlcl90dXJucxgDIAEoDSIkCgxSZW5hbWVQbGF5ZXISFAoMZGlzcGxheV9uYW1lGAEgASgJIqsECg5TZXJ2ZXJFbnZlbG9wZRIPCgdnYW1lX2lkGAEgASgJEgsKA3NlcRgCIAEoBBIWCg5zZXJ2ZXJfdGltZV9tcxgDIAEoAxIaChJzZXNzaW9uX2VsYXBzZWRfbXMYBCABKAMSIwoHd2VsY29tZRgKIAEoCzIQLmdhbWUudjEuV2VsY29tZUgAEh0KBHRpY2sYCyABKAsyDS5nYW1lLnYxLlRpY2tIABIsCgxjbGFpbV9yZXN1bHQYDCABKAsyFC5nYW1lLnYxLkNsYWltUmVzdWx0SAASLAoMbWVyZ2VfcmVzdWx0GA0gASgLMhQuZ2FtZS52MS5NZXJnZVJlc3VsdEgAEisKCHByZXNlbmNlGA4gASgLMhcuZ2FtZS52MS5QcmVzZW5jZVVwZGF0ZUgAEigKCmdhbWVfZXZlbnQYDyABKAsyEi5nYW1lLnYxLkdhbWVFdmVudEgAEi4KDWhlYXJ0YmVhdF9hY2sYECABKAsyFS5nYW1lLnYxLkhlYXJ0YmVhdEFja0gAEi4KDXBvc2Vfc25hcHNob3QYEyABKAsyFS5nYW1lLnYxLlBvc2VTbmFwc2hvdEgAEjIKD21pc3NpbmdfdXBkYXRlcxgUIAEoCzIXLmdhbWUudjEuTWlzc2luZ1VwZGF0ZXNIABI0Cg11bnRhbmdsZV92b3RlGBUgASgLMhsuZ2FtZS52MS5VbnRhbmdsZVZvdGVVcGRhdGVIAEIGCgRib2R5IjgKElVudGFuZ2xlVm90ZUJhbGxvdBIRCglwbGF5ZXJfaWQYASABKAkSDwoHYXBwcm92ZRgCIAEoCCJlCg1VbnRhbmdsZVZvdGVyEhEKCXBsYXllcl9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSKwoGY2hvaWNlGAMgASgOMhsuZ2FtZS52MS5VbnRhbmdsZVZvdGVDaG9pY2UihAMKElVudGFuZ2xlVm90ZVVwZGF0ZRIpCgVwaGFzZRgBIAEoDjIaLmdhbWUudjEuVW50YW5nbGVWb3RlUGhhc2USEgoKcmVxdWVzdF9pZBgCIAEoCRIbChNpbml0aWF0b3JfcGxheWVyX2lkGAMgASgJEiwKB2JhbGxvdHMYBCADKAsyGy5nYW1lLnYxLlVudGFuZ2xlVm90ZUJhbGxvdBIWCg5lbGlnaWJsZV9jb3VudBgFIAEoDRISCgp5ZXNfbmVlZGVkGAYgASgNEisKBmNvbmZpZxgHIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnEhkKEWNyZWF0b3JfcGxheWVyX2lkGAggASgJEhMKC2RlYWRsaW5lX21zGAkgASgDEjMKCnJlc29sdXRpb24YCiABKA4yHy5nYW1lLnYxLlVudGFuZ2xlVm90ZVJlc29sdXRpb24SJgoGdm90ZXJzGAsgAygLMhYuZ2FtZS52MS5VbnRhbmdsZVZvdGVyImkKDk1pc3NpbmdVcGRhdGVzEhkKEW1pc3NpbmdfdXBkYXRlX2lkGAEgASgJEhYKDmhlYWRfcGFja2V0X2lkGAIgASgEEiQKB3BsYXllcnMYAyADKAsyEy5nYW1lLnYxLlBsYXllclBvc2UiuwEKDFBvc2VTbmFwc2hvdBIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEhYKDnNlcnZlcl90aW1lX21zGAQgASgDEiMKBnBpZWNlcxgFIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZRIkCghob2xkaW5ncxgGIAMoCzISLmdhbWUudjEuSGVsZEdyb3VwIt4DCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRIlCgVib2FyZBgCIAEoCzIWLmdhbWUudjEuQm9hcmRTbmFwc2hvdBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJJbmZvEiQKCGhvbGRpbmdzGAQgAygLMhIuZ2FtZS52MS5IZWxkR3JvdXASDwoHdGlja19oehgFIAEoDRIcChRoZWFydGJlYXRfdGltZW91dF9tcxgGIAEoDRIZChFkdWFsX2JpZGlfc3RyZWFtcxgHIAEoCBIpCgl0cmFuc3BvcnQYCCABKA4yFi5nYW1lLnYxLlRyYW5zcG9ydEtpbmQSHQoVcHJlc2VudGF0aW9uX2RlbGF5X21zGAkgASgNEi8KDHN5bmNfcHJvZmlsZRgKIAEoDjIZLmdhbWUudjEuV29ybGRTeW5jUHJvZmlsZRIZChFjcmVhdG9yX3BsYXllcl9pZBgLIAEoCRI5ChR1bnRhbmdsZV92b3RlX2NvbmZpZxgMIAEoCzIbLmdhbWUudjEuVW50YW5nbGVWb3RlQ29uZmlnEjIKDXVudGFuZ2xlX3ZvdGUYDSABKAsyGy5nYW1lLnYxLlVudGFuZ2xlVm90ZVVwZGF0ZSKxAQoEVGljaxIPCgd0aWNrX2lkGAEgASgEEhEKCWJvYXJkX3JldhgCIAEoBBIkCgdwbGF5ZXJzGAMgAygLMhMuZ2FtZS52MS5QbGF5ZXJQb3NlEikKDHBpZWNlX2RlbHRhcxgEIAMoCzITLmdhbWUudjEuUGllY2VTdGF0ZRIkCghob2xkaW5ncxgFIAMoCzISLmdhbWUudjEuSGVsZEdyb3VwEg4KBnJlc3luYxgGIAEoCCL4AQoKUGxheWVyUG9zZRIRCglwbGF5ZXJfaWQYASABKAkSJQoGY3Vyc29yGAIgASgLMhUuZ2FtZS52MS5Nb3Rpb25TYW1wbGUSIwoEaGVsZBgDIAEoCzIVLmdhbWUudjEuTW90aW9uU2FtcGxlEh8KF2hlbGRfYW5jaG9yX3BpZWNlX2luZGV4GAQgASgNEhUKDWhlbGRfZ3JvdXBfaWQYBSABKA0SGwoTaGVsZF9tZW1iZXJfaW5kaWNlcxgGIAMoDRIbChNjdXJzb3JfbW90aW9uX3N0YWxlGAcgASgIEhkKEWhlbGRfbW90aW9uX3N0YWxlGAggASgIIo8BCgtDbGFpbVJlc3VsdBIXCg9jbGllbnRfY2xhaW1faWQYASABKAQSEAoIYWNjZXB0ZWQYAiABKAgSHQoVZ3JhbnRlZF9waWVjZV9pbmRpY2VzGAMgAygNEhwKFGRlbmllZF9waWVjZV9pbmRpY2VzGAQgAygNEhgKEGhvbGRlcl9wbGF5ZXJfaWQYBSABKAkisAEKC01lcmdlUmVzdWx0EhcKD2NsaWVudF9tZXJnZV9pZBgBIAEoBBIQCghhY2NlcHRlZBgCIAEoCBIaChJyZXN1bHRpbmdfZ3JvdXBfaWQYAyABKA0SHAoUbWVtYmVyX3BpZWNlX2luZGljZXMYBCADKA0SJQoFYm9hcmQYBSABKAsyFi5nYW1lLnYxLkJvYXJkU25hcHNob3QSFQoNcmVqZWN0X3JlYXNvbhgGIAEoCSJSCg5QcmVzZW5jZVVwZGF0ZRIkCgdwbGF5ZXJzGAEgAygLMhMuZ2FtZS52MS5QbGF5ZXJJbmZvEhoKEnJlbW92ZWRfcGxheWVyX2lkcxgCIAMoCSKbAgoJR2FtZUV2ZW50EiUKBGtpbmQYASABKA4yFy5nYW1lLnYxLkdhbWVFdmVudC5LaW5kEg8KB21lc3NhZ2UYAiABKAkSHgoWcmVsZWFzZWRfcGllY2VfaW5kaWNlcxgDIAMoDRIlCgVib2FyZBgEIAEoCzIWLmdhbWUudjEuQm9hcmRTbmFwc2hvdCKOAQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASFQoRS0lORF9HQU1FX0VYUElSRUQQARIUChBLSU5EX1JPT01fQ0xPU0VEEAISFgoSS0lORF9GT1JDRV9SRUxFQVNFEAMSGAoUS0lORF9SRVNZTkNfUkVRVUlSRUQQBBIRCg1LSU5EX1VOVEFOR0xFEAUiNQoMSGVhcnRiZWF0QWNrEg0KBW5vbmNlGAEgASgJEhYKDnNlcnZlcl90aW1lX21zGAIgASgDKlcKClN0cmVhbUtpbmQSGwoXU1RSRUFNX0tJTkRfVU5TUEVDSUZJRUQQABIVChFTVFJFQU1fS0lORF9JTlBVVBABEhUKEVNUUkVBTV9LSU5EX1dPUkxEEAIqvgEKDlZpc3VhbFNjZW5hcmlvEh8KG1ZJU1VBTF9TQ0VOQVJJT19VTlNQRUNJRklFRBAAEioKJlZJU1VBTF9TQ0VOQVJJT19QQUNLRVRfTE9TU19GSU5BTF9SRVNUEAESIwofVklTVUFMX1NDRU5BUklPX1NJTl9SRUNPTlNUUlVDVBACEhsKF1ZJU1VBTF9TQ0VOQVJJT19aSUdfWkFHEAMSHQoZVklTVUFMX1NDRU5BUklPX0dSQUJfU0tFVxAEKqUBChNUcmFuc3BvcnRQcmVmZXJlbmNlEiQKIFRSQU5TUE9SVF9QUkVGRVJFTkNFX1VOU1BFQ0lGSUVEEAASJQohVFJBTlNQT1JUX1BSRUZFUkVOQ0VfV0VCVFJBTlNQT1JUEAESIgoeVFJBTlNQT1JUX1BSRUZFUkVOQ0VfV0VCU09DS0VUEAISHQoZVFJBTlNQT1JUX1BSRUZFUkVOQ0VfQVVUTxADKm4KDVRyYW5zcG9ydEtpbmQSHgoaVFJBTlNQT1JUX0tJTkRfVU5TUEVDSUZJRUQQABIfChtUUkFOU1BPUlRfS0lORF9XRUJUUkFOU1BPUlQQARIcChhUUkFOU1BPUlRfS0lORF9XRUJTT0NLRVQQAiq0AQoRVW50YW5nbGVWb3RlUGhhc2USIwofVU5UQU5HTEVfVk9URV9QSEFTRV9VTlNQRUNJRklFRBAAEhwKGFVOVEFOR0xFX1ZPVEVfUEhBU0VfSURMRRABEhwKGFVOVEFOR0xFX1ZPVEVfUEhBU0VfT1BFThACEh4KGlVOVEFOR0xFX1ZPVEVfUEhBU0VfUEFTU0VEEAMSHgoaVU5UQU5HTEVfVk9URV9QSEFTRV9GQUlMRUQQBCqvAQoWVW50YW5nbGVWb3RlUmVzb2x1dGlvbhIoCiRVTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVU5TUEVDSUZJRUQQABIiCh5VTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVEFMTFkQARIkCiBVTlRBTkdMRV9WT1RFX1JFU09MVVRJT05fVElNRU9VVBACEiEKHVVOVEFOR0xFX1ZPVEVfUkVTT0xVVElPTl9WRVRPEAMqdQoSVW50YW5nbGVWb3RlQ2hvaWNlEiQKIFVOVEFOR0xFX1ZPVEVfQ0hPSUNFX1VOU1BFQ0lGSUVEEAASHAoYVU5UQU5HTEVfVk9URV9DSE9JQ0VfWUVTEAESGwoXVU5UQU5HTEVfVk9URV9DSE9JQ0VfTk8QAip1ChBXb3JsZFN5bmNQcm9maWxlEiIKHldPUkxEX1NZTkNfUFJPRklMRV9VTlNQRUNJRklFRBAAEh8KG1dPUkxEX1NZTkNfUFJPRklMRV9SRVBBSVJFRBABEhwKGFdPUkxEX1NZTkNfUFJPRklMRV9SRUxBWRACMtgCCgtHYW1lU2Vzc2lvbhJFCgpDcmVhdGVHYW1lEhouZ2FtZS52MS5DcmVhdGVHYW1lUmVxdWVzdBobLmdhbWUudjEuQ3JlYXRlR2FtZVJlc3BvbnNlEjwKB0dldEdhbWUSFy5nYW1lLnYxLkdldEdhbWVSZXF1ZXN0GhguZ2FtZS52MS5HZXRHYW1lUmVzcG9uc2USPwoISm9pbkdhbWUSGC5nYW1lLnYxLkpvaW5HYW1lUmVxdWVzdBoZLmdhbWUudjEuSm9pbkdhbWVSZXNwb25zZRJCCglMZWF2ZUdhbWUSGS5nYW1lLnYxLkxlYXZlR2FtZVJlcXVlc3QaGi5nYW1lLnYxLkxlYXZlR2FtZVJlc3BvbnNlEj8KCFNhdmVHYW1lEhguZ2FtZS52MS5TYXZlR2FtZVJlcXVlc3QaGS5nYW1lLnYxLlNhdmVHYW1lUmVzcG9uc2UyzwEKDEltYWdlUGFsZXR0ZRJLCgxBbmFseXplSW1hZ2USHC5nYW1lLnYxLkFuYWx5emVJbWFnZVJlcXVlc3QaHS5nYW1lLnYxLkFuYWx5emVJbWFnZVJlc3BvbnNlEnIKGUFuYWx5emVBZGFwdGl2ZUJhY2tncm91bmQSKS5nYW1lLnYxLkFuYWx5emVBZGFwdGl2ZUJhY2tncm91bmRSZXF1ZXN0GiouZ2FtZS52MS5BbmFseXplQWRhcHRpdmVCYWNrZ3JvdW5kUmVzcG9uc2UyQgoIR2FtZVN5bmMSNgoEUGxheRIULmdhbWUudjEuU3RyZWFtRnJhbWUaFC5nYW1lLnYxLlN0cmVhbUZyYW1lKAEwAUICUAFiBnByb3RvMw',
   )
 
 /**
@@ -91,11 +91,15 @@ export type AnalyzeAdaptiveBackgroundRequest =
     imageHeight: number
 
     /**
+     * Ignored. Kept so older clients can keep sending the puzzle identity.
+     *
      * @generated from field: uint32 piece_count = 4;
      */
     pieceCount: number
 
     /**
+     * Ignored. Kept so older clients can keep sending the puzzle identity.
+     *
      * @generated from field: uint32 seed = 5;
      */
     seed: number
@@ -108,58 +112,6 @@ export type AnalyzeAdaptiveBackgroundRequest =
 export const AnalyzeAdaptiveBackgroundRequestSchema: GenMessage<AnalyzeAdaptiveBackgroundRequest> =
   /*@__PURE__*/
   messageDesc(file_game, 2)
-
-/**
- * @generated from message game.v1.AdaptivePieceHalo
- */
-export type AdaptivePieceHalo = Message<'game.v1.AdaptivePieceHalo'> & {
-  /**
-   * @generated from field: uint32 col = 1;
-   */
-  col: number
-
-  /**
-   * @generated from field: uint32 row = 2;
-   */
-  row: number
-
-  /**
-   * Block origin in assembled-image space. May be negative.
-   *
-   * @generated from field: int32 origin_x = 3;
-   */
-  originX: number
-
-  /**
-   * @generated from field: int32 origin_y = 4;
-   */
-  originY: number
-
-  /**
-   * @generated from field: uint32 width = 5;
-   */
-  width: number
-
-  /**
-   * @generated from field: uint32 height = 6;
-   */
-  height: number
-
-  /**
-   * Packed RGBA, row-major, width*height*4 bytes, standard base64.
-   *
-   * @generated from field: string rgba_base64 = 7;
-   */
-  rgbaBase64: string
-}
-
-/**
- * Describes the message game.v1.AdaptivePieceHalo.
- * Use `create(AdaptivePieceHaloSchema)` to create a new message.
- */
-export const AdaptivePieceHaloSchema: GenMessage<AdaptivePieceHalo> =
-  /*@__PURE__*/
-  messageDesc(file_game, 3)
 
 /**
  * @generated from message game.v1.AnalyzeAdaptiveBackgroundResponse
@@ -182,29 +134,22 @@ export type AnalyzeAdaptiveBackgroundResponse =
     imageHeight: number
 
     /**
-     * @generated from field: uint32 cols = 4;
+     * @generated from field: uint32 blocks_x = 4;
      */
-    cols: number
+    blocksX: number
 
     /**
-     * @generated from field: uint32 rows = 5;
+     * @generated from field: uint32 blocks_y = 5;
      */
-    rows: number
+    blocksY: number
 
     /**
-     * @generated from field: double cell_w = 6;
+     * Packed RGBA, row-major, blocks_x*blocks_y*4 bytes, standard base64.
+     * Alpha 0 marks a fully transparent block.
+     *
+     * @generated from field: string rgba_base64 = 6;
      */
-    cellW: number
-
-    /**
-     * @generated from field: double cell_h = 7;
-     */
-    cellH: number
-
-    /**
-     * @generated from field: repeated game.v1.AdaptivePieceHalo pieces = 8;
-     */
-    pieces: AdaptivePieceHalo[]
+    rgbaBase64: string
   }
 
 /**
@@ -213,7 +158,7 @@ export type AnalyzeAdaptiveBackgroundResponse =
  */
 export const AnalyzeAdaptiveBackgroundResponseSchema: GenMessage<AnalyzeAdaptiveBackgroundResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 4)
+  messageDesc(file_game, 3)
 
 /**
  * Length-prefixed unit on every reliable play stream (WT bidi or WebSocket).
@@ -263,7 +208,7 @@ export type StreamFrame = Message<'game.v1.StreamFrame'> & {
  */
 export const StreamFrameSchema: GenMessage<StreamFrame> =
   /*@__PURE__*/
-  messageDesc(file_game, 5)
+  messageDesc(file_game, 4)
 
 /**
  * One unreliable WebTransport datagram. No length prefix.
@@ -314,7 +259,7 @@ export type MotionDatagram = Message<'game.v1.MotionDatagram'> & {
  */
 export const MotionDatagramSchema: GenMessage<MotionDatagram> =
   /*@__PURE__*/
-  messageDesc(file_game, 6)
+  messageDesc(file_game, 5)
 
 /**
  * Server→client live pointers.
@@ -354,7 +299,7 @@ export type PoseFanout = Message<'game.v1.PoseFanout'> & {
  */
 export const PoseFanoutSchema: GenMessage<PoseFanout> =
   /*@__PURE__*/
-  messageDesc(file_game, 7)
+  messageDesc(file_game, 6)
 
 /**
  * @generated from message game.v1.PuzzleSetup
@@ -404,7 +349,7 @@ export type PuzzleSetup = Message<'game.v1.PuzzleSetup'> & {
  */
 export const PuzzleSetupSchema: GenMessage<PuzzleSetup> =
   /*@__PURE__*/
-  messageDesc(file_game, 8)
+  messageDesc(file_game, 7)
 
 /**
  * @generated from message game.v1.CreateGameRequest
@@ -482,7 +427,7 @@ export type CreateGameRequest = Message<'game.v1.CreateGameRequest'> & {
  */
 export const CreateGameRequestSchema: GenMessage<CreateGameRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 9)
+  messageDesc(file_game, 8)
 
 /**
  * @generated from message game.v1.CreateGameResponse
@@ -527,7 +472,7 @@ export type CreateGameResponse = Message<'game.v1.CreateGameResponse'> & {
  */
 export const CreateGameResponseSchema: GenMessage<CreateGameResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 10)
+  messageDesc(file_game, 9)
 
 /**
  * @generated from message game.v1.GetGameRequest
@@ -545,7 +490,7 @@ export type GetGameRequest = Message<'game.v1.GetGameRequest'> & {
  */
 export const GetGameRequestSchema: GenMessage<GetGameRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 11)
+  messageDesc(file_game, 10)
 
 /**
  * @generated from message game.v1.GetGameResponse
@@ -598,7 +543,7 @@ export type GetGameResponse = Message<'game.v1.GetGameResponse'> & {
  */
 export const GetGameResponseSchema: GenMessage<GetGameResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 12)
+  messageDesc(file_game, 11)
 
 /**
  * @generated from message game.v1.JoinGameRequest
@@ -634,7 +579,7 @@ export type JoinGameRequest = Message<'game.v1.JoinGameRequest'> & {
  */
 export const JoinGameRequestSchema: GenMessage<JoinGameRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 13)
+  messageDesc(file_game, 12)
 
 /**
  * @generated from message game.v1.JoinGameResponse
@@ -715,7 +660,7 @@ export type JoinGameResponse = Message<'game.v1.JoinGameResponse'> & {
  */
 export const JoinGameResponseSchema: GenMessage<JoinGameResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 14)
+  messageDesc(file_game, 13)
 
 /**
  * Play dial targets after JoinGame.
@@ -758,7 +703,7 @@ export type PlayEndpoints = Message<'game.v1.PlayEndpoints'> & {
  */
 export const PlayEndpointsSchema: GenMessage<PlayEndpoints> =
   /*@__PURE__*/
-  messageDesc(file_game, 15)
+  messageDesc(file_game, 14)
 
 /**
  * @generated from message game.v1.LeaveGameRequest
@@ -781,7 +726,7 @@ export type LeaveGameRequest = Message<'game.v1.LeaveGameRequest'> & {
  */
 export const LeaveGameRequestSchema: GenMessage<LeaveGameRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 16)
+  messageDesc(file_game, 15)
 
 /**
  * @generated from message game.v1.LeaveGameResponse
@@ -794,7 +739,7 @@ export type LeaveGameResponse = Message<'game.v1.LeaveGameResponse'> & {}
  */
 export const LeaveGameResponseSchema: GenMessage<LeaveGameResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 17)
+  messageDesc(file_game, 16)
 
 /**
  * @generated from message game.v1.SaveGameRequest
@@ -817,7 +762,7 @@ export type SaveGameRequest = Message<'game.v1.SaveGameRequest'> & {
  */
 export const SaveGameRequestSchema: GenMessage<SaveGameRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 18)
+  messageDesc(file_game, 17)
 
 /**
  * @generated from message game.v1.SaveGameResponse
@@ -844,7 +789,7 @@ export type SaveGameResponse = Message<'game.v1.SaveGameResponse'> & {
  */
 export const SaveGameResponseSchema: GenMessage<SaveGameResponse> =
   /*@__PURE__*/
-  messageDesc(file_game, 19)
+  messageDesc(file_game, 18)
 
 /**
  * @generated from message game.v1.PlayerInfo
@@ -880,7 +825,7 @@ export type PlayerInfo = Message<'game.v1.PlayerInfo'> & {
  */
 export const PlayerInfoSchema: GenMessage<PlayerInfo> =
   /*@__PURE__*/
-  messageDesc(file_game, 20)
+  messageDesc(file_game, 19)
 
 /**
  * @generated from message game.v1.PieceState
@@ -945,7 +890,7 @@ export type PieceState = Message<'game.v1.PieceState'> & {
  */
 export const PieceStateSchema: GenMessage<PieceState> =
   /*@__PURE__*/
-  messageDesc(file_game, 21)
+  messageDesc(file_game, 20)
 
 /**
  * @generated from message game.v1.BoardSnapshot
@@ -968,7 +913,7 @@ export type BoardSnapshot = Message<'game.v1.BoardSnapshot'> & {
  */
 export const BoardSnapshotSchema: GenMessage<BoardSnapshot> =
   /*@__PURE__*/
-  messageDesc(file_game, 22)
+  messageDesc(file_game, 21)
 
 /**
  * @generated from message game.v1.HeldGroup
@@ -1008,7 +953,7 @@ export type HeldGroup = Message<'game.v1.HeldGroup'> & {
  */
 export const HeldGroupSchema: GenMessage<HeldGroup> =
   /*@__PURE__*/
-  messageDesc(file_game, 23)
+  messageDesc(file_game, 22)
 
 /**
  * Shared knot for CursorUpdate / MoveHeld (client→server) and Tick poses
@@ -1106,7 +1051,7 @@ export type MotionSample = Message<'game.v1.MotionSample'> & {
  */
 export const MotionSampleSchema: GenMessage<MotionSample> =
   /*@__PURE__*/
-  messageDesc(file_game, 24)
+  messageDesc(file_game, 23)
 
 /**
  * @generated from message game.v1.ClientEnvelope
@@ -1253,14 +1198,16 @@ export type ClientEnvelope = Message<'game.v1.ClientEnvelope'> & {
  */
 export const ClientEnvelopeSchema: GenMessage<ClientEnvelope> =
   /*@__PURE__*/
-  messageDesc(file_game, 25)
+  messageDesc(file_game, 24)
 
 /**
- * Ask the room to start an untangle vote. Ignored while a vote is already
- * open, or when the sender is not an online player. The initiator is counted
- * as a yes vote. When the room has one eligible voter, the vote resolves at
- * once. Eligible voters are online human players (scripted scenario bots do
- * not vote).
+ * Ask the room to start an untangle vote. While a vote is already open this
+ * resends the current UntangleVoteUpdate instead of starting another vote, so
+ * a caller that missed the first broadcast still gets the dialog. Ignored
+ * when the sender is not an online player. The initiator is counted as a yes
+ * vote. When the room has one eligible voter, the vote resolves at once.
+ * Eligible voters are online human players (scripted scenario bots do not
+ * vote).
  *
  * @generated from message game.v1.RequestUntangle
  */
@@ -1272,7 +1219,7 @@ export type RequestUntangle = Message<'game.v1.RequestUntangle'> & {}
  */
 export const RequestUntangleSchema: GenMessage<RequestUntangle> =
   /*@__PURE__*/
-  messageDesc(file_game, 26)
+  messageDesc(file_game, 25)
 
 /**
  * Yes or no on the open untangle vote. A later cast from the same player
@@ -1293,7 +1240,7 @@ export type CastUntangleVote = Message<'game.v1.CastUntangleVote'> & {
  */
 export const CastUntangleVoteSchema: GenMessage<CastUntangleVote> =
   /*@__PURE__*/
-  messageDesc(file_game, 27)
+  messageDesc(file_game, 26)
 
 /**
  * Creator-only. Ends the open vote immediately: approve=true applies untangle,
@@ -1314,7 +1261,7 @@ export type VetoUntangle = Message<'game.v1.VetoUntangle'> & {
  */
 export const VetoUntangleSchema: GenMessage<VetoUntangle> =
   /*@__PURE__*/
-  messageDesc(file_game, 28)
+  messageDesc(file_game, 27)
 
 /**
  * Creator-only. Updates the room's untangle vote rules. approval_percent is
@@ -1336,7 +1283,7 @@ export type SetUntangleVoteConfig = Message<'game.v1.SetUntangleVoteConfig'> & {
  */
 export const SetUntangleVoteConfigSchema: GenMessage<SetUntangleVoteConfig> =
   /*@__PURE__*/
-  messageDesc(file_game, 29)
+  messageDesc(file_game, 28)
 
 /**
  * Room rules for untangle votes. Defaults: approval_percent=80, timeout_ms=60000.
@@ -1367,7 +1314,7 @@ export type UntangleVoteConfig = Message<'game.v1.UntangleVoteConfig'> & {
  */
 export const UntangleVoteConfigSchema: GenMessage<UntangleVoteConfig> =
   /*@__PURE__*/
-  messageDesc(file_game, 30)
+  messageDesc(file_game, 29)
 
 /**
  * Ask server for an immediate PoseSnapshot on the world stream and the next Tick
@@ -1393,7 +1340,7 @@ export type ResyncRequest = Message<'game.v1.ResyncRequest'> & {
  */
 export const ResyncRequestSchema: GenMessage<ResyncRequest> =
   /*@__PURE__*/
-  messageDesc(file_game, 31)
+  messageDesc(file_game, 30)
 
 /**
  * Reliable world-stream uplink. Current poses for players whose latest
@@ -1435,7 +1382,7 @@ export type GetMissingUpdates = Message<'game.v1.GetMissingUpdates'> & {
  */
 export const GetMissingUpdatesSchema: GenMessage<GetMissingUpdates> =
   /*@__PURE__*/
-  messageDesc(file_game, 32)
+  messageDesc(file_game, 31)
 
 /**
  * Optional backpressure hint on the world stream (client display buffer depth).
@@ -1455,7 +1402,7 @@ export type StreamPace = Message<'game.v1.StreamPace'> & {
  */
 export const StreamPaceSchema: GenMessage<StreamPace> =
   /*@__PURE__*/
-  messageDesc(file_game, 33)
+  messageDesc(file_game, 32)
 
 /**
  * @generated from message game.v1.Heartbeat
@@ -1475,7 +1422,7 @@ export type Heartbeat = Message<'game.v1.Heartbeat'> & {
  */
 export const HeartbeatSchema: GenMessage<Heartbeat> =
   /*@__PURE__*/
-  messageDesc(file_game, 34)
+  messageDesc(file_game, 33)
 
 /**
  * Pointer sample. WebTransport: MotionDatagram. WebSocket: input StreamFrame.
@@ -1496,7 +1443,7 @@ export type CursorUpdate = Message<'game.v1.CursorUpdate'> & {
  */
 export const CursorUpdateSchema: GenMessage<CursorUpdate> =
   /*@__PURE__*/
-  messageDesc(file_game, 35)
+  messageDesc(file_game, 34)
 
 /**
  * First-come-first-served. Server grants a subset (possibly empty).
@@ -1528,7 +1475,7 @@ export type ClaimControl = Message<'game.v1.ClaimControl'> & {
  */
 export const ClaimControlSchema: GenMessage<ClaimControl> =
   /*@__PURE__*/
-  messageDesc(file_game, 36)
+  messageDesc(file_game, 35)
 
 /**
  * @generated from message game.v1.ReleaseControl
@@ -1557,7 +1504,7 @@ export type ReleaseControl = Message<'game.v1.ReleaseControl'> & {
  */
 export const ReleaseControlSchema: GenMessage<ReleaseControl> =
   /*@__PURE__*/
-  messageDesc(file_game, 37)
+  messageDesc(file_game, 36)
 
 /**
  * Held-group pointer sample, same transport split as CursorUpdate.
@@ -1594,7 +1541,7 @@ export type MoveHeld = Message<'game.v1.MoveHeld'> & {
  */
 export const MoveHeldSchema: GenMessage<MoveHeld> =
   /*@__PURE__*/
-  messageDesc(file_game, 38)
+  messageDesc(file_game, 37)
 
 /**
  * Join one held group (or free group) onto another. The room applies one
@@ -1661,7 +1608,7 @@ export type MergeGroups = Message<'game.v1.MergeGroups'> & {
  */
 export const MergeGroupsSchema: GenMessage<MergeGroups> =
   /*@__PURE__*/
-  messageDesc(file_game, 39)
+  messageDesc(file_game, 38)
 
 /**
  * Turn a group the sender holds by clockwise quarter turns about one of its
@@ -1708,7 +1655,7 @@ export type RotateHeld = Message<'game.v1.RotateHeld'> & {
  */
 export const RotateHeldSchema: GenMessage<RotateHeld> =
   /*@__PURE__*/
-  messageDesc(file_game, 40)
+  messageDesc(file_game, 39)
 
 /**
  * @generated from message game.v1.RenamePlayer
@@ -1726,7 +1673,7 @@ export type RenamePlayer = Message<'game.v1.RenamePlayer'> & {
  */
 export const RenamePlayerSchema: GenMessage<RenamePlayer> =
   /*@__PURE__*/
-  messageDesc(file_game, 41)
+  messageDesc(file_game, 40)
 
 /**
  * @generated from message game.v1.ServerEnvelope
@@ -1847,7 +1794,7 @@ export type ServerEnvelope = Message<'game.v1.ServerEnvelope'> & {
  */
 export const ServerEnvelopeSchema: GenMessage<ServerEnvelope> =
   /*@__PURE__*/
-  messageDesc(file_game, 42)
+  messageDesc(file_game, 41)
 
 /**
  * @generated from message game.v1.UntangleVoteBallot
@@ -1870,7 +1817,7 @@ export type UntangleVoteBallot = Message<'game.v1.UntangleVoteBallot'> & {
  */
 export const UntangleVoteBallotSchema: GenMessage<UntangleVoteBallot> =
   /*@__PURE__*/
-  messageDesc(file_game, 43)
+  messageDesc(file_game, 42)
 
 /**
  * @generated from message game.v1.UntangleVoter
@@ -1898,7 +1845,7 @@ export type UntangleVoter = Message<'game.v1.UntangleVoter'> & {
  */
 export const UntangleVoterSchema: GenMessage<UntangleVoter> =
   /*@__PURE__*/
-  messageDesc(file_game, 44)
+  messageDesc(file_game, 43)
 
 /**
  * Snapshot of the room's untangle vote. Sent on Welcome, whenever the vote
@@ -1974,7 +1921,7 @@ export type UntangleVoteUpdate = Message<'game.v1.UntangleVoteUpdate'> & {
  */
 export const UntangleVoteUpdateSchema: GenMessage<UntangleVoteUpdate> =
   /*@__PURE__*/
-  messageDesc(file_game, 45)
+  messageDesc(file_game, 44)
 
 /**
  * Current poses for players still stale after the holes in GetMissingUpdates.
@@ -2009,7 +1956,7 @@ export type MissingUpdates = Message<'game.v1.MissingUpdates'> & {
  */
 export const MissingUpdatesSchema: GenMessage<MissingUpdates> =
   /*@__PURE__*/
-  messageDesc(file_game, 46)
+  messageDesc(file_game, 45)
 
 /**
  * Full authoritative world slice (not deltas): resting board, holdings, and
@@ -2055,7 +2002,7 @@ export type PoseSnapshot = Message<'game.v1.PoseSnapshot'> & {
  */
 export const PoseSnapshotSchema: GenMessage<PoseSnapshot> =
   /*@__PURE__*/
-  messageDesc(file_game, 47)
+  messageDesc(file_game, 46)
 
 /**
  * @generated from message game.v1.Welcome
@@ -2141,7 +2088,7 @@ export type Welcome = Message<'game.v1.Welcome'> & {
  */
 export const WelcomeSchema: GenMessage<Welcome> =
   /*@__PURE__*/
-  messageDesc(file_game, 48)
+  messageDesc(file_game, 47)
 
 /**
  * Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
@@ -2198,7 +2145,7 @@ export type Tick = Message<'game.v1.Tick'> & {
  */
 export const TickSchema: GenMessage<Tick> =
   /*@__PURE__*/
-  messageDesc(file_game, 49)
+  messageDesc(file_game, 48)
 
 /**
  * @generated from message game.v1.PlayerPose
@@ -2263,7 +2210,7 @@ export type PlayerPose = Message<'game.v1.PlayerPose'> & {
  */
 export const PlayerPoseSchema: GenMessage<PlayerPose> =
   /*@__PURE__*/
-  messageDesc(file_game, 50)
+  messageDesc(file_game, 49)
 
 /**
  * @generated from message game.v1.ClaimResult
@@ -2305,7 +2252,7 @@ export type ClaimResult = Message<'game.v1.ClaimResult'> & {
  */
 export const ClaimResultSchema: GenMessage<ClaimResult> =
   /*@__PURE__*/
-  messageDesc(file_game, 51)
+  messageDesc(file_game, 50)
 
 /**
  * @generated from message game.v1.MergeResult
@@ -2351,7 +2298,7 @@ export type MergeResult = Message<'game.v1.MergeResult'> & {
  */
 export const MergeResultSchema: GenMessage<MergeResult> =
   /*@__PURE__*/
-  messageDesc(file_game, 52)
+  messageDesc(file_game, 51)
 
 /**
  * @generated from message game.v1.PresenceUpdate
@@ -2376,7 +2323,7 @@ export type PresenceUpdate = Message<'game.v1.PresenceUpdate'> & {
  */
 export const PresenceUpdateSchema: GenMessage<PresenceUpdate> =
   /*@__PURE__*/
-  messageDesc(file_game, 53)
+  messageDesc(file_game, 52)
 
 /**
  * @generated from message game.v1.GameEvent
@@ -2409,7 +2356,7 @@ export type GameEvent = Message<'game.v1.GameEvent'> & {
  */
 export const GameEventSchema: GenMessage<GameEvent> =
   /*@__PURE__*/
-  messageDesc(file_game, 54)
+  messageDesc(file_game, 53)
 
 /**
  * @generated from enum game.v1.GameEvent.Kind
@@ -2461,7 +2408,7 @@ export type GameEvent_Kind =
  */
 export const GameEvent_KindSchema: GenEnum<GameEvent_Kind> =
   /*@__PURE__*/
-  enumDesc(file_game, 54, 0)
+  enumDesc(file_game, 53, 0)
 
 /**
  * @generated from message game.v1.HeartbeatAck
@@ -2484,7 +2431,7 @@ export type HeartbeatAck = Message<'game.v1.HeartbeatAck'> & {
  */
 export const HeartbeatAckSchema: GenMessage<HeartbeatAck> =
   /*@__PURE__*/
-  messageDesc(file_game, 55)
+  messageDesc(file_game, 54)
 
 /**
  * Which QUIC bidi stream a frame belongs on (best-case WebTransport).
@@ -2929,14 +2876,14 @@ export const ImagePalette: GenService<{
     output: typeof AnalyzeImageResponseSchema
   }
   /**
-   * Per-piece halo colors for the adaptive table. The server rebuilds the
-   * same cut as the client, then for each background block around a piece
-   * takes a circular brush whose weight falls from the center to the rim.
-   * Piece pixels inside that circle contribute to a weighted median color.
-   * The painted alpha reaches ten brush radii out from the outline.
-   * Blocks are ADAPTIVE_BACKGROUND_BLOCK_SIZE pixels on a side (default 8).
-   * The result is cached under JIGSAW_GG_SERVER_DATA_PATH. The client shifts
-   * each piece's colors by a seed-derived vector before painting the aura.
+   * Image block colors for the adaptive table. The server downloads the
+   * picture (the browser often cannot read those pixels) and averages it
+   * onto a grid of ADAPTIVE_BACKGROUND_BLOCK_SIZE pixels (default 32).
+   * piece_count and seed are accepted and ignored: the grid depends only on
+   * the image URL, setup size, and block size. The result is cached under
+   * JIGSAW_GG_SERVER_DATA_PATH. The client rebuilds the cut, samples a
+   * weighted-median brush around each piece, and shifts those colors by a
+   * seed-derived vector before painting the aura.
    *
    * @generated from rpc game.v1.ImagePalette.AnalyzeAdaptiveBackground
    */

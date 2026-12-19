@@ -1,8 +1,10 @@
 /** Pure canvas drawing. See `dev/architecture.md`. */
 export {
+  buildAdaptiveStamps,
   paintAdaptiveAuras,
   type AdaptiveAuraPiecePose,
   type AdaptiveAuraStamp,
+  type AdaptiveColorGrid,
 } from './adaptiveAura/index.ts'
 export { canvasDevicePixelRatio, clearCanvas, layoutCanvas } from './canvas.ts'
 export { padGroupHighlightBox, type AxisBounds } from './highlight.ts'

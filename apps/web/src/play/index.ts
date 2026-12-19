@@ -30,7 +30,6 @@ export {
   leaveGame,
   GameHttpError,
   type AdaptiveBackgroundJson,
-  type AdaptivePieceHaloJson,
   type ImagePaletteJson,
 } from './lobby.ts'
 export { playError } from './errorCodes.ts'

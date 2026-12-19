@@ -85,14 +85,14 @@ service GameSession {
 service ImagePalette {
   rpc AnalyzeImage(AnalyzeImageRequest) returns (AnalyzeImageResponse);
 
-  // Per-piece halo colors for the adaptive table. The server rebuilds the
-  // same cut as the client, then for each background block around a piece
-  // takes a circular brush whose weight falls from the center to the rim.
-  // Piece pixels inside that circle contribute to a weighted median color.
-  // The painted alpha reaches ten brush radii out from the outline.
-  // Blocks are ADAPTIVE_BACKGROUND_BLOCK_SIZE pixels on a side (default 8).
-  // The result is cached under JIGSAW_GG_SERVER_DATA_PATH. The client shifts
-  // each piece's colors by a seed-derived vector before painting the aura.
+  // Image block colors for the adaptive table. The server downloads the
+  // picture (the browser often cannot read those pixels) and averages it
+  // onto a grid of ADAPTIVE_BACKGROUND_BLOCK_SIZE pixels (default 32).
+  // piece_count and seed are accepted and ignored: the grid depends only on
+  // the image URL, setup size, and block size. The result is cached under
+  // JIGSAW_GG_SERVER_DATA_PATH. The client rebuilds the cut, samples a
+  // weighted-median brush around each piece, and shifts those colors by a
+  // seed-derived vector before painting the aura.
   rpc AnalyzeAdaptiveBackground(AnalyzeAdaptiveBackgroundRequest)
       returns (AnalyzeAdaptiveBackgroundResponse);
 }
@@ -112,31 +112,21 @@ message AnalyzeAdaptiveBackgroundRequest {
   string image_url = 1;
   uint32 image_width = 2;
   uint32 image_height = 3;
+  // Ignored. Kept so older clients can keep sending the puzzle identity.
   uint32 piece_count = 4;
+  // Ignored. Kept so older clients can keep sending the puzzle identity.
   uint32 seed = 5;
-}
-
-message AdaptivePieceHalo {
-  uint32 col = 1;
-  uint32 row = 2;
-  // Block origin in assembled-image space. May be negative.
-  int32 origin_x = 3;
-  int32 origin_y = 4;
-  uint32 width = 5;
-  uint32 height = 6;
-  // Packed RGBA, row-major, width*height*4 bytes, standard base64.
-  string rgba_base64 = 7;
 }
 
 message AnalyzeAdaptiveBackgroundResponse {
   uint32 block_size = 1;
   uint32 image_width = 2;
   uint32 image_height = 3;
-  uint32 cols = 4;
-  uint32 rows = 5;
-  double cell_w = 6;
-  double cell_h = 7;
-  repeated AdaptivePieceHalo pieces = 8;
+  uint32 blocks_x = 4;
+  uint32 blocks_y = 5;
+  // Packed RGBA, row-major, blocks_x*blocks_y*4 bytes, standard base64.
+  // Alpha 0 marks a fully transparent block.
+  string rgba_base64 = 6;
 }
 
 // ---------------------------------------------------------------------------

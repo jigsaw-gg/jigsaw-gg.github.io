@@ -6,7 +6,6 @@ export {
   getGame,
   GameHttpError,
   type AdaptiveBackgroundJson,
-  type AdaptivePieceHaloJson,
   type ImagePaletteJson,
   type BoardSnapshotJson,
   type CreateGameResult,

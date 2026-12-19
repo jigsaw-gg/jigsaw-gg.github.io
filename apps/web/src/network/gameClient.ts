@@ -144,28 +144,16 @@ export async function analyzeImage(
   })
 }
 
-export interface AdaptivePieceHaloJson {
-  col: number
-  row: number
-  originX: number
-  originY: number
-  width: number
-  height: number
-  rgba: Uint8ClampedArray
-}
-
 export interface AdaptiveBackgroundJson {
   blockSize: number
   imageWidth: number
   imageHeight: number
-  cols: number
-  rows: number
-  cellW: number
-  cellH: number
-  pieces: AdaptivePieceHaloJson[]
+  blocksX: number
+  blocksY: number
+  rgba: Uint8ClampedArray
 }
 
-/** Server-side per-piece edge brush. Colors are the raw sampled medians. */
+/** Server-side image block grid. The client builds per-piece halos from it. */
 export async function analyzeAdaptiveBackground(
   setup: PuzzleSetup,
 ): Promise<AdaptiveBackgroundJson> {
@@ -174,19 +162,9 @@ export async function analyzeAdaptiveBackground(
       blockSize?: number
       imageWidth?: number
       imageHeight?: number
-      cols?: number
-      rows?: number
-      cellW?: number
-      cellH?: number
-      pieces?: Array<{
-        col?: number
-        row?: number
-        originX?: number
-        originY?: number
-        width?: number
-        height?: number
-        rgbaBase64?: string
-      }>
+      blocksX?: number
+      blocksY?: number
+      rgbaBase64?: string
     }>('/v1/image/adaptive-background', {
       imageUrl: setup.imageUrl,
       imageWidth: setup.imageWidth,
@@ -195,45 +173,33 @@ export async function analyzeAdaptiveBackground(
       seed: setup.seed,
     })
     const blockSize = Number(raw.blockSize)
-    const pieces = raw.pieces ?? []
-    if (!(blockSize >= 1) || pieces.length === 0) {
+    const blocksX = Number(raw.blocksX)
+    const blocksY = Number(raw.blocksY)
+    const rgba = decodeBase64(raw.rgbaBase64 ?? '')
+    if (!(blockSize >= 1) || !(blocksX >= 1) || !(blocksY >= 1)) {
       throw new GameHttpError(
         502,
         'bad_response',
-        'Adaptive background response missing pieces',
+        'Adaptive background response missing the image grid',
       )
     }
-    span.setAttribute('pieceCount', pieces.length)
+    if (rgba.length !== blocksX * blocksY * 4) {
+      throw new GameHttpError(
+        502,
+        'bad_response',
+        'Adaptive background image grid is the wrong size',
+      )
+    }
     span.setAttribute('blockSize', blockSize)
+    span.setAttribute('blocksX', blocksX)
+    span.setAttribute('blocksY', blocksY)
     return {
       blockSize,
       imageWidth: Number(raw.imageWidth),
       imageHeight: Number(raw.imageHeight),
-      cols: Number(raw.cols),
-      rows: Number(raw.rows),
-      cellW: Number(raw.cellW),
-      cellH: Number(raw.cellH),
-      pieces: pieces.map((piece) => {
-        const width = Number(piece.width)
-        const height = Number(piece.height)
-        const rgba = decodeBase64(piece.rgbaBase64 ?? '')
-        if (rgba.length !== width * height * 4) {
-          throw new GameHttpError(
-            502,
-            'bad_response',
-            'Adaptive background piece raster is the wrong size',
-          )
-        }
-        return {
-          col: Number(piece.col),
-          row: Number(piece.row),
-          originX: Number(piece.originX),
-          originY: Number(piece.originY),
-          width,
-          height,
-          rgba,
-        }
-      }),
+      blocksX,
+      blocksY,
+      rgba,
     }
   })
 }

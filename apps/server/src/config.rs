@@ -79,7 +79,7 @@ pub struct Config {
     pub server_data_path: PathBuf,
 
     /// Pixel size of one adaptive-background sample. Larger is cheaper and coarser.
-    #[arg(long, env = "ADAPTIVE_BACKGROUND_BLOCK_SIZE", default_value_t = 8)]
+    #[arg(long, env = "ADAPTIVE_BACKGROUND_BLOCK_SIZE", default_value_t = 32)]
     pub adaptive_background_block_size: u32,
 }
 

@@ -30,8 +30,8 @@ use crate::image_palette::{AnalyzeError, ImagePalette};
 use crate::network_glitch::NetworkGlitch;
 use crate::otel;
 use crate::proto::game::v1::{
-    AdaptivePieceHalo, AnalyzeAdaptiveBackgroundRequest, AnalyzeAdaptiveBackgroundResponse,
-    AnalyzeImageRequest, AnalyzeImageResponse,
+    AnalyzeAdaptiveBackgroundRequest, AnalyzeAdaptiveBackgroundResponse, AnalyzeImageRequest,
+    AnalyzeImageResponse,
 };
 use crate::proto::relay::v1::{PingRequest, PongResponse};
 
@@ -159,8 +159,6 @@ async fn analyze_adaptive_background(
                     image_url: req.image_url,
                     image_width: req.image_width,
                     image_height: req.image_height,
-                    piece_count: req.piece_count,
-                    seed: req.seed,
                 })
                 .await
             {
@@ -169,23 +167,9 @@ async fn analyze_adaptive_background(
                         block_size: map.block_size,
                         image_width: map.image_width,
                         image_height: map.image_height,
-                        cols: map.cols,
-                        rows: map.rows,
-                        cell_w: map.cell_w,
-                        cell_h: map.cell_h,
-                        pieces: map
-                            .pieces
-                            .into_iter()
-                            .map(|piece| AdaptivePieceHalo {
-                                col: piece.col,
-                                row: piece.row,
-                                origin_x: piece.origin_x,
-                                origin_y: piece.origin_y,
-                                width: piece.width,
-                                height: piece.height,
-                                rgba_base64: piece.rgba_base64,
-                            })
-                            .collect(),
+                        blocks_x: map.blocks_x,
+                        blocks_y: map.blocks_y,
+                        rgba_base64: map.rgba_base64,
                     },
                     fmt,
                 ),

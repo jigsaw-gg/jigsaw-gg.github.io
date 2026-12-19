@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  analyzeAdaptiveBackground,
-  type AdaptiveBackgroundJson,
-} from '../../../play/index.ts'
+import { analyzeAdaptiveBackground } from '../../../play/index.ts'
 import type { PuzzleSetup } from '../../../play/session.ts'
-import type { AdaptiveAuraStamp } from '../../../draw/index.ts'
+import { buildPuzzle } from '../../../jigsaw/index.ts'
+import {
+  buildAdaptiveStamps,
+  type AdaptiveAuraStamp,
+} from '../../../draw/index.ts'
 import { shiftPieceHalo } from './shiftAdaptiveColors.ts'
 
 export type AdaptiveBackgroundState =
@@ -35,7 +36,11 @@ export function useAdaptiveBackground(
     analyzeAdaptiveBackground(setup).then(
       (map) => {
         if (cancelled) return
-        setResult({ key, state: readyState(map, setup.seed) })
+        try {
+          setResult({ key, state: readyState(map, setup) })
+        } catch {
+          setResult({ key, state: { status: 'failed' } })
+        }
       },
       () => {
         if (cancelled) return
@@ -55,22 +60,25 @@ export function useAdaptiveBackground(
 }
 
 function readyState(
-  map: AdaptiveBackgroundJson,
-  seed: number,
+  map: Awaited<ReturnType<typeof analyzeAdaptiveBackground>>,
+  setup: PuzzleSetup,
 ): AdaptiveBackgroundState {
+  const puzzle = buildPuzzle(setup)
+  const stamps = buildAdaptiveStamps(map, puzzle).map((stamp) => ({
+    ...stamp,
+    rgba: shiftPieceHalo(
+      stamp.rgba,
+      stamp.col,
+      stamp.row,
+      puzzle.cols,
+      setup.seed,
+    ),
+  }))
   return {
     status: 'ready',
     blockSize: map.blockSize,
-    cellW: map.cellW,
-    cellH: map.cellH,
-    stamps: map.pieces.map((piece) => ({
-      col: piece.col,
-      row: piece.row,
-      originX: piece.originX,
-      originY: piece.originY,
-      width: piece.width,
-      height: piece.height,
-      rgba: shiftPieceHalo(piece, map.cols, seed),
-    })),
+    cellW: puzzle.cellW,
+    cellH: puzzle.cellH,
+    stamps,
   }
 }

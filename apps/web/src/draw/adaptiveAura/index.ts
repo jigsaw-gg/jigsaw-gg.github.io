@@ -17,6 +17,8 @@ import type {
 } from './models.ts'
 import { splatPose } from './splat.ts'
 
+export { buildAdaptiveStamps } from './stamps.ts'
+export type { AdaptiveColorGrid } from './grid.ts'
 export type {
   AdaptiveAuraFrame,
   AdaptiveAuraPiecePose,

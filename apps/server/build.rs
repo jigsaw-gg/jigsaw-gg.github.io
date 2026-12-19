@@ -22,7 +22,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ".game.v1.AnalyzeImageResponse",
         ".game.v1.AnalyzeAdaptiveBackgroundRequest",
         ".game.v1.AnalyzeAdaptiveBackgroundResponse",
-        ".game.v1.AdaptivePieceHalo",
         ".game.v1.PlayEndpoints",
         ".game.v1.PlayerInfo",
         ".game.v1.BoardSnapshot",

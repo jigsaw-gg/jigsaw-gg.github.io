@@ -1,4 +1,3 @@
-use super::model::AdaptivePiece;
 use super::sample::from_image;
 use super::{AdaptiveBackground, AdaptiveQuery};
 use std::path::PathBuf;
@@ -11,8 +10,6 @@ fn query() -> AdaptiveQuery {
         image_url: "https://example.test/p.png".into(),
         image_width: 64,
         image_height: 48,
-        piece_count: 6,
-        seed: 7,
     }
 }
 
@@ -24,69 +21,33 @@ fn solid(red: u8, green: u8, blue: u8) -> image::DynamicImage {
     ))
 }
 
-fn decode_rgba(piece: &AdaptivePiece) -> Vec<u8> {
+fn decode_rgba(map: &super::AdaptiveMap) -> Vec<u8> {
     base64::Engine::decode(
         &base64::engine::general_purpose::STANDARD,
-        piece.rgba_base64.as_bytes(),
+        map.rgba_base64.as_bytes(),
     )
     .unwrap()
 }
 
 #[test]
-fn white_piece_halo_is_white_and_fades() {
+fn white_image_grid_is_white() {
     let map = from_image(&solid(255, 255, 255), &query(), 8).unwrap();
     assert_eq!(map.block_size, 8);
-    assert!(!map.pieces.is_empty());
-    let piece = &map.pieces[0];
-    let rgba = decode_rgba(piece);
-    let mut max_alpha = 0u8;
-    let mut min_lit_alpha = 255u8;
-    let mut saw_white = false;
+    assert_eq!(map.blocks_x, 8);
+    assert_eq!(map.blocks_y, 6);
+    let rgba = decode_rgba(&map);
+    assert_eq!(rgba.len(), (map.blocks_x * map.blocks_y * 4) as usize);
     for chunk in rgba.as_chunks::<4>().0 {
-        if chunk[3] == 0 {
-            continue;
-        }
-        max_alpha = max_alpha.max(chunk[3]);
-        min_lit_alpha = min_lit_alpha.min(chunk[3]);
-        if chunk[0] > 240 && chunk[1] > 240 && chunk[2] > 240 {
-            saw_white = true;
-        }
+        assert_eq!(chunk, &[255, 255, 255, 255]);
     }
-    assert!(saw_white);
-    assert!(max_alpha > 80);
-    assert!(min_lit_alpha < max_alpha);
-}
-
-#[test]
-fn halo_padding_is_ten_brush_radii() {
-    let map = from_image(&solid(255, 255, 255), &query(), 8).unwrap();
-    let piece = &map.pieces[0];
-    assert!(
-        piece.origin_x <= -20 && piece.origin_y <= -20,
-        "origin {}x{} should sit about ten brush radii outside the piece",
-        piece.origin_x,
-        piece.origin_y
-    );
-    let rgba = decode_rgba(piece);
-    let mut far_lit = false;
-    let lx = piece.width / 2;
-    for ly in 0..8 {
-        let pixel = ((ly * piece.width + lx) * 4 + 3) as usize;
-        if rgba.get(pixel).copied().unwrap_or(0) > 0 {
-            far_lit = true;
-        }
-    }
-    assert!(
-        far_lit,
-        "the outer pad of the stamp should still carry aura"
-    );
 }
 
 #[test]
 fn block_size_changes_grid() {
     let fine = from_image(&solid(10, 20, 30), &query(), 4).unwrap();
     let coarse = from_image(&solid(10, 20, 30), &query(), 8).unwrap();
-    assert!(fine.pieces[0].width > coarse.pieces[0].width);
+    assert!(fine.blocks_x > coarse.blocks_x);
+    assert!(fine.blocks_y > coarse.blocks_y);
 }
 
 fn png_bytes() -> Vec<u8> {

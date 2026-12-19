@@ -1,17 +1,13 @@
-//! Per-piece edge-brush colors for the adaptive table background.
+//! Image block colors for the adaptive table background.
 //!
-//! Each piece is rasterized from the same cut the client draws. Background
-//! blocks around that outline take a circular brush: piece pixels inside the
-//! circle contribute with weight falling from the brush center to its rim.
-//! The weighted median color is taken near the outline. Fade alpha then
-//! reaches [`sample::HALO_REACH`] brush radii out from that edge.
+//! The server downloads the picture (the browser often cannot read those
+//! pixels) and averages it onto a `block_size` grid. The client rebuilds the
+//! puzzle cut and paints per-piece halos from that grid.
 //!
 //! Cache files live under [`AdaptiveBackground`]'s directory. Concurrent
-//! misses for the same puzzle share one download.
+//! misses for the same image share one download.
 
-mod brush;
 mod cache;
-mod distance;
 mod model;
 mod raster;
 mod sample;
@@ -46,8 +42,6 @@ pub struct AdaptiveQuery {
     pub image_url: String,
     pub image_width: u32,
     pub image_height: u32,
-    pub piece_count: u32,
-    pub seed: u32,
 }
 
 #[derive(Clone)]
@@ -152,12 +146,6 @@ fn validate_query(query: &AdaptiveQuery) -> Result<(), String> {
     }
     if query.image_width > 8_000 || query.image_height > 8_000 {
         return Err("image dimensions are too large".into());
-    }
-    if query.piece_count == 0 || query.piece_count > crate::game::constants::MAX_PIECE_COUNT {
-        return Err(format!(
-            "piece_count must be 1..={}",
-            crate::game::constants::MAX_PIECE_COUNT
-        ));
     }
     Ok(())
 }
