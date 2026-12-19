@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n/useI18n.ts'
 import { unlockConnectSound } from './connectSound.ts'
+import { unlockAllFinishSounds } from './finishSound.ts'
 
 export function SoundToggle({
   enabled,
@@ -24,6 +25,7 @@ export function SoundToggle({
         title={label}
         onClick={() => {
           unlockConnectSound()
+          unlockAllFinishSounds()
           onToggle()
         }}
       >

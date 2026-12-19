@@ -92,6 +92,9 @@ export const ru: Messages = {
     licenseSound:
       'Звук соединения деталей взят из Sonniss GDC Game Audio Bundle и используется по',
     licenseSonniss: 'лицензии бандла GDC от Sonniss',
+    licenseFinish:
+      'Звуки завершения пазла сгенерированы с помощью ИИ и распространяются по',
+    licenseUnlicense: 'лицензии Unlicense',
   },
   puzzles: {
     title: 'Новый пазл',

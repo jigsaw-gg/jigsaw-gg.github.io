@@ -9,6 +9,8 @@ export const GAMEPAD_RELEASE_S = 0.12
 export const MOBILE_LAYOUT = '(max-width: 1100px)'
 /** How long the win banner and side decorations stay visible. */
 export const WIN_CELEBRATE_MS = 3200
+/** Pause after the last connect click before the finish sound and win screen. */
+export const WIN_FINISH_DELAY_MS = 500
 /** Ease the camera onto the finished puzzle over this many ms. */
 export const WIN_CAMERA_MS = 900
 /**

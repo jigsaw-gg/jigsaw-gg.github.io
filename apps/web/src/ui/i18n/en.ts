@@ -87,6 +87,9 @@ export const en: Messages = {
     licenseSound:
       'The piece-connect sound is from the Sonniss GDC Game Audio Bundle and is used under the',
     licenseSonniss: 'Sonniss GDC bundle license',
+    licenseFinish:
+      'The puzzle-finish sounds were generated with AI and are released under the',
+    licenseUnlicense: 'Unlicense',
   },
   puzzles: {
     title: 'New puzzle',

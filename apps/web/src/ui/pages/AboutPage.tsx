@@ -20,6 +20,7 @@ import { useConditionalDevMode, useDevModeEnabled } from '../useDevMode.ts'
 const MIT_LICENSE_URL =
   'https://github.com/jigsaw-gg/jigsaw-gg.github.io/blob/master/LICENSE'
 const SONNISS_LICENSE_URL = 'https://sonniss.com/gdc-bundle-license/'
+const UNLICENSE_URL = 'https://unlicense.org/'
 
 function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -269,6 +270,13 @@ export function AboutPage() {
             rel="noopener noreferrer"
           >
             {about.licenseSonniss}
+          </a>
+          .
+        </p>
+        <p className="about-license__text">
+          {about.licenseFinish}{' '}
+          <a href={UNLICENSE_URL} target="_blank" rel="noopener noreferrer">
+            {about.licenseUnlicense}
           </a>
           .
         </p>

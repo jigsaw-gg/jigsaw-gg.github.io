@@ -13,6 +13,7 @@ import { pieceAtPoint } from './cheatNeighbors.ts'
 import { PlayerRoster } from '../playerRoster/PlayerRoster.tsx'
 import { SoundToggle } from '../sound/SoundToggle.tsx'
 import { useConnectSound } from '../sound/useConnectSound.ts'
+import { useFinishSound } from '../sound/useFinishSound.ts'
 import { useSoundPref } from '../sound/useSoundPref.ts'
 import { TableSettings } from '../tableBackground/TableSettings.tsx'
 import { useTableBackground } from '../tableBackground/useTableBackground.ts'
@@ -88,6 +89,7 @@ export function PuzzleTable({
   const sound = useSoundPref()
   const board = usePuzzleTableBoard(setup, sharedPlacements)
   useConnectSound(board.placements, active, sound.enabled)
+  useFinishSound(board.placements, active, sound.enabled, setup.seed)
   const interaction = usePuzzleTableInteraction(
     board,
     active,

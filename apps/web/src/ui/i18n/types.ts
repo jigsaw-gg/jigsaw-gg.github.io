@@ -83,6 +83,8 @@ export interface Messages {
     licenseMit: string
     licenseSound: string
     licenseSonniss: string
+    licenseFinish: string
+    licenseUnlicense: string
   }
   puzzles: {
     title: string

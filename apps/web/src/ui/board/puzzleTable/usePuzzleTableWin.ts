@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { hapticNotification } from '../../../telegram/webApp.ts'
 import {
   fitCamera,
@@ -8,6 +8,7 @@ import {
 import {
   WIN_CAMERA_MS,
   WIN_CELEBRATE_MS,
+  WIN_FINISH_DELAY_MS,
   allowsMotion,
   winFitMargin,
 } from './puzzleTableShared.ts'
@@ -60,6 +61,10 @@ export function usePuzzleTableWin(
   } = interaction
   const { placements } = board
   const puzzleComplete = isPuzzleComplete(placements)
+  const layoutRef = useRef(layout)
+  const wasActiveRef = useRef(false)
+  const sawIncompleteRef = useRef(false)
+  const winDelayTimerRef = useRef(0)
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -113,89 +118,138 @@ export function usePuzzleTableWin(
   ])
 
   useEffect(() => {
-    if (!active || !puzzleComplete || winHandledRef.current) return
-    winHandledRef.current = true
-    boardLockedRef.current = true
-    setBoardLocked(true)
-    setCelebrating(true)
-    hapticNotification('success')
+    layoutRef.current = layout
+  }, [layout])
 
-    if (dragRef.current) finishDragRef.current(true)
-    panRef.current = null
-    cruiseRef.current = null
-    cancelAnimationFrame(cruiseFrameRef.current)
-    cruiseFrameRef.current = 0
-    cancelAnimationFrame(stickFrameRef.current)
-    stickFrameRef.current = 0
-    setPanning(false)
-    setPanStick(null)
-    setCruiseStick(null)
-    setHandover(null)
-    handoverRef.current = null
-    window.clearTimeout(handoverTimerRef.current)
-    handoverTimerRef.current = 0
-    setNear(null)
-    setPadGroup(null)
-    setPadHoverGroup(null)
-    setPadPointer(null)
-    selectionRef.current = null
-    padGroupRef.current = null
-    padHoverRef.current = null
-    padPointerRef.current = null
-    interestRef.current = { x: 0, y: 0 }
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(winDelayTimerRef.current)
+      winDelayTimerRef.current = 0
+    }
+  }, [])
 
-    const viewport = viewportRef.current
-    if (viewport) {
-      const rect = viewport.getBoundingClientRect()
-      if (rect.width >= 2 && rect.height >= 2) {
-        const from = followRef.current
-        const bounds = pieceBounds(
-          placementsRef.current,
-          layout.cellW,
-          layout.cellH,
-          layout.pad,
-        )
-        const to = fitCamera(
-          rect.width,
-          rect.height,
-          bounds,
-          winFitMargin(rect.width, rect.height),
-        )
-        userAdjustedRef.current = true
-        cancelAnimationFrame(winCameraFrameRef.current)
-        if (!allowsMotion()) {
-          followRef.current = to
-          viewRef.current = to
-          setView(to)
-        } else {
-          const started = performance.now()
-          const tick = (now: number) => {
-            const t = Math.min(1, (now - started) / WIN_CAMERA_MS)
-            const ease = 1 - (1 - t) ** 3
-            const next = {
-              zoom: from.zoom + (to.zoom - from.zoom) * ease,
-              x: from.x + (to.x - from.x) * ease,
-              y: from.y + (to.y - from.y) * ease,
+  useEffect(() => {
+    const startWin = () => {
+      if (winHandledRef.current) return
+      winHandledRef.current = true
+      boardLockedRef.current = true
+      setBoardLocked(true)
+      setCelebrating(true)
+      hapticNotification('success')
+
+      if (dragRef.current) finishDragRef.current(true)
+      panRef.current = null
+      cruiseRef.current = null
+      cancelAnimationFrame(cruiseFrameRef.current)
+      cruiseFrameRef.current = 0
+      cancelAnimationFrame(stickFrameRef.current)
+      stickFrameRef.current = 0
+      setPanning(false)
+      setPanStick(null)
+      setCruiseStick(null)
+      setHandover(null)
+      handoverRef.current = null
+      window.clearTimeout(handoverTimerRef.current)
+      handoverTimerRef.current = 0
+      setNear(null)
+      setPadGroup(null)
+      setPadHoverGroup(null)
+      setPadPointer(null)
+      selectionRef.current = null
+      padGroupRef.current = null
+      padHoverRef.current = null
+      padPointerRef.current = null
+      interestRef.current = { x: 0, y: 0 }
+
+      const currentLayout = layoutRef.current
+      const viewport = viewportRef.current
+      if (viewport) {
+        const rect = viewport.getBoundingClientRect()
+        if (rect.width >= 2 && rect.height >= 2) {
+          const from = followRef.current
+          const bounds = pieceBounds(
+            placementsRef.current,
+            currentLayout.cellW,
+            currentLayout.cellH,
+            currentLayout.pad,
+          )
+          const to = fitCamera(
+            rect.width,
+            rect.height,
+            bounds,
+            winFitMargin(rect.width, rect.height),
+          )
+          userAdjustedRef.current = true
+          cancelAnimationFrame(winCameraFrameRef.current)
+          if (!allowsMotion()) {
+            followRef.current = to
+            viewRef.current = to
+            setView(to)
+          } else {
+            const started = performance.now()
+            const tick = (now: number) => {
+              const t = Math.min(1, (now - started) / WIN_CAMERA_MS)
+              const ease = 1 - (1 - t) ** 3
+              const next = {
+                zoom: from.zoom + (to.zoom - from.zoom) * ease,
+                x: from.x + (to.x - from.x) * ease,
+                y: from.y + (to.y - from.y) * ease,
+              }
+              followRef.current = next
+              viewRef.current = next
+              setView(next)
+              if (t < 1) {
+                winCameraFrameRef.current = requestAnimationFrame(tick)
+                return
+              }
+              winCameraFrameRef.current = 0
             }
-            followRef.current = next
-            viewRef.current = next
-            setView(next)
-            if (t < 1) {
-              winCameraFrameRef.current = requestAnimationFrame(tick)
-              return
-            }
-            winCameraFrameRef.current = 0
+            winCameraFrameRef.current = requestAnimationFrame(tick)
           }
-          winCameraFrameRef.current = requestAnimationFrame(tick)
         }
       }
+
+      window.clearTimeout(winHideTimerRef.current)
+      winHideTimerRef.current = window.setTimeout(() => {
+        winHideTimerRef.current = 0
+        setCelebrating(false)
+      }, WIN_CELEBRATE_MS)
     }
 
-    window.clearTimeout(winHideTimerRef.current)
-    winHideTimerRef.current = window.setTimeout(() => {
-      winHideTimerRef.current = 0
-      setCelebrating(false)
-    }, WIN_CELEBRATE_MS)
+    if (!active) {
+      wasActiveRef.current = false
+      sawIncompleteRef.current = false
+      window.clearTimeout(winDelayTimerRef.current)
+      winDelayTimerRef.current = 0
+      return
+    }
+
+    if (!wasActiveRef.current) {
+      wasActiveRef.current = true
+      sawIncompleteRef.current = !puzzleComplete
+      if (puzzleComplete && !winHandledRef.current) startWin()
+      return
+    }
+
+    if (!puzzleComplete) {
+      sawIncompleteRef.current = true
+      window.clearTimeout(winDelayTimerRef.current)
+      winDelayTimerRef.current = 0
+      return
+    }
+
+    if (winHandledRef.current || winDelayTimerRef.current) return
+
+    if (!sawIncompleteRef.current) {
+      startWin()
+      return
+    }
+
+    winDelayTimerRef.current = window.setTimeout(() => {
+      winDelayTimerRef.current = 0
+      startWin()
+    }, WIN_FINISH_DELAY_MS)
+    // startWin closes over stable refs and setters from the board hooks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, puzzleComplete, layout.cellW, layout.cellH, layout.pad])
+  }, [active, puzzleComplete])
 }

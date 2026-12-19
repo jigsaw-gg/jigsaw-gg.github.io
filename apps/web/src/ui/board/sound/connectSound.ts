@@ -1,41 +1,21 @@
 import type { Placement } from '../../../world/placement/index.ts'
+import { playAudioSrc, preferredAudioSrc, unlockAudioSrc } from './audioSrc.ts'
 
-const MP3_SRC = '/sounds/piece-connect.mp3'
-const OGG_SRC = '/sounds/piece-connect.ogg'
+const CONNECT_BASE = '/sounds/piece-connect'
 
-let unlocked = false
-let chosenSrc: string | null = null
+const unlocked = { current: false }
 
 function connectSrc(): string {
-  if (chosenSrc) return chosenSrc
-  const probe = new Audio()
-  chosenSrc =
-    probe.canPlayType('audio/ogg; codecs="vorbis"') !== '' ? OGG_SRC : MP3_SRC
-  return chosenSrc
+  return preferredAudioSrc(CONNECT_BASE)
 }
 
 /** Resume audio after a user gesture so later remote joins can play. */
 export function unlockConnectSound(): void {
-  if (unlocked) return
-  const audio = new Audio(connectSrc())
-  audio.muted = true
-  void audio
-    .play()
-    .then(() => {
-      audio.pause()
-      audio.currentTime = 0
-      unlocked = true
-    })
-    .catch(() => {
-      // Autoplay policy still blocked; a later gesture can retry.
-    })
+  unlockAudioSrc(connectSrc(), unlocked)
 }
 
 export function playConnectSound(): void {
-  const audio = new Audio(connectSrc())
-  void audio.play().catch(() => {
-    // Missing file or autoplay policy: the board still works without the click.
-  })
+  playAudioSrc(connectSrc())
 }
 
 /** True when two pieces that belonged to different groups now share one. */

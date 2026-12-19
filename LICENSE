@@ -23,6 +23,12 @@ SOFTWARE.
 ---
 
 The MIT License above applies to the software in this repository, except for
-the piece-connect sound files under apps/web/public/sounds/. Those files are
+the sound files under apps/web/public/sounds/.
+
+The piece-connect sound files (piece-connect.mp3 and piece-connect.ogg) are
 from the Sonniss GDC Game Audio Bundle and remain under the Sonniss GDC Game
 Audio Bundle License: https://sonniss.com/gdc-bundle-license/
+
+The puzzle-finish sound files (bloom_theme_4, bloom_theme_5, and
+meditative_bloom_original, as .mp3 and .ogg) were generated with AI and are
+released under the Unlicense: https://unlicense.org/
