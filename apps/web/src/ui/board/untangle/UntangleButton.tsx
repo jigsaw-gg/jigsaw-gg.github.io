@@ -33,26 +33,45 @@ function UntangleIcon() {
       height="18"
       aria-hidden="true"
     >
-      <path
-        d="M5 8.5c2.2-2.4 4.4-2.4 6.2 0s4 2.4 6.3 0"
+      <rect
+        x="4.25"
+        y="4.25"
+        width="6.5"
+        height="6.5"
+        rx="1.1"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
-        strokeLinecap="round"
       />
-      <path
-        d="M5 15.5c2.2 2.4 4.4 2.4 6.2 0s4-2.4 6.3 0"
+      <rect
+        x="13.25"
+        y="4.25"
+        width="6.5"
+        height="6.5"
+        rx="1.1"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
-        strokeLinecap="round"
       />
-      <path
-        d="M8.2 6.2 6 4.2M15.8 6.2 18 4.2M8.2 17.8 6 19.8M15.8 17.8 18 19.8"
+      <rect
+        x="4.25"
+        y="13.25"
+        width="6.5"
+        height="6.5"
+        rx="1.1"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
-        strokeLinecap="round"
+      />
+      <rect
+        x="13.25"
+        y="13.25"
+        width="6.5"
+        height="6.5"
+        rx="1.1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
       />
     </svg>
   )

@@ -73,16 +73,16 @@ export function TableBackgroundDialog({
           <button
             type="button"
             className={
-              pref.mode === 'neural'
-                ? 'table-background__cell table-background__neural table-background__cell--selected'
-                : 'table-background__cell table-background__neural'
+              pref.mode === 'adaptive'
+                ? 'table-background__cell table-background__adaptive table-background__cell--selected'
+                : 'table-background__cell table-background__adaptive'
             }
             role="radio"
-            aria-checked={pref.mode === 'neural'}
-            onClick={onNeural}
+            aria-checked={pref.mode === 'adaptive'}
+            onClick={onAdaptive}
           >
             <span className="table-background__tile-label">
-              {text.backgroundNeural}
+              {text.backgroundAdaptive}
             </span>
           </button>
           <div
@@ -166,16 +166,16 @@ export function TableBackgroundDialog({
           <button
             type="button"
             className={
-              pref.mode === 'adaptive'
-                ? 'table-background__cell table-background__adaptive table-background__cell--selected'
-                : 'table-background__cell table-background__adaptive'
+              pref.mode === 'neural'
+                ? 'table-background__cell table-background__neural table-background__cell--selected'
+                : 'table-background__cell table-background__neural'
             }
             role="radio"
-            aria-checked={pref.mode === 'adaptive'}
-            onClick={onAdaptive}
+            aria-checked={pref.mode === 'neural'}
+            onClick={onNeural}
           >
             <span className="table-background__tile-label">
-              {text.backgroundAdaptive}
+              {text.backgroundNeural}
             </span>
           </button>
         </div>

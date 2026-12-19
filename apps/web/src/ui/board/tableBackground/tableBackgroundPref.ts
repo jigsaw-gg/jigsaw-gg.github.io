@@ -38,10 +38,10 @@ export type TableFieldStyle = {
 export function readTableBackgroundPref(): TableBackgroundPref {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { mode: 'neural' }
-    return parsePref(JSON.parse(raw) as unknown) ?? { mode: 'neural' }
+    if (!raw) return { mode: 'adaptive' }
+    return parsePref(JSON.parse(raw) as unknown) ?? { mode: 'adaptive' }
   } catch {
-    return { mode: 'neural' }
+    return { mode: 'adaptive' }
   }
 }
 
