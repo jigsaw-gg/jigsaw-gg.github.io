@@ -81,6 +81,7 @@ export interface Messages {
   }
   puzzles: {
     title: string
+    intro: string
     lede: string
     imageUrl: string
     imagePreview: string

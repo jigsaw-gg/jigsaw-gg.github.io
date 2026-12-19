@@ -384,15 +384,25 @@
 }
 
 .page.page--puzzles {
+  --setup-form: 40ch;
+  --setup-preview: 44rem;
+  --setup-gap: 1.75rem;
   max-width: none;
   width: 100%;
   margin: 0;
 }
 
+.puzzles-intro {
+  width: min(
+    100%,
+    calc(var(--setup-form) + var(--setup-preview) + var(--setup-gap))
+  );
+  margin: 0 auto 1.5rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .setup-layout {
-  --setup-form: 40ch;
-  --setup-preview: 44rem;
-  --setup-gap: 1.75rem;
   display: grid;
   grid-template-columns: minmax(0, var(--setup-form)) minmax(
       0,
@@ -437,10 +447,14 @@
 }
 
 @media (max-width: 720px) {
+  .puzzles-intro,
+  .setup-layout {
+    width: min(100%, var(--setup-form));
+  }
+
   .setup-layout {
     grid-template-columns: minmax(0, var(--setup-form));
     row-gap: 1rem;
-    width: min(100%, var(--setup-form));
   }
 
   .setup-preview {

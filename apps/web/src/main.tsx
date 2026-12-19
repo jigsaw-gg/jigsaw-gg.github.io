@@ -48,6 +48,22 @@ if (import.meta.env.DEV) {
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element missing')
 
+await Promise.all(
+  [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
+    (link) =>
+      new Promise<void>((resolve) => {
+        if (link.sheet) {
+          resolve()
+          return
+        }
+        link.addEventListener('load', () => resolve(), { once: true })
+        link.addEventListener('error', () => resolve(), { once: true })
+      }),
+  ),
+)
+
+root.classList.remove('prerender')
+
 createRoot(root).render(
   <StrictMode>
     <I18nProvider>

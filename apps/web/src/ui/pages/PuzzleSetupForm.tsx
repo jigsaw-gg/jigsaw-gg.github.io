@@ -41,7 +41,7 @@ export function PuzzleSetupForm({
   setImageUrl: (url: string) => void
   pieceCount: string
   setPieceCount: (count: string) => void
-  seed: number
+  seed: number | null
   setSeed: (seed: number) => void
   imageSize: { width: number; height: number } | null
   imageFailed: boolean
@@ -226,7 +226,7 @@ export function PuzzleSetupForm({
           </div>
           <div>
             <dt>{text.seed}</dt>
-            <dd>{seed}</dd>
+            <dd>{seed === null ? text.loading : seed}</dd>
           </div>
         </dl>
         {devMode ? <VisualScenarioField /> : null}

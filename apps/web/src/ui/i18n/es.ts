@@ -86,6 +86,8 @@ export const es: Messages = {
   },
   puzzles: {
     title: 'Nuevo puzle',
+    intro:
+      'Jigsaw es un puzle online gratuito que puedes resolver en el navegador, solo o con amigos. Abre una sesión privada, comparte una invitación y arma con otros la misma imagen en un tablero en vivo.',
     lede: 'Elige una imagen y cuántas piezas cortar. Elige el nombre que verán los demás jugadores. La semilla se elige aquí. Empezar abre una sesión privada y un enlace de invitación.',
     imageUrl: 'URL de la imagen',
     imagePreview: 'Vista previa de la imagen del puzle',

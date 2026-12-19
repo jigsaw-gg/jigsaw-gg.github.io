@@ -84,6 +84,8 @@ export const en: Messages = {
   },
   puzzles: {
     title: 'New puzzle',
+    intro:
+      'Jigsaw is a free online jigsaw puzzle you can solve in the browser, alone or with friends. Start a private session, share an invite, and assemble the same picture together on a live shared board.',
     lede: 'Pick an image and how many pieces to cut. Choose the name other players will see. The seed is chosen here. Start opens a private session and an invite link.',
     imageUrl: 'Image URL',
     imagePreview: 'Puzzle image preview',

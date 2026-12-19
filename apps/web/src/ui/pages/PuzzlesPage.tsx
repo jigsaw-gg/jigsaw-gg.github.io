@@ -228,6 +228,7 @@ export function PuzzlesPage() {
 
   return (
     <main className="page page--puzzles">
+      <p className="puzzles-intro">{text.intro}</p>
       <div className="setup-layout">
         <PuzzleSetupForm
           playerName={playerName}
@@ -236,7 +237,7 @@ export function PuzzlesPage() {
           setImageUrl={setImageUrl}
           pieceCount={pieceCount}
           setPieceCount={setPieceCount}
-          seed={seed}
+          seed={typeof window === 'undefined' ? null : seed}
           setSeed={setSeed}
           imageSize={imageSize}
           imageFailed={imageFailed}

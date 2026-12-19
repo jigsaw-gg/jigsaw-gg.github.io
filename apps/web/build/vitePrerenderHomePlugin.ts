@@ -1,16 +1,39 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
+import {
+  escapeInlineCss,
+  PRERENDER_ROOT_CLASS,
+  readBuiltAppCss,
+  readSourceAppCss,
+  scopePrerenderCss,
+} from './prerenderCss.ts'
 
 const ROOT_EMPTY = '<div id="root"></div>'
 const TELEGRAM_SDK_STUB = '\0jigsaw-telegram-sdk-stub'
 const HOME_PATHS = new Set(['/', '/index.html'])
+const HEAD_CLOSE = '</head>'
 
 function injectRoot(html: string, body: string): string {
   if (!html.includes(ROOT_EMPTY)) {
     throw new Error('prerender-home: index.html is missing an empty #root')
   }
-  return html.replace(ROOT_EMPTY, `<div id="root">${body}</div>`)
+  return html.replace(
+    ROOT_EMPTY,
+    `<div id="root" class="${PRERENDER_ROOT_CLASS}">${body}</div>`,
+  )
+}
+
+function injectCss(html: string, css: string): string {
+  if (!html.includes(HEAD_CLOSE)) {
+    throw new Error('prerender-home: index.html is missing </head>')
+  }
+  const tag = `<style id="prerender-css">${escapeInlineCss(css)}</style>`
+  return html.replace(HEAD_CLOSE, `    ${tag}\n  ${HEAD_CLOSE}`)
+}
+
+function injectHome(html: string, body: string, css: string): string {
+  return injectCss(injectRoot(html, body), css)
 }
 
 async function renderHome(server: ViteDevServer): Promise<string> {
@@ -44,7 +67,8 @@ export function telegramSdkSsrStub(): Plugin {
 
 /**
  * Put the New puzzle page into `index.html` so crawlers see the same copy as
- * the live home screen. React still boots with `createRoot` and replaces it.
+ * the live home screen. Inline scoped CSS styles that first paint; React
+ * removes the root class and replaces the markup with `createRoot`.
  * SPA copies (`/play`, `/about`, `/cuts`, `404.html`) stay empty shells.
  */
 export function vitePrerenderHomePlugin(webRoot: string): Plugin {
@@ -61,7 +85,8 @@ export function vitePrerenderHomePlugin(webRoot: string): Plugin {
       if (!ctx.server) return html
       const requestPath = (ctx.originalUrl ?? ctx.path).split('?')[0] ?? ''
       if (!HOME_PATHS.has(requestPath)) return html
-      return injectRoot(html, await renderHome(ctx.server))
+      const css = scopePrerenderCss(readSourceAppCss(webRoot), false)
+      return injectHome(html, await renderHome(ctx.server), css)
     },
     async closeBundle() {
       if (!isBuild) return
@@ -74,9 +99,14 @@ export function vitePrerenderHomePlugin(webRoot: string): Plugin {
         logLevel: 'error',
       })
       try {
-        const indexPath = resolve(webRoot, 'dist', 'index.html')
+        const distDir = resolve(webRoot, 'dist')
+        const indexPath = resolve(distDir, 'index.html')
         const html = readFileSync(indexPath, 'utf8')
-        writeFileSync(indexPath, injectRoot(html, await renderHome(server)))
+        const css = scopePrerenderCss(readBuiltAppCss(html, distDir), true)
+        writeFileSync(
+          indexPath,
+          injectHome(html, await renderHome(server), css),
+        )
       } finally {
         await server.close()
       }

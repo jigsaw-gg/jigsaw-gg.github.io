@@ -22,6 +22,7 @@
   "include": [
     "vite.config.ts",
     "build/vitePrerenderHomePlugin.ts",
+    "build/prerenderCss.ts",
     "../../dev/browserLogPlugin.ts",
     "../../dev/devHttps.ts"
   ]
