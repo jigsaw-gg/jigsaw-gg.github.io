@@ -20,7 +20,46 @@ load_dotenv() {
 }
 
 
-if [[ "$1" == "pre-commit" ]]; then
+if [[ "$1" == "help-json" ]]; then
+    cat <<'EOF'
+{
+  "available_commands": [
+    {
+      "name": "pre-commit",
+      "summary": "stage the tree and run the pre-commit suite",
+      "group": "dev"
+    },
+    {
+      "name": "gen-proto",
+      "summary": "regenerate TypeScript from proto/",
+      "group": "proto"
+    },
+    {
+      "name": "build",
+      "summary": "production web build and server cargo build",
+      "group": "web+server"
+    },
+    {
+      "name": "test",
+      "summary": "run the server test suite",
+      "group": "server"
+    },
+    {
+      "name": "build-compose",
+      "summary": "build the game server Docker image",
+      "group": "server"
+    },
+    {
+      "name": "run-rust-server-local",
+      "summary": "cargo run the local game server with certs and env",
+      "group": "server"
+    }
+  ]
+}
+EOF
+    exit 0
+
+elif [[ "$1" == "pre-commit" ]]; then
     shift
 
     git add -A
