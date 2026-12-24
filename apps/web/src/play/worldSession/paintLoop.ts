@@ -1,4 +1,9 @@
-import { event, flushOtelTraces, SESSION_ID_ATTR } from '../../otel/index.ts'
+import {
+  event,
+  flushOtelTraces,
+  SESSION_ID_ATTR,
+  setTelemetrySink,
+} from '../../otel/index.ts'
 import {
   documentHasFocus,
   playWindowInactive,
@@ -172,6 +177,7 @@ export function startWorldPaint(
     window.cancelAnimationFrame(rafId)
     run.remoteCursorSmoothRef.current.clear()
     run.remotePresentationRef.current.clear()
+    setTelemetrySink(null)
     run.session.close()
     run.sessionRef.current = null
     run.setTransport(null)

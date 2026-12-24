@@ -10,6 +10,7 @@ import {
   reconcileRelayPendingCommits,
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
+import { noteBoardGap } from './boardGap.ts'
 import { coverPoseHoles } from './packetRepair.ts'
 import { tickPlayers } from './playerPackets.ts'
 import type { WorldRun } from './runtime.ts'
@@ -111,6 +112,7 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
   if (boardRev > run.lastAppliedBoardRev) {
     run.lastAppliedBoardRev = boardRev
   }
+  noteBoardGap(run, 'pose')
   if (run.remoteSync.profile === 'relay') {
     reconcileRelayPendingCommits(
       snap.pieces,

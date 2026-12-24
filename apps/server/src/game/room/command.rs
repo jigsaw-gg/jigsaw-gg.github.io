@@ -151,6 +151,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
 
             let presence = build_presence_frame(st, Vec::new());
             broadcast_world(st, presence);
+            super::board_gap::note_board_gap(st, "attach", Some(&player_id));
 
             let _ = reply.send(AttachResult {
                 welcome,

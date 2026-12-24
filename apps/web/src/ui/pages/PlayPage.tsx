@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { PlayerNameField } from '../components/PlayerNameField.tsx'
+import { TelemetryOptIn } from '../components/TelemetryOptIn.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
 import {
   clearConfirmedPlayerName,
@@ -123,6 +124,7 @@ function PlayJoinForm({
           onChange={setPlayerName}
           autoFocus
         />
+        <TelemetryOptIn />
         <button type="submit" className="button" disabled={name === null}>
           {messages.play.join}
         </button>

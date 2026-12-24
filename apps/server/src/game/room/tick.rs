@@ -60,6 +60,7 @@ pub(super) fn force_release_player(st: &mut RoomState, player_id: &str, reason: 
             board: Some(st.board.clone()),
         }));
         broadcast_input(st, event);
+        super::board_gap::note_board_gap(st, "force_release", Some(player_id));
     }
 }
 
@@ -154,6 +155,7 @@ pub(super) fn tick_once(st: &mut RoomState) {
     if st.tick_id.is_multiple_of(POSE_SNAPSHOT_EVERY_TICKS) && !st.poses_suppressed() {
         broadcast_pose_snapshot(st);
     }
+    super::board_gap::note_board_gap(st, "tick", None);
 }
 
 /// Pose-only tick after a cursor or held sample. Both profiles. The board

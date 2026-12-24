@@ -58,7 +58,6 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
   }
   run.holdingsRef.current = [...welcome.holdings]
   if (welcome.board && run.builtRef.current) {
-    run.welcomeBoardApplied = true
     run.absorbAuthoritativeBoard(
       {
         boardRev: Number(welcome.board.boardRev),
@@ -66,7 +65,9 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,
+      'welcome',
     )
+    run.welcomeBoardApplied = true
   }
 }
 
@@ -117,6 +118,7 @@ export function onMergeResult(run: WorldRun, result: MergeResult): void {
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,
+      'merge',
     )
   }
 }
@@ -171,6 +173,7 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
       },
       run.builtRef.current.cols,
       run.builtRef.current.template,
+      'event',
     )
   }
 }

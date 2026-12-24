@@ -139,8 +139,16 @@ pub fn input_span(name: &'static str) -> Span {
     })
 }
 
+/// Authoritative intra-group neighbor gap. Independent of client telemetry.
+pub fn board_gap_span() -> Span {
+    span_for(Category::PieceLogic, super::board_gap::board_gap_span)
+}
+
 /// Piece claim / move / merge / release logic.
 pub fn piece_logic_span(name: &'static str) -> Span {
+    if name == "merge" {
+        return span_for(Category::PieceLogic, super::merge::merge_span);
+    }
     span_for(Category::PieceLogic, || {
         let details_1 = piece_logic_details_summary(name, None);
         match name {
@@ -148,7 +156,6 @@ pub fn piece_logic_span(name: &'static str) -> Span {
             "release" => otel_room_span!("release", Category::PieceLogic, details_1),
             "move_held" => otel_room_span!("move_held", Category::PieceLogic, details_1),
             "rotate" => otel_room_span!("rotate", Category::PieceLogic, details_1),
-            "merge" => otel_room_span!("merge", Category::PieceLogic, details_1),
             _ => otel_room_span!("game_piece_logic", Category::PieceLogic, details_1),
         }
     })

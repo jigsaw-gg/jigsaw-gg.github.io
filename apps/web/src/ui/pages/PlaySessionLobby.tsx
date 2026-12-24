@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { DevGameSaveButton } from '../components/DevGameSaveButton.tsx'
+import { TelemetryOptIn } from '../components/TelemetryOptIn.tsx'
 import { localizeError } from '../i18n/errors.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import type { Messages } from '../i18n/types.ts'
@@ -122,6 +123,7 @@ export function PlaySessionLobby({
         {devMode && phase === 'live' ? (
           <DevGameSaveButton gameId={sessionId} playerId={playerId} />
         ) : null}
+        <TelemetryOptIn />
       </section>
       <dl className="facts">
         <div>

@@ -76,17 +76,6 @@ export default defineConfig(({ mode }) => {
       ),
       'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(build.commit),
       'import.meta.env.VITE_BUILD_COMMIT_LOG': JSON.stringify(build.log),
-      'import.meta.env.VITE_OTEL_EXPORTER_OTLP_HTTP_ENDPOINT': JSON.stringify(
-        otel.endpoint,
-      ),
-      'import.meta.env.VITE_OTEL_OTEL_EXPORTER_OTLP_USERNAME': JSON.stringify(
-        otel.username,
-      ),
-      'import.meta.env.VITE_OTEL_OTEL_EXPORTER_OTLP_PASSWORD': JSON.stringify(
-        otel.password,
-      ),
-      'import.meta.env.VITE_OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION':
-        JSON.stringify(otel.organization),
       'import.meta.env.VITE_OTEL_ENABLED_FOR': JSON.stringify(otel.enabledFor),
       'import.meta.env.VITE_WORLD_SYNC_PROFILE':
         JSON.stringify(worldSyncProfile),

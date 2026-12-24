@@ -11,4 +11,4 @@ npm run build
 npm run lint
 ```
 
-**OpenTelemetry (local only):** browser SDK is `@opentelemetry/sdk-trace` (unified package; replaces deprecated `sdk-trace-web` / `sdk-trace-base`). Bootstrap lives in `src/otel/` (`init.ts` dynamic-imports `sdk.ts`). Root `package.json` pins aligned versions (`api` 1.10.x, `sdk-trace` / `resources` 3.1.x, `exporter-trace-otlp-http` 0.301.x). See root [`AGENTS.md`](../../AGENTS.md) for OpenObserve and span conventions.
+**OpenTelemetry:** browser SDK is `@opentelemetry/sdk-trace` (unified package; replaces deprecated `sdk-trace-web` / `sdk-trace-base`). Bootstrap lives in `src/otel/` (`init.ts` dynamic-imports `sdk.ts`). Spans buffer locally and leave through the play server after **Send telemetry** is checked. Root `package.json` pins aligned versions (`api` 1.10.x, `sdk-trace` / `resources` 3.1.x, `otlp-transformer` 0.301.x). See root [`AGENTS.md`](../../AGENTS.md) for OpenObserve and span conventions.

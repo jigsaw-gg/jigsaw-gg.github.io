@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { TelemetryOptIn } from '../../components/TelemetryOptIn.tsx'
 import { UntangleVoteSettings } from '../untangle/UntangleVoteSettings.tsx'
 import type { UntangleVoteConfigState } from '../../../play/untangle.ts'
 import { TableBackgroundDialog } from './TableBackgroundDialog.tsx'
@@ -169,6 +170,7 @@ export function TableSettings({
           >
             {text.background}
           </button>
+          <TelemetryOptIn className="play-settings__check" />
           {canEditUntangle && untangleConfig && onUntangleConfig ? (
             <button
               type="button"

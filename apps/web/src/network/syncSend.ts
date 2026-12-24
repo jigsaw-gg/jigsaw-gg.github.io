@@ -2,6 +2,7 @@ import { create, toBinary } from '@bufbuild/protobuf'
 import {
   ClaimControlSchema,
   ClientEnvelopeSchema,
+  ClientTelemetryBatchSchema,
   CursorUpdateSchema,
   MergeGroupsSchema,
   MotionDatagramSchema,
@@ -246,6 +247,23 @@ export function sendUntangleVoteConfig(
       },
     }),
   )
+}
+
+/** Reliable input-stream OTLP batch. Returns false when the play socket is down. */
+export function sendTelemetry(io: SyncIo, otlpProtobuf: Uint8Array): boolean {
+  if (!io.transport || io.closed) return false
+  if (otlpProtobuf.byteLength === 0) return false
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'telemetry',
+        value: create(ClientTelemetryBatchSchema, { otlpProtobuf }),
+      },
+    }),
+  )
+  return true
 }
 
 export function sendResync(

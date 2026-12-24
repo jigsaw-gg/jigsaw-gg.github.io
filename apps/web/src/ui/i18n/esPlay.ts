@@ -45,6 +45,7 @@ export const esPlay: Messages['play'] = {
   connectionsCaption: 'Conexiones',
   connections: (count) => (count === 1 ? '1 conexión' : `${count} conexiones`),
   settings: 'Ajustes',
+  sendTelemetry: 'Enviar telemetría',
   soundMute: 'Silenciar',
   soundUnmute: 'Activar sonido',
   background: 'Fondo',

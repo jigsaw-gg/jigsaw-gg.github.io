@@ -1,4 +1,9 @@
-import { event, PLAYER_ID_ATTR, SESSION_ID_ATTR } from '../../otel/index.ts'
+import {
+  event,
+  PLAYER_ID_ATTR,
+  SESSION_ID_ATTR,
+  setTelemetrySink,
+} from '../../otel/index.ts'
 import { startPlayUnfocusedKeepalive } from '../../core/playUnfocusedKeepalive.ts'
 import { GameSyncSession } from '../../network/syncSession.ts'
 import {
@@ -35,8 +40,8 @@ function bindRunMethods(run: WorldRun): void {
   run.worldStreamStaleMs = (now) => worldStreamStale(run, now)
   run.maybeRequestResync = (now, reason) => requestResync(run, now, reason)
   run.relayBoardApply = () => relayBoardApply(run)
-  run.absorbAuthoritativeBoard = (snapshot, cols, template) =>
-    absorbAuthoritativeBoard(run, snapshot, cols, template)
+  run.absorbAuthoritativeBoard = (snapshot, cols, template, source) =>
+    absorbAuthoritativeBoard(run, snapshot, cols, template, source)
   run.skipHeldIds = () => skipHeldIds(run)
   run.applyBoard = (placements) => applyBoard(run, placements)
 }
@@ -92,6 +97,7 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
   )
   run.session = session
   run.sessionRef.current = session
+  setTelemetrySink((bytes) => session.sendTelemetry(bytes))
   const stopRelayKeepalive =
     run.remoteSync.profile === 'relay'
       ? startPlayUnfocusedKeepalive()

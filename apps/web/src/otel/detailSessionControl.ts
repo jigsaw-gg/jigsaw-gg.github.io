@@ -55,6 +55,17 @@ export function fillSessionControlDetails(
       put(2, `resultingGroupId=${num(a, 'resultingGroupId') ?? '?'}`)
       put(3, str(a, 'rejectReason'))
       return true
+    case 'game_board_gap':
+      put(
+        1,
+        `board gap ${num(a, 'maxGapPx') ?? '?'}px ${flag(a, 'hole') ? 'hole' : 'ok'}`,
+      )
+      put(2, `${str(a, 'source') ?? '?'} rev=${num(a, 'boardRev') ?? '?'}`)
+      put(
+        3,
+        `${str(a, 'pieceId') ?? '?'}~${str(a, 'neighborId') ?? '?'} group=${str(a, 'group') ?? '?'}`,
+      )
+      return true
     case 'game_resync_send':
       put(1, 'resync')
       put(

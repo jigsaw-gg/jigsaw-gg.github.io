@@ -135,6 +135,7 @@ pub(super) fn handle_release(
         p.held = Trajectory::default();
         p.relay_held = None;
     }
+    super::board_gap::note_board_gap(st, "release", Some(player_id));
 }
 
 pub(super) fn handle_move_held(
@@ -212,4 +213,5 @@ pub(super) fn handle_rotate(
     if let Some(h) = st.holdings.get_mut(&group_id) {
         h.anchor_piece_index = pivot;
     }
+    super::board_gap::note_board_gap(st, "rotate", Some(player_id));
 }

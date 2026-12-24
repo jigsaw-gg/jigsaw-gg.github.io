@@ -75,6 +75,7 @@ pub fn sample(st: &mut RoomState) -> bool {
         for player in st.players.values_mut() {
             player.wants_resync = true;
         }
+        super::board_gap::note_board_gap(st, "untangle", None);
         return false;
     }
     apply_poses(st, false);

@@ -144,6 +144,7 @@ export type WorldRun = WorldRunDeps & {
   cursorStuckSample: Map<string, { x: number; y: number; sinceMs: number }>
   lastRelayUplinkOtelAt: { value: number }
   lastRelayObserverLagOtelAt: Map<string, number>
+  lastBoardGapKey: string
   resetDragSender: () => void
   session: GameSyncSession
   worldStreamStaleMs: (now: number) => boolean
@@ -153,6 +154,7 @@ export type WorldRun = WorldRunDeps & {
     snapshot: BoardSnapshotJson,
     cols: number,
     template: readonly Placement[],
+    source?: 'welcome' | 'merge' | 'event',
   ) => void
   skipHeldIds: () => Set<string>
   applyBoard: (placements: Placement[]) => void
@@ -197,6 +199,7 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     cursorStuckSample: new Map(),
     lastRelayUplinkOtelAt: { value: 0 },
     lastRelayObserverLagOtelAt: new Map(),
+    lastBoardGapKey: '',
     resetDragSender: () => {},
     session: null as unknown as GameSyncSession,
     worldStreamStaleMs: () => false,

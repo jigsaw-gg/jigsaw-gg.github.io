@@ -122,5 +122,8 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         client_envelope::Body::SetUntangleVoteConfig(req) => {
             super::untangle_vote::handle_set_config(st, player_id, req);
         }
+        client_envelope::Body::Telemetry(batch) => {
+            otel::forward_client_otlp(player_id, &st.game_id, batch.otlp_protobuf);
+        }
     }
 }

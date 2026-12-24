@@ -1,13 +1,11 @@
-use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
-use super::merge_commit::{
-    CommittedMerge, conflicts_with_committed_merge, remember_commit, replay_of, reply_committed,
-};
+use super::RoomState;
+use super::merge_apply::apply_accepted_merge;
+use super::merge_commit::{conflicts_with_committed_merge, replay_of, reply_committed};
+use super::merge_note::{note_merge, reject_merge};
 use super::snap::{groups_are_adjacent, nearest_neighbor_gap};
-use super::{Hold, RoomState};
 use crate::game::constants::{MOTION_Q, SNAP_FRACTION};
-use crate::game::sync_profile::SyncProfile;
 use crate::otel;
-use crate::proto::game::v1::{MergeGroups, MergeResult, server_envelope};
+use crate::proto::game::v1::MergeGroups;
 
 const MERGE_RETRY_REASON: &str = "retry in 100 ms";
 
@@ -15,43 +13,35 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
     let _guard = otel::piece_logic_span("merge").entered();
     otel::record_room_actor(&st.game_id, player_id);
     if super::untangle_anim::animating(st) {
-        reject(st, player_id, &merge, "untangle in progress");
+        deny(st, player_id, &merge, "untangle in progress", &[], &[]);
         return;
     }
     if let Some(prior) = replay_of(st, player_id, &merge) {
+        note_merge(&merge, true, "replay", &[], &[], 0, 0, 0, (0, 0), 0, 0, 0);
         reply_committed(st, player_id, &merge, &prior);
         return;
     }
     if conflicts_with_committed_merge(st, &merge) {
-        reject(st, player_id, &merge, MERGE_RETRY_REASON);
+        deny(st, player_id, &merge, MERGE_RETRY_REASON, &[], &[]);
         return;
     }
     let moving_hold = st.holdings.get(&merge.moving_group_id);
     if moving_hold.map(|h| h.player_id.as_str()) != Some(player_id) {
-        let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-            client_merge_id: merge.client_merge_id,
-            accepted: false,
-            resulting_group_id: 0,
-            member_piece_indices: vec![],
-            board: None,
-            reject_reason: "must hold moving group".into(),
-        }));
-        send_input_to(st, player_id, result);
+        deny(st, player_id, &merge, "must hold moving group", &[], &[]);
         return;
     }
 
     if let Some(th) = st.holdings.get(&merge.target_group_id)
         && th.player_id != player_id
     {
-        let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-            client_merge_id: merge.client_merge_id,
-            accepted: false,
-            resulting_group_id: 0,
-            member_piece_indices: vec![],
-            board: None,
-            reject_reason: "target held by another player".into(),
-        }));
-        send_input_to(st, player_id, result);
+        deny(
+            st,
+            player_id,
+            &merge,
+            "target held by another player",
+            &[],
+            &[],
+        );
         return;
     }
 
@@ -67,15 +57,14 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
     };
 
     if moving_members.is_empty() || target_members.is_empty() {
-        let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-            client_merge_id: merge.client_merge_id,
-            accepted: false,
-            resulting_group_id: 0,
-            member_piece_indices: vec![],
-            board: None,
-            reject_reason: "unknown groups".into(),
-        }));
-        send_input_to(st, player_id, result);
+        deny(
+            st,
+            player_id,
+            &merge,
+            "unknown groups",
+            &moving_members,
+            &target_members,
+        );
         return;
     }
 
@@ -89,15 +78,14 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
         .filter_map(|idx| st.piece(idx).map(|p| p.rotation));
     let rotation = rotations.next().unwrap_or(0);
     if rotations.any(|r| r != rotation) {
-        let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-            client_merge_id: merge.client_merge_id,
-            accepted: false,
-            resulting_group_id: 0,
-            member_piece_indices: vec![],
-            board: None,
-            reject_reason: "rotation mismatch".into(),
-        }));
-        send_input_to(st, player_id, result);
+        deny(
+            st,
+            player_id,
+            &merge,
+            "rotation mismatch",
+            &moving_members,
+            &target_members,
+        );
         return;
     }
 
@@ -117,96 +105,83 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
 
     let snap_px = (st.cell_w.min(st.cell_h) * SNAP_FRACTION).max(1.0);
     let snap_q = (snap_px * MOTION_Q as f32) as i32;
-    let neighbors_ok = groups_are_adjacent(st.cols, &moving_members, &target_members)
-        && nearest_neighbor_gap(st, &moving_members, shift, &target_members, rotation)
-            <= snap_q * 4;
+    let gap_before = nearest_neighbor_gap(st, &moving_members, (0, 0), &target_members, rotation);
+    let gap_shifted = nearest_neighbor_gap(st, &moving_members, shift, &target_members, rotation);
+    let neighbors_ok =
+        groups_are_adjacent(st.cols, &moving_members, &target_members) && gap_shifted <= snap_q * 4;
+
+    let (server_anchor_x_q, server_anchor_y_q) = st
+        .piece(anchor_index)
+        .map(|p| (p.x_q, p.y_q))
+        .unwrap_or((0, 0));
 
     if !neighbors_ok {
-        let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-            client_merge_id: merge.client_merge_id,
-            accepted: false,
-            resulting_group_id: 0,
-            member_piece_indices: vec![],
-            board: None,
-            reject_reason: "snap geometry rejected".into(),
-        }));
-        send_input_to(st, player_id, result);
+        note_merge(
+            &merge,
+            false,
+            "snap geometry rejected",
+            &moving_members,
+            &target_members,
+            anchor_index,
+            server_anchor_x_q,
+            server_anchor_y_q,
+            shift,
+            gap_before,
+            gap_shifted,
+            snap_q,
+        );
+        reject_merge(st, player_id, &merge, "snap geometry rejected");
         return;
     }
 
-    for idx in &moving_members {
-        if let Some(p) = st.piece_mut(*idx) {
-            p.x_q = p.x_q.wrapping_add(shift.0);
-            p.y_q = p.y_q.wrapping_add(shift.1);
-        }
-    }
-
-    let resulting = merge.moving_group_id.min(merge.target_group_id);
-    let mut all_members = moving_members.clone();
-    all_members.extend(target_members.iter().copied());
-    all_members.sort_unstable();
-    all_members.dedup();
-
-    let relay = st.sync_profile == SyncProfile::Relay;
-    for idx in &all_members {
-        if let Some(p) = st.piece_mut(*idx) {
-            p.group_id = resulting;
-            p.rev = p.rev.wrapping_add(1);
-            p.connected_by_player_id = player_id.to_string();
-            if relay {
-                p.last_commit_player_id = player_id.to_string();
-            }
-        }
-    }
-    st.bump_board_rev();
-    st.holdings.remove(&merge.moving_group_id);
-    st.holdings.remove(&merge.target_group_id);
-    // Keep hold on resulting group for the requester.
-    st.holdings.insert(
-        resulting,
-        Hold {
-            player_id: player_id.to_string(),
-            anchor_piece_index: anchor_index,
-            group_id: resulting,
-            members: all_members.clone(),
-        },
-    );
-    remember_commit(
+    apply_accepted_merge(
         st,
-        CommittedMerge {
-            player_id: player_id.to_string(),
-            client_merge_id: merge.client_merge_id,
-            moving_group_id: merge.moving_group_id,
-            target_group_id: merge.target_group_id,
-            resulting_group_id: resulting,
-            members: all_members.clone(),
-        },
+        player_id,
+        &merge,
+        &moving_members,
+        &target_members,
+        anchor_index,
+        shift,
     );
-    if let Some(player) = st.players.get_mut(player_id) {
-        player.connections = player.connections.saturating_add(1);
-    }
-    let presence = build_presence_frame(st, Vec::new());
-    broadcast_world(st, presence);
-
-    let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-        client_merge_id: merge.client_merge_id,
-        accepted: true,
-        resulting_group_id: resulting,
-        member_piece_indices: all_members,
-        board: Some(st.board.clone()),
-        reject_reason: String::new(),
-    }));
-    send_input_to(st, player_id, result);
+    super::board_gap::note_board_gap(st, "merge", Some(player_id));
+    let gap_after = nearest_neighbor_gap(st, &moving_members, (0, 0), &target_members, rotation);
+    note_merge(
+        &merge,
+        true,
+        "",
+        &moving_members,
+        &target_members,
+        anchor_index,
+        server_anchor_x_q,
+        server_anchor_y_q,
+        shift,
+        gap_before,
+        gap_after,
+        snap_q,
+    );
 }
 
-fn reject(st: &mut RoomState, player_id: &str, merge: &MergeGroups, reason: &str) {
-    let result = st.server_envelope(server_envelope::Body::MergeResult(MergeResult {
-        client_merge_id: merge.client_merge_id,
-        accepted: false,
-        resulting_group_id: 0,
-        member_piece_indices: vec![],
-        board: None,
-        reject_reason: reason.into(),
-    }));
-    send_input_to(st, player_id, result);
+fn deny(
+    st: &mut RoomState,
+    player_id: &str,
+    merge: &MergeGroups,
+    reason: &str,
+    moving_members: &[u32],
+    target_members: &[u32],
+) {
+    note_merge(
+        merge,
+        false,
+        reason,
+        moving_members,
+        target_members,
+        0,
+        0,
+        0,
+        (0, 0),
+        0,
+        0,
+        0,
+    );
+    reject_merge(st, player_id, merge, reason);
 }

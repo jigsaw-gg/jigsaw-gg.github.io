@@ -121,8 +121,9 @@ if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e config.json && -f "${ROOT_WORKTREE_PA
   cp "${ROOT_WORKTREE_PATH}/config.json" config.json
 fi
 
-if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e .env && -f "${ROOT_WORKTREE_PATH}/.env" ]]; then
-  cp "${ROOT_WORKTREE_PATH}/.env" .env
+if [[ "$donor_root" != "$worktree_root" && ! -e .env && -f "$donor_root/.env" ]]; then
+  cp "$donor_root/.env" .env
+  echo "copied .env from $donor_root"
 fi
 
 if [[ -n "${ROOT_WORKTREE_PATH:-}" && ! -e .grok/config.toml && -f "${ROOT_WORKTREE_PATH}/.grok/config.toml" ]]; then

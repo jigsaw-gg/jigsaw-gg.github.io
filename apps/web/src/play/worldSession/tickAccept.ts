@@ -14,6 +14,7 @@ import {
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
 import { WIRE_DRIFT_OTEL_MIN_MS } from './constants.ts'
+import { noteBoardGap } from './boardGap.ts'
 import type { WorldRun } from './runtime.ts'
 
 export type AcceptedTick = {
@@ -194,6 +195,7 @@ export function acceptWorldTick(
   if (boardRev > run.lastAppliedBoardRev) {
     run.lastAppliedBoardRev = boardRev
   }
+  noteBoardGap(run, 'tick')
   if (run.remoteSync.profile === 'relay' && tick.pieceDeltas.length > 0) {
     reconcileRelayPendingCommits(
       tick.pieceDeltas,

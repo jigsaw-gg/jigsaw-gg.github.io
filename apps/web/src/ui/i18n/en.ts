@@ -165,6 +165,7 @@ export const en: Messages = {
     connections: (count) =>
       count === 1 ? '1 connection' : `${count} connections`,
     settings: 'Settings',
+    sendTelemetry: 'Send telemetry',
     soundMute: 'Mute sound',
     soundUnmute: 'Enable sound',
     background: 'Background',

@@ -153,6 +153,7 @@ export interface Messages {
     connectionsCaption: string
     connections: (count: number) => string
     settings: string
+    sendTelemetry: string
     soundMute: string
     soundUnmute: string
     background: string

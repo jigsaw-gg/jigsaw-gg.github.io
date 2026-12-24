@@ -12,7 +12,8 @@ option java_multiple_files = true;
 // datagrams for pointer motion:
 //
 //   1) input stream  — shared-state intent (claim, release, merge, rotate,
-//      rename, heartbeat) and the matching replies. A loss is retransmitted.
+//      rename, heartbeat, telemetry batches) and the matching replies. A loss
+//      is retransmitted.
 //   2) world stream  — Welcome, board ticks, presence, pose snapshots.
 //      Tick.players is empty on this stream: live cursors are not carried here.
 //   3) datagrams     — MotionDatagram. Client→server: CursorUpdate and MoveHeld
@@ -511,7 +512,19 @@ message ClientEnvelope {
     CastUntangleVote cast_untangle_vote = 22;
     VetoUntangle veto_untangle = 23;
     SetUntangleVoteConfig set_untangle_vote_config = 24;
+    // Reliable input-stream uplink only (WebTransport input bidi, or the
+    // WebSocket play socket). Never a datagram: telemetry batches are
+    // retransmitted with the rest of the input stream.
+    ClientTelemetryBatch telemetry = 25;
   }
+}
+
+// Browser OTLP/protobuf ExportTraceServiceRequest bytes. The play server
+// forwards the payload to its OTLP HTTP endpoint with server credentials.
+// Empty payloads and batches larger than 512 KiB are dropped. The room
+// does not inspect span contents.
+message ClientTelemetryBatch {
+  bytes otlp_protobuf = 1;
 }
 
 // Ask the room to start an untangle vote. While a vote is already open this

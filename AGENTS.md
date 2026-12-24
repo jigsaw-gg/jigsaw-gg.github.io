@@ -73,13 +73,22 @@ Chromium only exposes the Gamepad API in a secure context. `http://127.0.0.1` co
 
 Do not add a separate HTTPS npm package for this. Cert material is written under `tmp/` (`dev-key.pem`, `dev-cert.pem`); that directory is gitignored — never commit it.
 
-## OpenTelemetry (local / worktree only)
+## OpenTelemetry
 
-The browser exports traces directly to OpenObserve over OTLP/HTTP when
-`OTEL_EXPORTER_OTLP_HTTP_ENDPOINT` is set (same env shape as
-`openttd-private` grpc/python controllers: Basic auth from
+The browser SDK collects spans in every build. Finished spans stay in a
+20-second buffer. After the player opts in, the client batches OTLP protobuf
+on the reliable play input stream (WebTransport input bidi or the WebSocket
+play socket — never datagrams). The game server forwards those batches to
+OpenObserve with **server** credentials
+(`OTEL_EXPORTER_OTLP_HTTP_ENDPOINT`, Basic auth from
 `OTEL_OTEL_EXPORTER_OTLP_{USERNAME,PASSWORD}`, org in the `/api/<org>` path via
-`OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`).
+`OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`). Direct browser → OpenObserve export
+is gone, so the published bundle never carries ingest credentials.
+
+The join form, session lobby, and play-page settings each have a
+**Send telemetry** checkbox. Local / worktree sessions start checked.
+Production / GitHub Pages starts unchecked. Checking the box flushes the
+buffered spans once a play session is connected.
 
 `OTEL_ENABLED_FOR` is a semicolon-separated category list
 (`bootstrap`, `networking`, `piece-logic`, `input`, `presentation`). Empty or
@@ -87,16 +96,21 @@ The browser exports traces directly to OpenObserve over OTLP/HTTP when
 `piece_remote`, `game_wire_hold_offset_drift`) use `presentation` so local
 default can omit them while keeping `input` for drag/local pointer spans. Call sites always use `withSpan` / `event` / `startSpan` from
 `apps/web/src/otel/` — they never branch on whether OTEL is on; the helpers no-op when
-the endpoint is missing or the category is filtered.
+the category is filtered.
 
 Every span carries `jigsaw.tab.id` (5-char Crockford Base32 id per document load). While
 a play session is mounted, spans also carry `jigsaw.session.id`. A small
-bottom-left overlay shows those ids in local/dev when OTEL is configured; it
-is omitted from production / GitHub Pages builds.
+bottom-left overlay shows those ids in local/dev; it is omitted from
+production / GitHub Pages builds until the About-page unlock.
 
-Production / GitHub Pages builds force all OTEL env values empty and skip
-loading the SDK chunk (`import.meta.env.PROD`), so credentials never ship in
-the published bundle. OpenObserve must allow browser CORS for local ingest.
+Server `merge` spans record accept/reject, group members, client vs server
+anchor, shift, and neighbor gap before/after the join. Server `board_gap`
+spans scan the authoritative board for the worst intra-group neighbor gap
+on attach, merge, release, force-release, rotate, and untangle finish, and
+on ticks when that gap exceeds snap. Those server spans stay available when
+a player leaves **Send telemetry** unchecked. Client `game_board_gap`
+records the same measurement after welcome, merge, and (when the gap
+exceeds snap) ticks.
 
 ## Telemetry (OpenObserve)
 

@@ -16,6 +16,7 @@ import {
   sendRelease as writeRelease,
   sendMissingUpdates as writeMissingUpdates,
   sendResync as writeResync,
+  sendTelemetry as writeTelemetry,
   sendRequestUntangle as writeRequestUntangle,
   sendCastUntangleVote as writeCastUntangleVote,
   sendVetoUntangle as writeVetoUntangle,
@@ -187,6 +188,10 @@ export class GameSyncSession {
 
   sendResync(lastTickId: bigint, lastBoardRev: bigint): void {
     writeResync(this.io, lastTickId, lastBoardRev)
+  }
+
+  sendTelemetry(otlpProtobuf: Uint8Array): boolean {
+    return writeTelemetry(this.io, otlpProtobuf)
   }
 
   sendRequestUntangle(): void {

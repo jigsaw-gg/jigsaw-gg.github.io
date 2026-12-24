@@ -6,6 +6,7 @@ import {
   syncPieceRevsFromSnapshot,
   type RelayBoardApplyContext,
 } from '../applyTick.ts'
+import { noteBoardGap } from './boardGap.ts'
 import type { WorldRun } from './runtime.ts'
 
 export function applyBoard(run: WorldRun, placements: Placement[]): void {
@@ -34,6 +35,7 @@ export function absorbAuthoritativeBoard(
   snapshot: BoardSnapshotJson,
   cols: number,
   template: readonly Placement[],
+  source: 'welcome' | 'merge' | 'event' = 'merge',
 ): void {
   applyBoard(run, boardJsonToPlacements(snapshot, cols, template))
   syncPieceRevsFromSnapshot(run.pieceRevByIndex, snapshot.pieces)
@@ -41,6 +43,7 @@ export function absorbAuthoritativeBoard(
   if (Number.isFinite(br) && br >= 0) {
     run.lastAppliedBoardRev = BigInt(br)
   }
+  noteBoardGap(run, source)
 }
 
 export function relayBoardApply(

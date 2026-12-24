@@ -1,6 +1,6 @@
 import { OTEL_CATEGORY_ATTR } from './attrs.ts'
 import { categoryEnabled, type OtelCategory } from './categories.ts'
-import { readOtelConfig, type OtelConfig } from './config.ts'
+import { type OtelConfig } from './config.ts'
 import { contextAttributes } from './context.ts'
 import { mergeSpanDetails } from './details.ts'
 import {
@@ -37,10 +37,7 @@ export function configureRuntime(
 
 function activeFor(category: OtelCategory): boolean {
   return Boolean(
-    active &&
-    config &&
-    config.endpoint &&
-    categoryEnabled(config.enabledFor, category),
+    active && config && categoryEnabled(config.enabledFor, category),
   )
 }
 
@@ -90,7 +87,7 @@ export function event(
   startSpan(category, name, attributes).end()
 }
 
-/** True when endpoint is configured (dev only — production inlines empty). */
+/** True after the browser SDK has started collecting spans. */
 export function otelConfigured(): boolean {
-  return Boolean(readOtelConfig().endpoint)
+  return active !== null
 }

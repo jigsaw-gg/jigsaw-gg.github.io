@@ -32,27 +32,17 @@ export function resolveBuildInfo(): { commit: string; log: string } {
 }
 
 export type OtelEnv = {
-  endpoint: string
-  username: string
-  password: string
-  organization: string
   enabledFor: string
 }
 
 /**
- * Browser OTLP (OpenObserve). Never inlined for production / GitHub Pages —
- * credentials and the exporter stay out of the published bundle.
- * Locally, `.env` may use bare `OTEL_*` or `VITE_OTEL_*` names.
+ * Browser span categories. OpenObserve credentials stay on the game server;
+ * the client never receives an OTLP URL. Production inlines an empty
+ * `enabledFor`, which enables every category after opt-in.
  */
 export function resolveOtel(mode: string, repoRoot: string): OtelEnv {
   if (mode === 'production') {
-    return {
-      endpoint: '',
-      username: '',
-      password: '',
-      organization: '',
-      enabledFor: '',
-    }
+    return { enabledFor: '' }
   }
   const fileEnv = loadEnv(mode, repoRoot, '')
   const pick = (...keys: string[]) => {
@@ -69,22 +59,6 @@ export function resolveOtel(mode: string, repoRoot: string): OtelEnv {
     return ''
   }
   return {
-    endpoint: pick(
-      'VITE_OTEL_EXPORTER_OTLP_HTTP_ENDPOINT',
-      'OTEL_EXPORTER_OTLP_HTTP_ENDPOINT',
-    ),
-    username: pick(
-      'VITE_OTEL_OTEL_EXPORTER_OTLP_USERNAME',
-      'OTEL_OTEL_EXPORTER_OTLP_USERNAME',
-    ),
-    password: pick(
-      'VITE_OTEL_OTEL_EXPORTER_OTLP_PASSWORD',
-      'OTEL_OTEL_EXPORTER_OTLP_PASSWORD',
-    ),
-    organization: pick(
-      'VITE_OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION',
-      'OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION',
-    ),
     enabledFor: pick('VITE_OTEL_ENABLED_FOR', 'OTEL_ENABLED_FOR'),
   }
 }

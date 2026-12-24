@@ -59,6 +59,7 @@ export const ruPlay: Messages['play'] = {
   connections: (count) =>
     `${count} ${ruPlural(count, 'соединение', 'соединения', 'соединений')}`,
   settings: 'Настройки',
+  sendTelemetry: 'Отправлять телеметрию',
   soundMute: 'Выключить звук',
   soundUnmute: 'Включить звук',
   background: 'Фон',

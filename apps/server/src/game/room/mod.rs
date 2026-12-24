@@ -1,12 +1,15 @@
 //! Live room: shared board + holdings + per-player streams + 10 Hz sim.
 
+mod board_gap;
 mod claim;
 mod command;
 mod fanout;
 mod handle;
 mod input;
 mod merge;
+mod merge_apply;
 mod merge_commit;
+mod merge_note;
 mod pose;
 mod scenario;
 mod sim;
@@ -122,6 +125,8 @@ pub struct RoomState {
     untangle_seq: u64,
     /// In-flight untangle motion. `None` when the board is idle.
     pub untangle_anim: Option<untangle_anim::UntangleAnim>,
+    /// Dedup key for the last emitted `board_gap` span.
+    last_board_gap_key: String,
 }
 
 impl RoomState {
@@ -169,6 +174,7 @@ impl RoomState {
             untangle_vote: untangle_vote::UntangleVoteState::default(),
             untangle_seq: 0,
             untangle_anim: None,
+            last_board_gap_key: String::new(),
         }
     }
 

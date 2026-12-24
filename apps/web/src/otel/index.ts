@@ -18,6 +18,12 @@ export {
   TAB_ID,
 } from './context.ts'
 export type { OtelAttributes, OtelSpan } from './handle.ts'
+export {
+  setTelemetrySendEnabled,
+  setTelemetrySink,
+  subscribeTelemetrySendEnabled,
+  telemetrySendEnabled,
+} from './consent.ts'
 export { flushOtelTraces, initOtel } from './init.ts'
 export { event, otelConfigured, startSpan, withSpan } from './runtime.ts'
 export {

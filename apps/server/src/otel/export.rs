@@ -85,6 +85,7 @@ pub fn init_tracing() -> Result<Option<SdkTracerProvider>, Box<dyn std::error::E
     }
     let endpoint = otlp_endpoint.unwrap();
     let headers = openobserve_otlp_headers();
+    super::proxy::install(endpoint.clone(), headers.clone());
     info_to_stderr(&format!(
         "OTEL HTTP exporter: endpoint={endpoint} headers={:?}",
         headers.keys().collect::<Vec<_>>()

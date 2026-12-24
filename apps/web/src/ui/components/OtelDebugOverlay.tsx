@@ -27,9 +27,8 @@ import {
 
 /**
  * Dev mode: tab, session, and tick counters.
- * Local vite shows this when an OTEL endpoint is configured. GitHub Pages
- * keeps it hidden until the About page unlock; the Pages bundle still has no
- * OTEL exporter.
+ * Local vite shows this after the browser SDK starts. GitHub Pages
+ * keeps it hidden until the About page unlock.
  */
 export function OtelDebugOverlay() {
   const sessionId = useSyncExternalStore(
@@ -79,8 +78,6 @@ export function OtelDebugOverlay() {
   }, [copied])
 
   if (!devMode) return null
-  // Local vite keeps the overlay tied to a configured endpoint. Pages builds
-  // inline an empty endpoint, so the unlock still shows these ids.
   if (import.meta.env.DEV && !otelConfigured()) return null
 
   function show() {
