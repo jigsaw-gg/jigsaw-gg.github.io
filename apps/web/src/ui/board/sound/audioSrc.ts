@@ -1,3 +1,9 @@
+import {
+  playAudioSrc as playEngineSrc,
+  preloadAudioSrc,
+  unlockAudioEngine,
+} from './audioEngine.ts'
+
 let preferOgg: boolean | null = null
 
 /** Prefer Vorbis when the browser can play it; otherwise MP3. */
@@ -14,24 +20,12 @@ export function unlockAudioSrc(
   src: string,
   unlocked: { current: boolean },
 ): void {
-  if (unlocked.current) return
-  const audio = new Audio(src)
-  audio.muted = true
-  void audio
-    .play()
-    .then(() => {
-      audio.pause()
-      audio.currentTime = 0
-      unlocked.current = true
-    })
-    .catch(() => {
-      // Autoplay policy still blocked; a later gesture can retry.
-    })
+  unlockAudioEngine(src)
+  unlocked.current = true
 }
 
 export function playAudioSrc(src: string): void {
-  const audio = new Audio(src)
-  void audio.play().catch(() => {
-    // Missing file or autoplay policy: the board still works without sound.
-  })
+  playEngineSrc(src)
 }
+
+export { preloadAudioSrc }

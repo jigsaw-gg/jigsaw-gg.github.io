@@ -5,6 +5,7 @@ import {
   playConnectSound,
   unlockConnectSound,
 } from './connectSound.ts'
+import { useAudioKeepAlive } from './useAudioKeepAlive.ts'
 
 export function useConnectSound(
   placements: readonly Placement[],
@@ -13,6 +14,7 @@ export function useConnectSound(
 ): void {
   const prevRef = useRef<readonly Placement[] | null>(null)
   const wasActiveRef = useRef(false)
+  useAudioKeepAlive(active, enabled)
 
   useEffect(() => {
     const unlock = () => unlockConnectSound()

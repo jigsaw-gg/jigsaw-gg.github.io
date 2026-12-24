@@ -1,7 +1,7 @@
 import type { Placement } from '../../../world/placement/index.ts'
 import { playAudioSrc, preferredAudioSrc, unlockAudioSrc } from './audioSrc.ts'
 
-const CONNECT_BASE = '/sounds/piece-connect'
+const CONNECT_BASE = '/sounds/sonniss-gdc/piece-connect'
 
 const unlocked = { current: false }
 

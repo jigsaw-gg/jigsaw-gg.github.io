@@ -3,9 +3,9 @@ import { playAudioSrc, preferredAudioSrc, unlockAudioSrc } from './audioSrc.ts'
 
 /** Sorted so every client maps the same seed to the same clip. */
 const FINISH_CLIPS = [
-  '/sounds/bloom_theme_4',
-  '/sounds/bloom_theme_5',
-  '/sounds/meditative_bloom_original',
+  '/sounds/unlicense/bloom_theme_4',
+  '/sounds/unlicense/bloom_theme_5',
+  '/sounds/unlicense/meditative_bloom_original',
 ] as const
 
 const FINISH_SALT = 81_033
@@ -27,7 +27,6 @@ export function unlockFinishSound(seed: number): void {
 }
 
 export function unlockAllFinishSounds(): void {
-  if (unlocked.current) return
   for (const clip of FINISH_CLIPS) {
     unlockAudioSrc(preferredAudioSrc(clip), unlocked)
   }

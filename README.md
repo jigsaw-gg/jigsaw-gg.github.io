@@ -50,6 +50,6 @@ Edit `proto/*.proto`, then `./manage.sh gen-proto` and rebuild the server (`carg
 
 The source in this repository is licensed under the [MIT License](LICENSE), except for the sound files in `apps/web/public/sounds/`.
 
-The piece-connect files are converted from the Sonniss GDC Game Audio Bundle and remain under the [Sonniss GDC Game Audio Bundle License](https://sonniss.com/gdc-bundle-license/).
+The files in `apps/web/public/sounds/sonniss-gdc/` are converted from the Sonniss GDC Game Audio Bundle and remain under the [Sonniss GDC Game Audio Bundle License](https://sonniss.com/gdc-bundle-license/). That directory holds the piece-connect clip.
 
-The puzzle-finish files (`bloom_theme_4`, `bloom_theme_5`, and `meditative_bloom_original`) were generated with AI and are released under the [Unlicense](https://unlicense.org/).
+The puzzle-finish files in `apps/web/public/sounds/unlicense/` (`bloom_theme_4`, `bloom_theme_5`, and `meditative_bloom_original`) were generated with AI and are released under the [Unlicense](https://unlicense.org/).
