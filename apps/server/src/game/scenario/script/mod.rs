@@ -62,9 +62,12 @@ pub(crate) fn script(kind: VisualScenario, geom: &BoardGeom, elapsed_ms: f32) ->
         VisualScenario::PacketLossFinalRest => packet_loss(geom, origin, t),
         VisualScenario::SinReconstruct => sine(geom, origin, t),
         VisualScenario::ZigZag => zig_zag(geom, t),
-        VisualScenario::GrabSkew | VisualScenario::ReconnectStorm | VisualScenario::Unspecified => {
-            still(origin)
-        }
+        VisualScenario::GrabSkew
+        | VisualScenario::ReconnectStorm
+        | VisualScenario::SabotageWebtransport
+        | VisualScenario::ServerSilence
+        | VisualScenario::SilenceHaul
+        | VisualScenario::Unspecified => still(origin),
     }
 }
 

@@ -279,6 +279,21 @@ enum VisualScenario {
   // rejected move_held after the hold is gone, force-release on each drop,
   // no merges, then offline. Attach gaps follow the recorded session.
   VISUAL_SCENARIO_RECONNECT_STORM = 5;
+  // No fake remote. After the first human pointer move and the usual 3 s
+  // wait, the server refuses WebTransport play attaches for this game and
+  // drops any live WebTransport play session. The client falls back to
+  // WebSocket. WebSocket play stays up.
+  VISUAL_SCENARIO_SABOTAGE_WEBTRANSPORT = 6;
+  // No fake remote. Five seconds after the first human piece claim, the
+  // server stops sending ticks and other world traffic. Play sockets stay
+  // open. Silence lasts for the rest of the session.
+  VISUAL_SCENARIO_SERVER_SILENCE = 7;
+  // After the first human piece claim, a fake remote moves each piece half
+  // the image width to the right, one piece every 3 s. Five seconds after
+  // that claim the server goes silent for 15 s, then ticks resume. A
+  // reconnect Welcome during silence carries the board frozen at silence
+  // start. After silence the client asks for a fresh snapshot.
+  VISUAL_SCENARIO_SILENCE_HAUL = 8;
 }
 
 message CreateGameResponse {

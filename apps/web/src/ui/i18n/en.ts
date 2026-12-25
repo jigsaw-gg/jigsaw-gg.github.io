@@ -214,6 +214,7 @@ export const en: Messages = {
     win: 'WIN!',
     linkStall: (seconds) =>
       `Issue connecting to the server, you're in offline mode (${seconds} s)`,
+    serverOffline: (seconds) => `Server is offline (${seconds} s)`,
     gamepadHelpCue: 'Help',
     gamepadHelpTitle: 'Controller',
     gamepadHelpClose: 'Close help',

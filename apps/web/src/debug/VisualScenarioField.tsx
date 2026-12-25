@@ -25,8 +25,8 @@ export function VisualScenarioField() {
         ))}
       </select>
       <p className="field__hint">
-        After you join and move the pointer, the server waits 3 seconds, then
-        runs this as another player.
+        Pointer scenarios wait for the first move, then 3 seconds. Piece-move
+        scenarios start from the first claimed piece.
       </p>
     </label>
   )

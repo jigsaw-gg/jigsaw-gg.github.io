@@ -28,6 +28,10 @@ import { useDevModeEnabled } from '../useDevMode.ts'
 import { hapticNotification } from '../../telegram/webApp.ts'
 import { PlayLinkStallBanner } from '../components/PlayLinkStallBanner.tsx'
 import { PlaySessionLobby } from './PlaySessionLobby.tsx'
+import {
+  readVisualScenario,
+  visualScenarioSilencesServer,
+} from '../../debug/visualScenario.ts'
 import { usePlaySessionChrome } from './playSessionChrome.ts'
 
 export function PlaySession({
@@ -209,7 +213,10 @@ export function PlaySession({
           onUntangleConfig={world.setUntangleVoteConfig}
         />
       )}
-      <PlayLinkStallBanner stallSeconds={world.linkStallSeconds} />
+      <PlayLinkStallBanner
+        stallSeconds={world.linkStallSeconds}
+        serverOffline={visualScenarioSilencesServer(readVisualScenario())}
+      />
     </>
   )
 }

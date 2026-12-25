@@ -108,6 +108,7 @@ export const ruPlay: Messages['play'] = {
   win: 'Победа!',
   linkStall: (seconds) =>
     `Проблема с подключением к серверу, вы в офлайн-режиме (${seconds} с)`,
+  serverOffline: (seconds) => `Сервер офлайн (${seconds} с)`,
   gamepadHelpCue: 'Справка',
   gamepadHelpTitle: 'Геймпад',
   gamepadHelpClose: 'Закрыть справку',

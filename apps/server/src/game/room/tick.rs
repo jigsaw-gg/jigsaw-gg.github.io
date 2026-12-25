@@ -105,6 +105,9 @@ pub(super) fn tick_once(st: &mut RoomState) {
         advance_room_motion(st, server_now);
     }
     st.drive_scenario(Instant::now());
+    if st.world_silent() {
+        return;
+    }
     let players_pose = collect_online_player_poses(st, server_now);
 
     // Per-player ticks (resync flag may differ).
@@ -163,7 +166,11 @@ pub(super) fn tick_once(st: &mut RoomState) {
 /// scenario is applying cursor and held together, and while network glitch
 /// has disabled extra pushes.
 pub(super) fn maybe_push_pose_tick(st: &mut RoomState) {
-    if st.pose_push_deferred || st.poses_suppressed() || !st.relay_extra_pose_ticks {
+    if st.world_silent()
+        || st.pose_push_deferred
+        || st.poses_suppressed()
+        || !st.relay_extra_pose_ticks
+    {
         return;
     }
     let now = Instant::now();
@@ -178,7 +185,7 @@ pub(super) fn maybe_push_pose_tick(st: &mut RoomState) {
 
 /// Pose-only tick so observers see cursor/held motion between board ticks.
 pub(super) fn broadcast_pose_tick(st: &mut RoomState) {
-    if st.poses_suppressed() || st.players.values().all(|p| p.out.is_none()) {
+    if st.world_silent() || st.poses_suppressed() || st.players.values().all(|p| p.out.is_none()) {
         return;
     }
     st.tick_id = st.tick_id.wrapping_add(1);

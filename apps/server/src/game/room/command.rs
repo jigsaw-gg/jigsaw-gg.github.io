@@ -119,7 +119,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
 
             let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
                 player_id: player_id.clone(),
-                board: Some(st.board.clone()),
+                board: Some(st.welcome_board()),
                 players: st.snapshot_players(),
                 holdings: st.holdings_proto(),
                 tick_hz: if st.sync_profile == SyncProfile::Relay {

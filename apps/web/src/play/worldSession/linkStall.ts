@@ -60,9 +60,20 @@ export function publishLinkStall(run: WorldRun, now: number): void {
   const stallMs = linkStallMs(run, now)
   const seconds =
     stallMs >= WORLD_LINK_STALL_MS ? Math.floor(stallMs / 1000) : null
+  const wasStalled = run.publishedLinkStallSeconds !== null
   if (run.publishedLinkStallSeconds !== seconds) {
     run.publishedLinkStallSeconds = seconds
     run.setLinkStallSeconds(seconds)
   }
   if (seconds !== null) maybeFallbackToWebsocket(run, now)
+  if (wasStalled && seconds === null) {
+    const sess = run.sessionRef.current
+    if (sess && !run.closed) {
+      sess.sendResync(run.lastAppliedWorldTickId, run.lastAppliedBoardRev)
+      event('networking', 'game_resync_send', {
+        [SESSION_ID_ATTR]: run.sessionId,
+        reason: 'stall-recovered',
+      })
+    }
+  }
 }

@@ -76,6 +76,9 @@ pub(super) fn handle_claim(
     }
 
     let accepted = !granted.is_empty();
+    if accepted {
+        st.note_human_piece_move(player_id);
+    }
     let result = st.server_envelope(server_envelope::Body::ClaimResult(ClaimResult {
         client_claim_id: claim.client_claim_id,
         accepted,

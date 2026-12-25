@@ -10,14 +10,31 @@ export const VISUAL_SCENARIOS = [
   { id: 3, label: 'Zig-zag' },
   { id: 4, label: 'Grab with the cursor ahead of the piece' },
   { id: 5, label: 'SEZ3S reconnect storm (frozen remote)' },
+  { id: 6, label: 'Sabotage WebTransport (fall back to WebSocket)' },
+  { id: 7, label: 'Server silence after first piece move' },
+  { id: 8, label: 'Silence, remote haul, then fresh snapshot' },
 ] as const
 
 export type VisualScenarioId = (typeof VISUAL_SCENARIOS)[number]['id']
 
 function knownId(value: number): VisualScenarioId {
-  if (value === 1 || value === 2 || value === 3 || value === 4 || value === 5)
+  if (
+    value === 1 ||
+    value === 2 ||
+    value === 3 ||
+    value === 4 ||
+    value === 5 ||
+    value === 6 ||
+    value === 7 ||
+    value === 8
+  )
     return value
   return 0
+}
+
+/** Scenarios that stop world ticks and should say the server is offline. */
+export function visualScenarioSilencesServer(id: number): boolean {
+  return id === 7 || id === 8
 }
 
 /** Scenario selected for the next CreateGame. 0 unless dev mode is on. */

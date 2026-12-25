@@ -99,7 +99,9 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
             if let Some(p) = st.players.get_mut(player_id) {
                 p.wants_resync = true;
             }
-            send_pose_snapshot_to(st, player_id);
+            if !st.world_silent() {
+                send_pose_snapshot_to(st, player_id);
+            }
         }
         client_envelope::Body::Pace(_) => {
             // Backpressure hint — honored by coalescing; nothing else for v1.
@@ -108,7 +110,9 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
             handle_rotate(st, player_id, rotate);
         }
         client_envelope::Body::MissingUpdates(req) => {
-            reply_missing_updates(st, player_id, req);
+            if !st.world_silent() {
+                reply_missing_updates(st, player_id, req);
+            }
         }
         client_envelope::Body::RequestUntangle(_) => {
             super::untangle_vote::handle_request(st, player_id);

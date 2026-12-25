@@ -114,6 +114,12 @@ pub struct RoomState {
     scenario: Option<ScenarioDriver>,
     /// While set, pose fanout is skipped. The reliable board tick still goes out.
     scenario_drop_until: Option<Instant>,
+    /// Scenario 6: refuse new WebTransport play attaches.
+    pub refuse_webtransport: bool,
+    /// Scenarios 7 and 8: keep sockets, send no world ticks.
+    scenario_silent: bool,
+    /// Board frozen at silence start, used for Welcome during downtime.
+    silence_board: Option<BoardSnapshot>,
     /// Accepted joins, oldest first. A later MergeGroups that still names a
     /// group these commits already changed is rejected and does not apply.
     committed_merges: VecDeque<CommittedMerge>,
@@ -167,6 +173,9 @@ impl RoomState {
             pose_push_deferred: false,
             scenario: ScenarioDriver::from_code(visual_scenario),
             scenario_drop_until: None,
+            refuse_webtransport: false,
+            scenario_silent: false,
+            silence_board: None,
             committed_merges: VecDeque::new(),
             creator_player_id,
             creator_display_name: String::new(),

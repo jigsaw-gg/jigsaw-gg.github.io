@@ -283,8 +283,8 @@ export function sendResync(
       body: {
         case: 'resync',
         value: create(ResyncRequestSchema, {
-          lastTickId,
-          lastBoardRev,
+          lastTickId: lastTickId < 0n ? 0n : lastTickId,
+          lastBoardRev: lastBoardRev < 0n ? 0n : lastBoardRev,
         }),
       },
     }),

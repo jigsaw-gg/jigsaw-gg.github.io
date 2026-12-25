@@ -200,6 +200,7 @@ export interface Messages {
     gamepad: string
     win: string
     linkStall: (seconds: number) => string
+    serverOffline: (seconds: number) => string
     gamepadHelpCue: string
     gamepadHelpTitle: string
     gamepadHelpClose: string

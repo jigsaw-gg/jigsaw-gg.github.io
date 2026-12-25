@@ -45,6 +45,14 @@ pub async fn attach_play_session(
         dual_bidi,
         transport,
     };
+    if transport == TransportKind::Webtransport
+        && let Some(room) = store.room(game_id)
+    {
+        let st = room.state.lock().await;
+        if st.refuse_webtransport {
+            return Err("webtransport refused".into());
+        }
+    }
     let (_, _, welcome) = store
         .attach_player(game_id, player_id, display_name, out)
         .await

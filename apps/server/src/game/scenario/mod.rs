@@ -4,12 +4,14 @@
 use std::time::{Duration, Instant};
 
 use crate::proto::game::v1::VisualScenario;
+use haul::HaulPlay;
 use script::{BoardGeom, script};
 use storm::StormPlay;
 
 pub(crate) use script::GrabScript;
 pub(crate) use storm::StormLink;
 
+mod haul;
 mod script;
 mod storm;
 
@@ -30,14 +32,22 @@ pub(crate) fn known_code(code: i32) -> i32 {
         | VisualScenario::SinReconstruct
         | VisualScenario::ZigZag
         | VisualScenario::GrabSkew
-        | VisualScenario::ReconnectStorm => code,
+        | VisualScenario::ReconnectStorm
+        | VisualScenario::SabotageWebtransport
+        | VisualScenario::ServerSilence
+        | VisualScenario::SilenceHaul => code,
         _ => 0,
     }
 }
 
+const PIECE_SILENCE_DELAY: Duration = Duration::from_secs(5);
+const HAUL_SILENCE_AFTER: Duration = Duration::from_secs(5);
+const HAUL_SILENCE_FOR: Duration = Duration::from_secs(15);
+
 #[derive(Debug)]
 enum Phase {
     AwaitPointer,
+    AwaitPiece,
     Delay {
         until: Instant,
     },
@@ -48,6 +58,7 @@ enum Phase {
         claimed: bool,
         released: bool,
         storm: Option<StormPlay>,
+        haul: Option<HaulPlay>,
     },
 }
 
@@ -80,23 +91,58 @@ impl ScenarioDriver {
             VisualScenario::Unspecified => return None,
             kind => kind,
         };
-        Some(Self {
+        let phase = if matches!(
             kind,
-            phase: Phase::AwaitPointer,
-        })
+            VisualScenario::ServerSilence | VisualScenario::SilenceHaul
+        ) {
+            Phase::AwaitPiece
+        } else {
+            Phase::AwaitPointer
+        };
+        Some(Self { kind, phase })
     }
 
     pub(crate) fn code(&self) -> i32 {
         self.kind as i32
     }
 
+    pub(crate) fn spawns_bot(&self) -> bool {
+        !matches!(
+            self.kind,
+            VisualScenario::SabotageWebtransport | VisualScenario::ServerSilence
+        )
+    }
+
+    pub(crate) fn arms_on_pointer(&self) -> bool {
+        !matches!(
+            self.kind,
+            VisualScenario::ServerSilence | VisualScenario::SilenceHaul
+        )
+    }
+
     /// First non-hidden pointer sample from an attached human.
     pub(crate) fn arm(&mut self, now: Instant) {
+        if !self.arms_on_pointer() {
+            return;
+        }
         if matches!(self.phase, Phase::AwaitPointer) {
             self.phase = Phase::Delay {
                 until: now + ARM_DELAY,
             };
         }
+    }
+
+    /// First accepted human piece claim.
+    pub(crate) fn note_piece_move(&mut self, now: Instant) {
+        if !matches!(self.phase, Phase::AwaitPiece) {
+            return;
+        }
+        let wait = if self.kind == VisualScenario::ServerSilence {
+            PIECE_SILENCE_DELAY
+        } else {
+            Duration::ZERO
+        };
+        self.phase = Phase::Delay { until: now + wait };
     }
 
     pub(crate) fn begin_due(&self, now: Instant) -> bool {
@@ -106,8 +152,16 @@ impl ScenarioDriver {
         }
     }
 
-    pub(crate) fn begin(&mut self, now: Instant, geom: BoardGeom) {
+    pub(crate) fn begin(
+        &mut self,
+        now: Instant,
+        geom: BoardGeom,
+        image_width: f32,
+        pieces: &[(u32, f32, f32)],
+    ) {
         let storm = (self.kind == VisualScenario::ReconnectStorm).then(StormPlay::new);
+        let haul =
+            (self.kind == VisualScenario::SilenceHaul).then(|| HaulPlay::new(pieces, image_width));
         self.phase = Phase::Live {
             started: now,
             geom,
@@ -115,7 +169,27 @@ impl ScenarioDriver {
             claimed: false,
             released: false,
             storm,
+            haul,
         };
+    }
+
+    pub(crate) fn refuse_webtransport(&self) -> bool {
+        self.kind == VisualScenario::SabotageWebtransport
+            && matches!(self.phase, Phase::Live { .. })
+    }
+
+    pub(crate) fn world_silent(&self, now: Instant) -> bool {
+        let Phase::Live { started, .. } = self.phase else {
+            return false;
+        };
+        let elapsed = now.saturating_duration_since(started);
+        match self.kind {
+            VisualScenario::ServerSilence => true,
+            VisualScenario::SilenceHaul => {
+                elapsed >= HAUL_SILENCE_AFTER && elapsed < HAUL_SILENCE_AFTER + HAUL_SILENCE_FOR
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn sample(&mut self, now: Instant) -> Option<ScenarioSample> {
@@ -126,11 +200,33 @@ impl ScenarioDriver {
             claimed,
             released,
             storm,
+            haul,
         } = &mut self.phase
         else {
             return None;
         };
         let elapsed_ms = (now.saturating_duration_since(*started).as_secs_f64() * 1000.0) as f32;
+        if matches!(
+            self.kind,
+            VisualScenario::SabotageWebtransport | VisualScenario::ServerSilence
+        ) {
+            return None;
+        }
+        if let Some(haul) = haul {
+            let step = haul.step(elapsed_ms)?;
+            return Some(ScenarioSample {
+                x: step.pose.x,
+                y: step.pose.y,
+                vx: step.pose.vx,
+                vy: step.pose.vy,
+                client_time_ms: elapsed_ms.round().max(0.0) as u32,
+                suppress_outbound: false,
+                grab: step.grab,
+                send_cursor: true,
+                link: StormLink::Stay,
+                stale_held: false,
+            });
+        }
         if let Some(storm) = storm {
             let step = storm.step(geom, elapsed_ms)?;
             return Some(ScenarioSample {
