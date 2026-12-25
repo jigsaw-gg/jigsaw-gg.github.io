@@ -81,7 +81,27 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
 
 export function onClaimResult(run: WorldRun, result: ClaimResult): void {
   const held = run.localDragRef.current
-  if (!held || held.claimId !== result.clientClaimId) return
+  if (!held || held.claimId !== result.clientClaimId) {
+    // The hold ended before this answer came (a quick turn or drag). A
+    // denied claim means the server kept none of it: put the pieces back.
+    const before = run.unconfirmedHolds.get(result.clientClaimId)?.before
+    run.unconfirmedHolds.delete(result.clientClaimId)
+    const resting = run.restingRef.current
+    if (
+      before &&
+      resting &&
+      (!result.accepted || result.grantedPieceIndices.length === 0)
+    ) {
+      event('piece-logic', 'game_claim_denied_after_release', {
+        [SESSION_ID_ATTR]: run.sessionId,
+        clientClaimId: Number(result.clientClaimId),
+      })
+      const prior = new Map(before.map((piece) => [piece.id, piece]))
+      run.applyBoard(resting.map((piece) => prior.get(piece.id) ?? piece))
+      run.setYieldNonce((n) => n + 1)
+    }
+    return
+  }
   if (!result.accepted || result.grantedPieceIndices.length === 0) {
     event('piece-logic', 'game_claim_denied_local', {
       [SESSION_ID_ATTR]: run.sessionId,

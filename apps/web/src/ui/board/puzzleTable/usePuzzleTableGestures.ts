@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { event as otelEvent } from '../../../otel/index.ts'
 import { cameraLimits, zoomCamera } from '../../../world/placement/index.ts'
 import {
   isScreenControl,
@@ -31,11 +32,15 @@ export function usePuzzleTableGestures(
     setCruiseStick,
     handoverRef,
     setHandover,
+    tableActions,
   } = interaction
+  const wheelSwipeRef = useRef<WheelSwipe | null>(null)
 
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
+    if (!wheelSwipeRef.current) wheelSwipeRef.current = createWheelSwipe()
+    const wheelSwipe = wheelSwipeRef.current
     const onWheel = (event: WheelEvent) => {
       if (boardLockedRef.current) return
       const current = viewRef.current
@@ -45,6 +50,19 @@ export function usePuzzleTableGestures(
       let delta = event.deltaY
       if (event.deltaMode === 1) delta *= 16
       if (event.deltaMode === 2) delta *= viewport.clientHeight
+      if (tableActions.wheelOverPiece(event.clientX, event.clientY)) {
+        // A notched mouse click is one discrete turn. A trackpad swipe turns
+        // once, then the rest of that gesture is ignored so the piece cannot
+        // spin or flip back while the fingers are still moving.
+        const turn = wheelSwipe.turn(event, delta)
+        if (turn !== 0) {
+          tableActions.turnFromWheel(event.clientX, event.clientY, turn)
+        }
+        publishPointerRef.current(event.clientX, event.clientY)
+        return
+      }
+      reportWheel(event, delta, -1, false, 0, false)
+      wheelSwipe.reset()
       const rect = viewport.getBoundingClientRect()
       const limits = cameraLimits(
         rect.width,
@@ -72,7 +90,7 @@ export function usePuzzleTableGestures(
     viewport.addEventListener('wheel', onWheel, { passive: false })
     return () => viewport.removeEventListener('wheel', onWheel)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area, layout])
+  }, [area, layout, tableActions])
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -192,4 +210,158 @@ export function usePuzzleTableGestures(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area, layout])
+}
+
+/** Pixel deltas this large, with no recent neighbour, are a mouse notch. */
+const MOUSE_NOTCH_PX = 50
+/** A second pixel event inside this window is the same trackpad swipe. */
+const TRACKPAD_BURST_MS = 64
+/** Quiet gap that ends a trackpad swipe so the next gesture can turn. */
+const TRACKPAD_IDLE_MS = 120
+/** Near-stop tick that ends a swipe, even if it lasts only one event. */
+const TRACKPAD_VALLEY_PX = 6
+/** A rising tick this large after a valley is the next swipe. */
+const TRACKPAD_RESTART_PX = 12
+
+type WheelSwipe = {
+  turn: (event: WheelEvent, delta: number) => number
+  reset: () => void
+}
+
+function createWheelSwipe(): WheelSwipe {
+  let lastWheelAt = 0
+  let swipeLocked = false
+  let notchTurnAt = 0
+  let peakAbs = 0
+  let lastAbs = 0
+  let lastSign = 0
+  let valley = false
+
+  function reset() {
+    lastWheelAt = 0
+    swipeLocked = false
+    notchTurnAt = 0
+    peakAbs = 0
+    lastAbs = 0
+    lastSign = 0
+    valley = false
+  }
+
+  function unlock() {
+    swipeLocked = false
+    notchTurnAt = 0
+    peakAbs = 0
+    lastAbs = 0
+    lastSign = 0
+    valley = false
+  }
+
+  function lockSwipe(delta: number) {
+    swipeLocked = true
+    peakAbs = Math.abs(delta)
+    lastAbs = Math.abs(delta)
+    lastSign = Math.sign(delta)
+    valley = false
+  }
+
+  function turn(event: WheelEvent, delta: number): number {
+    const now = performance.now()
+    const gap = lastWheelAt === 0 ? Number.POSITIVE_INFINITY : now - lastWheelAt
+    const abs = Math.abs(delta)
+    const sign = Math.sign(delta)
+    lastWheelAt = now
+    if (gap >= TRACKPAD_IDLE_MS) unlock()
+
+    let newSwipe = false
+    if (swipeLocked) {
+      // A tiny opening tick is not the end of the swipe. Wait until the
+      // gesture has peaked, then a near-stop, before treating a rise as new.
+      if (peakAbs >= TRACKPAD_RESTART_PX && abs <= TRACKPAD_VALLEY_PX) {
+        valley = true
+      }
+      const reversed =
+        lastSign !== 0 && sign !== 0 && sign !== lastSign && abs >= TRACKPAD_RESTART_PX
+      const rising = valley && abs >= TRACKPAD_RESTART_PX && abs > lastAbs
+      peakAbs = Math.max(peakAbs, abs)
+      lastAbs = abs
+      if (sign !== 0) lastSign = sign
+      // A near-stop, then a new rise, or a clear reverse swipe, is a new
+      // gesture. Treat it like a separate mouse-wheel click.
+      if (reversed || rising) {
+        unlock()
+        newSwipe = true
+      } else {
+        reportWheel(event, delta, gap, true, 0, true)
+        return 0
+      }
+    }
+
+    if (delta === 0) {
+      reportWheel(event, delta, gap, false, 0, true)
+      return 0
+    }
+
+    const burst =
+      event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && gap < TRACKPAD_BURST_MS
+    // The first large pixel tick can look like a mouse notch. A neighbour
+    // right after it is the rest of a trackpad swipe, already turned.
+    if (
+      !newSwipe &&
+      burst &&
+      notchTurnAt !== 0 &&
+      now - notchTurnAt < TRACKPAD_BURST_MS
+    ) {
+      lockSwipe(delta)
+      reportWheel(event, delta, gap, true, 0, true)
+      return 0
+    }
+
+    if (!burst || newSwipe) {
+      // One isolated wheel event is one turn, even when a mouse click reports
+      // a small pixel delta. A following burst is the rest of a trackpad swipe.
+      notchTurnAt = now
+      if (!isMouseWheelNotch(event)) lockSwipe(delta)
+      // Proto: 3 clockwise quarter turns is one counter-clockwise turn.
+      const turns = delta > 0 ? 3 : 1
+      reportWheel(event, delta, gap, false, turns, true)
+      return turns
+    }
+
+    lockSwipe(delta)
+    reportWheel(event, delta, gap, true, 0, true)
+    return 0
+  }
+
+  return { turn, reset }
+}
+
+function reportWheel(
+  event: WheelEvent,
+  delta: number,
+  gap: number,
+  locked: boolean,
+  turns: number,
+  overPiece: boolean,
+) {
+  const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+  otelEvent('input', 'piece_wheel', {
+    deltaY: event.deltaY,
+    deltaX: event.deltaX,
+    deltaMode: event.deltaMode,
+    wheelDeltaY: typeof legacy === 'number' ? legacy : 0,
+    gapMs: Number.isFinite(gap) ? Math.round(gap) : -1,
+    locked,
+    quarterTurns: turns,
+    pixelDelta: delta,
+    overPiece,
+  })
+}
+
+/** Line/page wheels, and isolated pixel ticks, are mouse notches. */
+function isMouseWheelNotch(event: WheelEvent): boolean {
+  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  // Chrome fills wheelDeltaY with ±120 for trackpads too, so that field
+  // cannot tell a mouse click from a swipe.
+  if (event.deltaX !== 0) return false
+  return Math.abs(event.deltaY) >= MOUSE_NOTCH_PX
 }

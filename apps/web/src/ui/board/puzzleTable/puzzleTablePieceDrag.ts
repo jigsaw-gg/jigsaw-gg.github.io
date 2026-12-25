@@ -104,6 +104,11 @@ export function createPuzzleTablePieceDrag(
       clientY: event.clientY,
       thumb,
       handoverSince: null,
+      pointerType: event.pointerType,
+      downAt: event.timeStamp,
+      downX: event.clientX,
+      downY: event.clientY,
+      travel: 0,
     }
     otelEvent('input', 'piece_drag_start', {
       pieceId: id,
@@ -125,6 +130,10 @@ export function createPuzzleTablePieceDrag(
       finishDrag(true)
       return
     }
+    drag.travel = Math.max(
+      drag.travel,
+      Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY),
+    )
     drag.clientX = event.clientX
     drag.clientY = event.clientY
     a().publishPointer(event.clientX, event.clientY)

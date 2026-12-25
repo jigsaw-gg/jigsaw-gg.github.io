@@ -1,5 +1,9 @@
 import type { PieceModel, Point } from '../../../jigsaw/index.ts'
-import { pieceId, type Placement } from '../../../world/placement/index.ts'
+import {
+  pieceId,
+  turnAboutCell,
+  type Placement,
+} from '../../../world/placement/index.ts'
 
 export interface PieceShape {
   /** Outline relative to the cell's top-left (placement origin). */
@@ -49,6 +53,8 @@ export function pieceAtPoint(
   placements: readonly Placement[],
   offsets: ReadonlyMap<string, { x: number; y: number }>,
   shapes: ReadonlyMap<string, PieceShape>,
+  cellW: number,
+  cellH: number,
   /** Higher draws above. Ties break toward later ids (later DOM siblings). */
   rank: (id: string) => number,
   paintOrder: readonly string[],
@@ -70,17 +76,22 @@ export function pieceAtPoint(
     const slide = offsets.get(placement.id)
     const originX = placement.x + (slide?.x ?? 0)
     const originY = placement.y + (slide?.y ?? 0)
-    const localX = worldX - originX
-    const localY = worldY - originY
+    const upright = turnAboutCell(
+      worldX - originX,
+      worldY - originY,
+      cellW,
+      cellH,
+      4 - placement.rotation,
+    )
     if (
-      localX < shape.minX ||
-      localY < shape.minY ||
-      localX > shape.maxX ||
-      localY > shape.maxY
+      upright.x < shape.minX ||
+      upright.y < shape.minY ||
+      upright.x > shape.maxX ||
+      upright.y > shape.maxY
     ) {
       continue
     }
-    if (pointInPolygon(shape.points, localX, localY)) return placement.id
+    if (pointInPolygon(shape.points, upright.x, upright.y)) return placement.id
   }
   return null
 }

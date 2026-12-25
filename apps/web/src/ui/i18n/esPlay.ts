@@ -37,6 +37,11 @@ export const esPlay: Messages['play'] = {
   image: 'Imagen',
   pieces: 'Piezas',
   seed: 'Semilla',
+  rotation: 'Giro',
+  rotationOn: 'Sí',
+  rotationOff: 'No',
+  rotationHint:
+    'Gira una pieza con R, la rueda del ratón o el clic derecho, o tócala en una pantalla táctil.',
   asking: 'Cargando la configuración desde el servidor…',
   playArea: 'Área de juego',
   imageError: 'No se pudo cargar la imagen del puzle.',
@@ -109,5 +114,7 @@ export const esPlay: Messages['play'] = {
     dpad: 'Salta el resaltado a una pieza cercana',
     triangle: 'Muestra u oculta esta ayuda',
     cross: 'Confirma el control de menú enfocado',
+    circle: 'Gira la pieza en sentido horario',
+    square: 'Gira la pieza en sentido antihorario',
   },
 }

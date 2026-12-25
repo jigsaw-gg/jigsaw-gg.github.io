@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { GAMEPAD_POINTER } from '../../../input/dualshock.ts'
+import { isTextEntry } from './puzzleTableRotate.ts'
 import { noteDiagBoardMove } from '../../../play/releasePoseDiag.ts'
 import type { Placement } from '../../../world/placement/index.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
@@ -13,11 +14,13 @@ export function usePuzzleTableLifecycle(
   yieldNonce: number,
   onPointerGone: () => void,
   onDragCancel: () => void,
+  rotationEnabled: boolean,
 ) {
   const { placementsRef, setPlacements } = board
   const {
     publishPointerRef,
     finishDragRef,
+    turnKeyRef,
     commitViewRef,
     gamepadTickRef,
     cruiseTickRef,
@@ -54,6 +57,7 @@ export function usePuzzleTableLifecycle(
   })
   useEffect(() => {
     finishDragRef.current = tableActions.finishDrag
+    turnKeyRef.current = tableActions.turnFromKey
     commitViewRef.current = tableActions.commitView
     gamepadTickRef.current = tableActions.gamepadTick
     cruiseTickRef.current = tableActions.cruiseTick
@@ -92,6 +96,19 @@ export function usePuzzleTableLifecycle(
     window.addEventListener('pagehide', onPageHide)
     return () => window.removeEventListener('pagehide', onPageHide)
   })
+  useEffect(() => {
+    if (!active || !rotationEnabled) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      // The physical key, so R works on any keyboard layout.
+      if (event.code !== 'KeyR' || event.repeat) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTextEntry(event.target)) return
+      event.preventDefault()
+      turnKeyRef.current(event.shiftKey ? 3 : 1)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [active, rotationEnabled, turnKeyRef])
 
   useEffect(() => {
     return () => {

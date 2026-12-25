@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { readCheatPref } from '../../../debug/cheatPref.ts'
 import type { NearPair, Placement } from '../../../world/placement/index.ts'
 import type { HandoverView, ThumbStickView } from './boardChrome.tsx'
@@ -17,8 +17,10 @@ export function usePuzzleTableInteraction(
   active: boolean,
   onPointer: (x: number, y: number) => void,
   onDrag: (placements: Placement[], anchorId: string) => void,
+  onRotate: (anchorId: string, quarterTurns: number) => void,
   onDragEnd: (placements: Placement[]) => void,
   onDragCancel: () => void,
+  rotationEnabled: boolean,
   untangleAnimating = false,
 ) {
   const [near, setNear] = useState<NearPair | null>(null)
@@ -71,6 +73,11 @@ export function usePuzzleTableInteraction(
   )
   const publishPointerRef = useRef<(x: number, y: number) => void>(() => {})
   const dragRef = useRef<Drag | null>(null)
+  const mouseRef = useRef<{ x: number; y: number } | null>(null)
+  const clearMouse = useCallback(() => {
+    mouseRef.current = null
+  }, [])
+  const turnKeyRef = useRef<(turns: number) => void>(() => {})
   const padGroupRef = useRef<string | null>(null)
   const padHoverRef = useRef<string | null>(null)
   const padHoverIdRef = useRef<string | null>(null)
@@ -85,6 +92,8 @@ export function usePuzzleTableInteraction(
     l1: false,
     r1: false,
     triangle: false,
+    circle: false,
+    square: false,
     up: false,
     down: false,
     leftPad: false,
@@ -142,6 +151,7 @@ export function usePuzzleTableInteraction(
   const tableInputState = useMemo(
     (): PuzzleTableInputState => ({
       active,
+      rotationEnabled,
       layout,
       area,
       viewportRef,
@@ -149,6 +159,8 @@ export function usePuzzleTableInteraction(
       viewRef,
       followRef,
       dragRef,
+      mouseRef,
+      turnKeyRef,
       padGroupRef,
       padHoverRef,
       padHoverIdRef,
@@ -193,11 +205,13 @@ export function usePuzzleTableInteraction(
       setGamepadHelpOpen,
       onPointer,
       onDrag,
+      onRotate,
       onDragEnd,
       onDragCancel,
     }),
     [
       active,
+      rotationEnabled,
       layout,
       area,
       viewportRef,
@@ -209,6 +223,7 @@ export function usePuzzleTableInteraction(
       setPlacements,
       onPointer,
       onDrag,
+      onRotate,
       onDragEnd,
       onDragCancel,
     ],
@@ -260,6 +275,9 @@ export function usePuzzleTableInteraction(
     slideFrameRef,
     publishPointerRef,
     dragRef,
+    mouseRef,
+    clearMouse,
+    turnKeyRef,
     padGroupRef,
     padHoverRef,
     padPointerRef,

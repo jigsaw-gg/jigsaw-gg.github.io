@@ -52,6 +52,15 @@ export {
   zoomCamera,
   moveGroup,
   clampGroup,
+  clockwiseTurns,
+  fittedOffset,
+  normalizeTurns,
+  pieceFootprint,
+  rotateGroup,
+  turnAboutCell,
+  turnVector,
+  turnVectorSmooth,
+  wrapTurns,
 } from './placement/index.ts'
 export {
   cursorColor,

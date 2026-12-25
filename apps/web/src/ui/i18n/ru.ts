@@ -114,6 +114,9 @@ export const ru: Messages = {
     arrangement: 'Раскладка',
     pieceCount: (count) => `${count} ${ruPieces(count)}`,
     seed: 'Зерно',
+    rotate: 'Поворот деталей',
+    rotateHint:
+      'В начале детали повёрнуты; их можно поворачивать на четверть оборота.',
     start: 'Начать',
     starting: 'Создание…',
     createFailed: 'Не удалось создать игру на сервере.',

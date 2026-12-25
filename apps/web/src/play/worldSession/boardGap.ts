@@ -1,5 +1,5 @@
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
-import type { Placement } from '../../world/placement/index.ts'
+import { fittedOffset, type Placement } from '../../world/placement/index.ts'
 import type { WorldRun } from './runtime.ts'
 
 const SNAP_FRACTION = 0.05
@@ -39,8 +39,9 @@ function scanIntraGroupGaps(
       )
       if (!neighbor || neighbor.group !== piece.group) continue
       if (neighbor.id < piece.id) continue
-      const dx = neighbor.x - side.dc * cellW - piece.x
-      const dy = neighbor.y - side.dr * cellH - piece.y
+      const fit = fittedOffset(side.dc, side.dr, cellW, cellH, piece.rotation)
+      const dx = neighbor.x - fit.x - piece.x
+      const dy = neighbor.y - fit.y - piece.y
       const gap = Math.hypot(dx, dy)
       if (!worst || gap > worst.maxGapPx) {
         worst = {

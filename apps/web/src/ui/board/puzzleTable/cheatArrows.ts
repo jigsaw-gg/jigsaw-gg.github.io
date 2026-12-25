@@ -1,5 +1,10 @@
 import type { Point } from '../../../jigsaw/index.ts'
-import { pieceId, type Placement } from '../../../world/placement/index.ts'
+import {
+  pieceId,
+  turnAboutCell,
+  turnVector,
+  type Placement,
+} from '../../../world/placement/index.ts'
 import type { PieceShape } from './cheatHit.ts'
 
 /** Grid side of a piece. Arrows point inward at this edge from just outside it. */
@@ -107,35 +112,35 @@ function makeArrow(
   const slide = offsets.get(placement.id)
   const originX = placement.x + (slide?.x ?? 0)
   const originY = placement.y + (slide?.y ?? 0)
-  const centerX = originX + cellW / 2
-  const centerY = originY + cellH / 2
   const reach = outlineReach(shape, cellW, cellH, side)
-  let tipX = centerX
-  let tipY = centerY
+  let localX = cellW / 2
+  let localY = cellH / 2
   let dirX = 0
   let dirY = 0
   switch (side) {
     case 'right':
-      tipX = originX + reach + pad
+      localX = reach + pad
       dirX = -1
       break
     case 'left':
-      tipX = originX + reach - pad
+      localX = reach - pad
       dirX = 1
       break
     case 'top':
-      tipY = originY + reach - pad
+      localY = reach - pad
       dirY = 1
       break
     case 'bottom':
-      tipY = originY + reach + pad
+      localY = reach + pad
       dirY = -1
       break
   }
+  const turned = turnAboutCell(localX, localY, cellW, cellH, placement.rotation)
+  const dir = turnVector(dirX, dirY, placement.rotation)
   return {
     key,
     color,
-    d: arrowPath(tipX, tipY, dirX, dirY, length),
+    d: arrowPath(originX + turned.x, originY + turned.y, dir.x, dir.y, length),
   }
 }
 

@@ -1,6 +1,6 @@
 import type { PieceState, Tick } from '../network/gen/game_pb.ts'
 import { dequantize } from '../world/motion/index.ts'
-import type { Placement } from '../world/placement/index.ts'
+import { normalizeTurns, type Placement } from '../world/placement/index.ts'
 import { idFromIndex } from '../world/groups/index.ts'
 import {
   pieceWireRevIsStale,
@@ -66,6 +66,7 @@ export function pieceStateToJson(piece: PieceState): PieceStateJson {
     yQ: piece.yQ,
     groupId: piece.groupId,
     rev: piece.rev,
+    rotation: normalizeTurns(piece.rotation),
     connectedByPlayerId: piece.connectedByPlayerId,
   }
 }
@@ -85,6 +86,7 @@ export function boardJsonToPlacements(
       x: dequantize(state.xQ),
       y: dequantize(state.yQ),
       group: idFromIndex(state.groupId, cols),
+      rotation: normalizeTurns(state.rotation ?? 0),
       connectedBy: state.connectedByPlayerId ?? '',
     }
   })
@@ -125,6 +127,7 @@ export function applyPieceStates(
     piece.x = dequantize(state.xQ)
     piece.y = dequantize(state.yQ)
     piece.group = idFromIndex(state.groupId, cols)
+    piece.rotation = normalizeTurns(state.rotation)
     piece.connectedBy = state.connectedByPlayerId
     pieceRevByIndex?.set(idx, state.rev >>> 0)
   }
@@ -183,6 +186,7 @@ export function applyTickBoard(
         x: dequantize(state.xQ),
         y: dequantize(state.yQ),
         group: idFromIndex(state.groupId, cols),
+        rotation: normalizeTurns(state.rotation),
         connectedBy: state.connectedByPlayerId,
       }
     })
@@ -225,6 +229,7 @@ export function placementsToFinalPoses(
       yQ: Math.round(piece.y * 32),
       groupId,
       rev: 0,
+      rotation: piece.rotation,
     })
   }
   return out

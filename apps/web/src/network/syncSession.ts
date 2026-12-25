@@ -16,6 +16,7 @@ import {
   sendMerge as writeMerge,
   sendMoveHeld as writeMoveHeld,
   sendRelease as writeRelease,
+  sendRotate as writeRotate,
   sendMissingUpdates as writeMissingUpdates,
   sendResync as writeResync,
   sendTelemetry as writeTelemetry,
@@ -214,6 +215,14 @@ export class GameSyncSession {
 
   sendRelease(poses: PieceStateJson[], pieceIndices: number[] = []): void {
     writeRelease(this.io, poses, pieceIndices)
+  }
+
+  sendRotate(input: {
+    anchorPieceIndex: number
+    groupId: number
+    quarterTurns: number
+  }): void {
+    writeRotate(this.io, input)
   }
 
   sendMerge(input: {

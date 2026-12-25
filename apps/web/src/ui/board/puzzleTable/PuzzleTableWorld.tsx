@@ -16,6 +16,7 @@ import type { TableFieldStyle } from '../tableBackground/tableBackgroundPref.ts'
 import type { AdaptiveBackgroundState } from '../tableBackground/useAdaptiveBackground.ts'
 import { AdaptiveAuraCanvas } from './AdaptiveAuraCanvas.tsx'
 import type { SlideOffset } from './puzzleTableShared.ts'
+import { paintPlacements, type TurnVisual } from './puzzleTableTurnAnim.ts'
 import type { PuzzleTableBoard } from './usePuzzleTableBoard.ts'
 
 export function PuzzleTableWorld({
@@ -26,6 +27,7 @@ export function PuzzleTableWorld({
   area,
   placements,
   offsets,
+  turnVisuals,
   near,
   pulses,
   frontGroup,
@@ -53,6 +55,7 @@ export function PuzzleTableWorld({
   area: PuzzleTableBoard['area']
   placements: Placement[]
   offsets: ReadonlyMap<string, SlideOffset>
+  turnVisuals: ReadonlyMap<string, TurnVisual>
   near: NearPair | null
   pulses: ReadonlyMap<string, number>
   frontGroup: string | null
@@ -76,6 +79,7 @@ export function PuzzleTableWorld({
   fieldStyle?: TableFieldStyle
   adaptive: AdaptiveBackgroundState
 }) {
+  const painted = paintPlacements(placements, turnVisuals)
   return (
     <div
       className="play-world"
@@ -108,12 +112,12 @@ export function PuzzleTableWorld({
       />
       <AdaptiveAuraCanvas
         adaptive={adaptive}
-        placements={placements}
+        placements={painted}
         offsets={offsets}
         frame={area}
       />
       {model.pieces.map((piece) => {
-        const placement = placements.find(
+        const placement = painted.find(
           (item) => item.col === piece.col && item.row === piece.row,
         )
         if (!placement) return null
@@ -142,7 +146,7 @@ export function PuzzleTableWorld({
       })}
       {padGroup ? (
         <PadGroupHighlight
-          placements={placements}
+          placements={painted}
           group={padGroup}
           cellW={layout.cellW}
           cellH={layout.cellH}
@@ -152,7 +156,7 @@ export function PuzzleTableWorld({
       ) : null}
       {padHoverGroup && padHoverGroup !== padGroup ? (
         <PadGroupHighlight
-          placements={placements}
+          placements={painted}
           group={padHoverGroup}
           cellW={layout.cellW}
           cellH={layout.cellH}
@@ -171,7 +175,7 @@ export function PuzzleTableWorld({
       {devMode && cheat && cheatHoverId ? (
         <CheatNeighborArrows
           hoverId={cheatHoverId}
-          placements={placements}
+          placements={painted}
           offsets={offsets}
           shapes={cheatShapes}
           cellW={layout.cellW}

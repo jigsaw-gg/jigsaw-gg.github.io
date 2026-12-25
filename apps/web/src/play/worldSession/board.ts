@@ -13,12 +13,22 @@ export function applyBoard(run: WorldRun, placements: Placement[]): void {
   run.restingRef.current = placements
 }
 
+const UNCONFIRMED_HOLD_MS = 2000
+
 export function skipHeldIds(run: WorldRun): Set<string> {
   const ids = new Set<string>()
   const geo = run.builtRef.current
   const local = run.localDragRef.current
   if (local?.claimed) {
     for (const id of local.members) ids.add(id)
+  }
+  const now = performance.now()
+  for (const [claimId, pending] of run.unconfirmedHolds) {
+    if (now - pending.releasedAt > UNCONFIRMED_HOLD_MS) {
+      run.unconfirmedHolds.delete(claimId)
+      continue
+    }
+    for (const piece of pending.before) ids.add(piece.id)
   }
   if (geo) {
     for (const holding of run.holdingsRef.current) {

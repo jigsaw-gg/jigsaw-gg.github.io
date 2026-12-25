@@ -16,6 +16,8 @@ export interface LocalDrag {
   sends: number
   claimId: bigint
   claimed: boolean
+  /** Resting poses of the members when the hold began, for a denied claim. */
+  before: Placement[]
 }
 
 export interface RemoteHeld {
@@ -30,6 +32,8 @@ export interface RemoteHeld {
    * instant and stays fixed for the rest of this hold.
    */
   offsetLocked?: boolean
+  /** Orientation of the held group (HeldGroup.rotation). */
+  rotation: number
 }
 
 /** One presentation clock per remote player (cursor smoother targets). */
@@ -82,6 +86,12 @@ export interface SyncApi {
   reportPointer: (x: number, y: number) => void
   reportPointerGone: () => void
   reportDrag: (placements: Placement[], anchorId: string) => void
+  /**
+   * Report a quarter turn the board has already applied to its local
+   * placements. Call it between reportDrag (which claims the group) and
+   * reportDragEnd for the same hold. `anchorId` is the pivot piece.
+   */
+  reportRotate: (anchorId: string, quarterTurns: number) => void
   reportDragEnd: (placements: Placement[]) => void
   reportDragCancel: () => void
 }

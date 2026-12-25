@@ -122,6 +122,7 @@ export function bindLocalInput(run: WorldRun) {
         )
       },
       sendReleaseEmpty: () => run.session.sendRelease([]),
+      sendRotate: (input) => run.session.sendRotate(input),
     },
     {
       built: () => run.builtRef.current,
@@ -134,6 +135,12 @@ export function bindLocalInput(run: WorldRun) {
       },
       playerId: () => run.playerRef.current.id,
       applyBoard: run.applyBoard,
+      noteUnconfirmedHold: (claimId, before) => {
+        run.unconfirmedHolds.set(claimId, {
+          before,
+          releasedAt: performance.now(),
+        })
+      },
     },
     { claim: run.claimCounter, merge: run.mergeCounter },
     run.remoteSync.profile === 'relay'

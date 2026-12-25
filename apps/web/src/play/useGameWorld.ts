@@ -10,6 +10,7 @@ import type { GameSyncSession } from '../network/syncSession.ts'
 import type {
   LocalDrag,
   RemoteCursor,
+  RemoteHeld,
   RemotePresentationPhase,
   SyncApi,
 } from '../world/models.ts'
@@ -53,6 +54,7 @@ export function useGameWorld(
   reportPointer: (x: number, y: number) => void
   reportPointerGone: () => void
   reportDrag: (placements: Placement[], anchorId: string) => void
+  reportRotate: (anchorId: string, quarterTurns: number) => void
   reportDragEnd: (placements: Placement[]) => void
   reportDragCancel: () => void
   wireTracks: readonly WireTraceTrack[]
@@ -116,18 +118,7 @@ export function useGameWorld(
   )
   /** Server-flagged mover ingress stall (observer stream can still be on time). */
   const remoteMotionStaleRef = useRef(new Map<string, boolean>())
-  const remoteHeldRef = useRef(
-    new Map<
-      string,
-      {
-        anchorId: string
-        group: string
-        members: string[]
-        offsetX: number
-        offsetY: number
-      }
-    >(),
-  )
+  const remoteHeldRef = useRef(new Map<string, RemoteHeld>())
   const remoteCursorSmoothRef = useRef(new Map<string, MousePathSmoother>())
   const remotePresentationRef = useRef(
     new Map<string, RemotePresentationPhase>(),
@@ -142,6 +133,7 @@ export function useGameWorld(
     reportPointer: () => {},
     reportPointerGone: () => {},
     reportDrag: () => {},
+    reportRotate: () => {},
     reportDragEnd: () => {},
     reportDragCancel: () => {},
   })
@@ -216,6 +208,9 @@ export function useGameWorld(
     },
     [],
   )
+  const reportRotate = useCallback((anchorId: string, quarterTurns: number) => {
+    api.current.reportRotate(anchorId, quarterTurns)
+  }, [])
   const reportDragEnd = useCallback((placements: Placement[]) => {
     api.current.reportDragEnd(placements)
   }, [])
@@ -249,6 +244,7 @@ export function useGameWorld(
     reportPointer,
     reportPointerGone,
     reportDrag,
+    reportRotate,
     reportDragEnd,
     reportDragCancel,
     wireTracks,

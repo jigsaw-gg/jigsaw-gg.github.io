@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { PieceModel } from '../../../jigsaw/index.ts'
-import { drawPiece } from '../../../draw/index.ts'
-import type {
-  Placement,
-  ScatteredBoard,
+import { drawPiece, turnedCanvasSize } from '../../../draw/index.ts'
+import {
+  wrapTurns,
+  type Placement,
+  type ScatteredBoard,
 } from '../../../world/placement/index.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { pieceGlowRadii, usePieceGlow } from './pieceGlow.ts'
@@ -43,14 +44,16 @@ export function PieceCanvas({
   const { messages } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { cellW, cellH, pad } = layout
-  const width = cellW + pad * 2
-  const height = cellH + pad * 2
+  const rotation = wrapTurns(placement.rotation)
+  const uprightW = cellW + pad * 2
+  const uprightH = cellH + pad * 2
+  const { width, height } = turnedCanvasSize(uprightW, uprightH, rotation)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !image) return
-    drawPiece(canvas, image, piece, cellW, cellH, pad)
-  }, [image, piece, cellW, cellH, pad])
+    drawPiece(canvas, image, piece, cellW, cellH, pad, rotation)
+  }, [image, piece, cellW, cellH, pad, rotation])
 
   const glow = usePieceGlow(near, pulse)
   const halo = pieceGlowRadii(cellW, cellH)
@@ -66,8 +69,8 @@ export function PieceCanvas({
     '--piece-glow-tight': string
     '--piece-glow-wide': string
   } = {
-    left: placement.x - pad,
-    top: placement.y - pad,
+    left: placement.x + cellW / 2 - width / 2,
+    top: placement.y + cellH / 2 - height / 2,
     width,
     height,
     zIndex: raised ? 3 : near || glow > 0.04 ? 2 : 1,

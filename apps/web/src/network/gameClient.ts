@@ -16,6 +16,8 @@ export interface PieceStateJson {
   yQ: number
   groupId: number
   rev: number
+  /** Clockwise quarter turns, 0..3. Absent means upright. */
+  rotation?: number
   /** Player who last joined this piece into its group. Absent on older boards. */
   connectedByPlayerId?: string
 }
@@ -60,8 +62,6 @@ export async function createGame(input: {
   creatorPlayerId: string
   creatorDisplayName: string
   setup: PuzzleSetup
-  /** From a dev save document. Omitted on a fresh puzzle. */
-  rotationEnabled?: boolean
   /** Original save file. The server restores groups and poses from it. */
   saveJson?: string
   /** Dev visual test. Omitted when unset. See `VisualScenario` in game.proto. */
@@ -93,7 +93,7 @@ export async function createGame(input: {
           imageHeight: input.setup.imageHeight,
           pieceCount: input.setup.pieceCount,
           seed: input.setup.seed,
-          rotationEnabled: input.rotationEnabled ?? false,
+          rotationEnabled: input.setup.rotationEnabled === true,
         },
         ...(input.saveJson ? { saveJson: input.saveJson } : {}),
         ...(input.visualScenario

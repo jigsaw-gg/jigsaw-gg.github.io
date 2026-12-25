@@ -188,6 +188,7 @@ export function startWorldPaint(
       reportPointer: () => {},
       reportPointerGone: () => {},
       reportDrag: () => {},
+      reportRotate: () => {},
       reportDragEnd: () => {},
       reportDragCancel: () => {},
     }

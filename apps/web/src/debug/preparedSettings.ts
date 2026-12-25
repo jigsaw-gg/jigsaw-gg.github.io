@@ -162,6 +162,7 @@ export function parsePreparedSettings(
       imageHeight,
       pieceCount,
       seed: seed >>> 0,
+      rotationEnabled: setup.rotationEnabled === true,
     },
   }
 }
@@ -216,6 +217,7 @@ export function capturePreparedSettingsSnapshot(): void {
       imageHeight: 1080,
       pieceCount: DEFAULT_PIECE_COUNT,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      rotationEnabled: false,
     },
   })
 }

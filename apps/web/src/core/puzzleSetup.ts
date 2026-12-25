@@ -11,4 +11,6 @@ export interface PuzzleSetup {
   imageHeight: number
   pieceCount: number
   seed: number
+  /** Pieces start turned and players may rotate them in quarter turns. */
+  rotationEnabled: boolean
 }

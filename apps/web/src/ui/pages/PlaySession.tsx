@@ -181,6 +181,7 @@ export function PlaySession({
           onPointer={world.reportPointer}
           onPointerGone={world.reportPointerGone}
           onDrag={world.reportDrag}
+          onRotate={world.reportRotate}
           onDragEnd={world.reportDragEnd}
           onDragCancel={world.reportDragCancel}
           showWireTracks={showWireTracks}

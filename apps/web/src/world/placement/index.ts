@@ -9,6 +9,17 @@ export {
 } from './types.ts'
 export { scatterPieces } from './scatter.ts'
 export {
+  clockwiseTurns,
+  fittedOffset,
+  normalizeTurns,
+  pieceFootprint,
+  rotateGroup,
+  turnAboutCell,
+  turnVector,
+  turnVectorSmooth,
+  wrapTurns,
+} from './rotation.ts'
+export {
   approachLimits,
   clampGroup,
   isPuzzleComplete,

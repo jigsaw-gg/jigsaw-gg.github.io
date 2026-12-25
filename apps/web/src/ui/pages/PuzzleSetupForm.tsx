@@ -17,6 +17,8 @@ export function PuzzleSetupForm({
   setImageUrl,
   pieceCount,
   setPieceCount,
+  rotationEnabled,
+  setRotationEnabled,
   seed,
   setSeed,
   imageSize,
@@ -41,6 +43,8 @@ export function PuzzleSetupForm({
   setImageUrl: (url: string) => void
   pieceCount: string
   setPieceCount: (count: string) => void
+  rotationEnabled: boolean
+  setRotationEnabled: (enabled: boolean) => void
   seed: number | null
   setSeed: (seed: number) => void
   imageSize: { width: number; height: number } | null
@@ -65,6 +69,7 @@ export function PuzzleSetupForm({
   const galleryButtonRef = useRef<HTMLButtonElement>(null)
   const piecesInputId = useId()
   const piecesHintId = useId()
+  const rotateHintId = useId()
   const requestedCount = Number(pieceCount)
   const requestedCountOk =
     Number.isInteger(requestedCount) && requestedCount >= 1
@@ -200,6 +205,21 @@ export function PuzzleSetupForm({
               setLoadedSave(null)
             }}
           />
+        </div>
+        <div className="setup__rotate">
+          <label className="about-options__option setup__rotate-option">
+            <input
+              type="checkbox"
+              checked={rotationEnabled}
+              disabled={loadedSave !== null}
+              onChange={(event) => setRotationEnabled(event.target.checked)}
+              aria-describedby={rotateHintId}
+            />
+            {text.rotate}
+          </label>
+          <p id={rotateHintId} className="field__hint">
+            {text.rotateHint}
+          </p>
         </div>
         <dl className="facts setup__facts">
           <div>

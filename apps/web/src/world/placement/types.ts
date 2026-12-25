@@ -6,6 +6,11 @@ export interface Placement {
   y: number
   group: string
   /**
+   * Clockwise quarter turns, 0..3. The piece turns about the centre of its
+   * upright cell box; x, y stay that box's top-left corner.
+   */
+  rotation: number
+  /**
    * Player who last joined this piece into its group. Empty until a merge
    * stamps the group. A group of two or more counts its members once for
    * this player.

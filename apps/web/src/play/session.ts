@@ -81,6 +81,8 @@ export function parseSetup(data: unknown): PuzzleSetup | null {
     imageHeight,
     pieceCount,
     seed: seed >>> 0,
+    // Sessions cached before rotation existed have no flag: not rotating.
+    rotationEnabled: value.rotationEnabled === true,
   }
 }
 

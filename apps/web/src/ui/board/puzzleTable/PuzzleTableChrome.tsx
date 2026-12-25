@@ -18,6 +18,7 @@ export function PuzzleTableChrome({
   celebrating,
   gamepadConnected,
   gamepadHelpOpen,
+  rotationEnabled,
   helpOpenRef,
   setGamepadHelpOpen,
   devMode,
@@ -38,6 +39,7 @@ export function PuzzleTableChrome({
   celebrating: boolean
   gamepadConnected: boolean
   gamepadHelpOpen: boolean
+  rotationEnabled: boolean
   helpOpenRef: { current: boolean }
   setGamepadHelpOpen: (open: boolean) => void
   devMode: boolean
@@ -119,6 +121,12 @@ export function PuzzleTableChrome({
                   ['R2', messages.play.gamepadHelp.r2],
                   ['D-pad', messages.play.gamepadHelp.dpad],
                   ['✕', messages.play.gamepadHelp.cross],
+                  ...(rotationEnabled
+                    ? ([
+                        ['○', messages.play.gamepadHelp.circle],
+                        ['□', messages.play.gamepadHelp.square],
+                      ] as const)
+                    : []),
                 ] as const
               ).map(([control, detail]) => (
                 <li key={control} className="gamepad-help__row">

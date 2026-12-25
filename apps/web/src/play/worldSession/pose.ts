@@ -170,6 +170,7 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
       memberPieceIndices: h.memberPieceIndices,
       anchorPieceIndex: h.anchorPieceIndex,
       groupId: h.groupId,
+      rotation: h.rotation,
     })),
     prevCursors: run.remoteCursorRef.current,
     prevHeld: run.remoteHeldRef.current,

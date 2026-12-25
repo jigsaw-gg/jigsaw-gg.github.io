@@ -9,6 +9,7 @@ import {
   MoveHeldSchema,
   PieceStateSchema,
   ReleaseControlSchema,
+  RotateHeldSchema,
   GetMissingUpdatesSchema,
   ResyncRequestSchema,
   RequestUntangleSchema,
@@ -116,8 +117,41 @@ export function sendRelease(
               yQ: pose.yQ,
               groupId: pose.groupId,
               rev: pose.rev,
+              // Sent for completeness; the server commits x/y only here.
+              rotation: pose.rotation ?? 0,
             }),
           ),
+        }),
+      },
+    }),
+  )
+}
+
+/** Turn the held group about its anchor piece by clockwise quarter turns. */
+export function sendRotate(
+  io: SyncIo,
+  input: {
+    anchorPieceIndex: number
+    groupId: number
+    quarterTurns: number
+  },
+): void {
+  event('networking', 'game_rotate_send', {
+    [SESSION_ID_ATTR]: io.gameId,
+    anchorPieceIndex: input.anchorPieceIndex,
+    groupId: input.groupId,
+    quarterTurns: input.quarterTurns,
+  })
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'rotate',
+        value: create(RotateHeldSchema, {
+          anchorPieceIndex: input.anchorPieceIndex,
+          groupId: input.groupId,
+          quarterTurns: input.quarterTurns,
         }),
       },
     }),

@@ -35,6 +35,7 @@ export function sameBoard(
     const b = right[index]
     if (!a || !b) return false
     if (a.id !== b.id || a.group !== b.group) return false
+    if (a.rotation !== b.rotation) return false
     if (quantize(a.x) !== quantize(b.x) || quantize(a.y) !== quantize(b.y)) {
       return false
     }

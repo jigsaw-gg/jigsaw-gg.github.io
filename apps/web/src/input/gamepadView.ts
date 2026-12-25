@@ -1,5 +1,6 @@
 import {
   fitCamera,
+  pieceFootprint,
   zoomCamera,
   type Bounds,
   type Camera,
@@ -41,10 +42,11 @@ export function piecesVisible(
 ): boolean {
   if (!(camera.zoom > 0) || placements.length === 0) return false
   for (const piece of placements) {
-    const x0 = piece.x * camera.zoom + camera.x
-    const y0 = piece.y * camera.zoom + camera.y
-    const x1 = (piece.x + cellW) * camera.zoom + camera.x
-    const y1 = (piece.y + cellH) * camera.zoom + camera.y
+    const box = pieceFootprint(piece, cellW, cellH)
+    const x0 = box.minX * camera.zoom + camera.x
+    const y0 = box.minY * camera.zoom + camera.y
+    const x1 = box.maxX * camera.zoom + camera.x
+    const y1 = box.maxY * camera.zoom + camera.y
     if (
       x0 < -slop ||
       y0 < -slop ||

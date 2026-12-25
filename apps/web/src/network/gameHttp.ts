@@ -19,6 +19,7 @@ export interface SetupJson {
   imageHeight: number
   pieceCount: number
   seed: number
+  rotationEnabled?: boolean
 }
 
 export function toSetup(raw: SetupJson | undefined): PuzzleSetup {
@@ -31,6 +32,8 @@ export function toSetup(raw: SetupJson | undefined): PuzzleSetup {
     imageHeight: Number(raw.imageHeight),
     pieceCount: Number(raw.pieceCount),
     seed: Number(raw.seed) >>> 0,
+    // A server without rotation drops the field: the game is not rotating.
+    rotationEnabled: raw.rotationEnabled === true,
   }
 }
 

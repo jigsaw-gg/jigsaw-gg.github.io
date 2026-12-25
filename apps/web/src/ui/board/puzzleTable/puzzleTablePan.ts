@@ -223,6 +223,9 @@ export function createPuzzleTablePan(
   function onViewportPointerMoveCapture(
     event: React.PointerEvent<HTMLDivElement>,
   ) {
+    if (event.pointerType === 'mouse') {
+      s().mouseRef.current = { x: event.clientX, y: event.clientY }
+    }
     onViewportPointerMove(event)
     if (s().panRef.current?.pointerId === event.pointerId) return
     a().publishPointer(event.clientX, event.clientY)

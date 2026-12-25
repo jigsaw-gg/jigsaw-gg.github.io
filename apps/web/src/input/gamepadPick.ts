@@ -1,4 +1,9 @@
-import type { Bounds, Camera, Placement } from '../world/placement/index.ts'
+import {
+  pieceFootprint,
+  type Bounds,
+  type Camera,
+  type Placement,
+} from '../world/placement/index.ts'
 
 export interface GroupAnchor {
   group: string
@@ -148,11 +153,12 @@ export function groupAtWorld(
   let best: Placement | null = null
   let bestScore = -1
   for (const piece of placements) {
+    const box = pieceFootprint(piece, cellW, cellH)
     if (
-      worldX < piece.x ||
-      worldY < piece.y ||
-      worldX >= piece.x + cellW ||
-      worldY >= piece.y + cellH
+      worldX < box.minX ||
+      worldY < box.minY ||
+      worldX >= box.maxX ||
+      worldY >= box.maxY
     ) {
       continue
     }
@@ -179,10 +185,11 @@ export function groupWorldBounds(
   for (const piece of placements) {
     if (piece.group !== group) continue
     found = true
-    minX = Math.min(minX, piece.x)
-    minY = Math.min(minY, piece.y)
-    maxX = Math.max(maxX, piece.x + cellW)
-    maxY = Math.max(maxY, piece.y + cellH)
+    const box = pieceFootprint(piece, cellW, cellH)
+    minX = Math.min(minX, box.minX)
+    minY = Math.min(minY, box.minY)
+    maxX = Math.max(maxX, box.maxX)
+    maxY = Math.max(maxY, box.maxY)
   }
   if (!found) return null
   return { minX, minY, maxX, maxY }

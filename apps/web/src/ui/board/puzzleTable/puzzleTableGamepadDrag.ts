@@ -54,6 +54,11 @@ export function createPuzzleTableGamepadDrag(
       clientY: 0,
       thumb: null,
       handoverSince: null,
+      pointerType: '',
+      downAt: 0,
+      downX: 0,
+      downY: 0,
+      travel: 0,
     }
     s().padGroupRef.current = placement.group
     s().setPadGroup(placement.group)

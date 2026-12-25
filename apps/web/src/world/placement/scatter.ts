@@ -132,6 +132,7 @@ function scatterPiecesBody(model: PuzzleModel, seed: number): ScatteredBoard {
       x: (slot?.x ?? 0) + shiftX + jitterX,
       y: (slot?.y ?? 0) + shiftY + jitterY,
       group: id,
+      rotation: 0,
     }
   })
   return {

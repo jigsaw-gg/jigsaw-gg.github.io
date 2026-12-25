@@ -23,6 +23,7 @@ import { usePuzzleTableBoard } from './usePuzzleTableBoard.ts'
 import { usePuzzleTableGestures } from './usePuzzleTableGestures.ts'
 import { usePuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
 import { usePuzzleTableLifecycle } from './usePuzzleTableLifecycle.ts'
+import { usePuzzleTableTurnAnim } from './usePuzzleTableTurnAnim.ts'
 import { usePuzzleTableWin } from './usePuzzleTableWin.ts'
 
 export function PuzzleTable({
@@ -36,6 +37,7 @@ export function PuzzleTable({
   onPointer,
   onPointerGone,
   onDrag,
+  onRotate,
   onDragEnd,
   onDragCancel,
   showWireTracks,
@@ -62,6 +64,7 @@ export function PuzzleTable({
   onPointer: (x: number, y: number) => void
   onPointerGone: () => void
   onDrag: (placements: Placement[], anchorId: string) => void
+  onRotate: (anchorId: string, quarterTurns: number) => void
   onDragEnd: (placements: Placement[]) => void
   onDragCancel: () => void
   showWireTracks?: boolean
@@ -95,8 +98,10 @@ export function PuzzleTable({
     active,
     onPointer,
     onDrag,
+    onRotate,
     onDragEnd,
     onDragCancel,
+    setup.rotationEnabled,
     untangleAnimating,
   )
   usePuzzleTableLifecycle(
@@ -107,6 +112,7 @@ export function PuzzleTable({
     yieldNonce,
     onPointerGone,
     onDragCancel,
+    setup.rotationEnabled,
   )
   usePuzzleTableWin(board, interaction, active)
   usePuzzleTableGestures(board, interaction)
@@ -122,6 +128,12 @@ export function PuzzleTable({
     view,
     viewportRef,
   } = board
+  const turnVisuals = usePuzzleTableTurnAnim(
+    placements,
+    layout.cellW,
+    layout.cellH,
+    yieldNonce,
+  )
   const {
     finishDrag,
     onViewportPointerDown,
@@ -129,12 +141,17 @@ export function PuzzleTable({
     onPointerDown,
     onPointerMove,
     endPan,
+    maybeTurnFromTap,
+    onViewportContextMenu,
   } = interaction.tableActions
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const drag = interaction.dragRef.current
     if (!drag || event.pointerId !== drag.pointerId) return
-    finishDrag(true)
+    maybeTurnFromTap(event)
+    if (interaction.dragRef.current?.pointerId === event.pointerId) {
+      finishDrag(true)
+    }
   }
 
   function onCheatPointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -159,6 +176,8 @@ export function PuzzleTable({
       board.placementsRef.current,
       interaction.offsetsRef.current,
       board.cheatShapes,
+      layout.cellW,
+      layout.cellH,
       (id) => {
         const placement = board.placementsRef.current.find(
           (piece) => piece.id === id,
@@ -203,10 +222,12 @@ export function PuzzleTable({
         onPointerUp={endPan}
         onPointerCancel={endPan}
         onPointerLeave={() => {
+          interaction.clearMouse()
           onPointerGone()
           interaction.setCheatHoverId(null)
         }}
         onAuxClick={(event) => event.preventDefault()}
+        onContextMenu={onViewportContextMenu}
       >
         {failed ? (
           <p className="banner banner--error">{messages.play.imageError}</p>
@@ -219,6 +240,7 @@ export function PuzzleTable({
             area={area}
             placements={placements}
             offsets={interaction.offsets}
+            turnVisuals={turnVisuals}
             near={interaction.near}
             pulses={interaction.pulses}
             frontGroup={interaction.frontGroup}
@@ -247,6 +269,7 @@ export function PuzzleTable({
           celebrating={interaction.celebrating}
           gamepadConnected={interaction.gamepadConnected}
           gamepadHelpOpen={interaction.gamepadHelpOpen}
+          rotationEnabled={setup.rotationEnabled}
           helpOpenRef={interaction.helpOpenRef}
           setGamepadHelpOpen={interaction.setGamepadHelpOpen}
           devMode={devMode}

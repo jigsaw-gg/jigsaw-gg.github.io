@@ -1,4 +1,5 @@
 import { grabPickAtRest } from '../grabPresentation.ts'
+import { normalizeTurns, turnVector } from '../placement/rotation.ts'
 import type { Placement } from '../placement/types.ts'
 import type { RemotePresentationPhase } from '../models.ts'
 import {
@@ -83,6 +84,7 @@ function paintHeldPieces(
     offsetX: number,
     offsetY: number,
     raiseGroup: string | null,
+    heldRotation: number | null,
   ): void => {
     const anchor = composed.find((p) => p.id === anchorId)
     if (!anchor) return
@@ -90,15 +92,22 @@ function paintHeldPieces(
     if (!painted) return
     const heldAnchorX = painted.x + offsetX
     const heldAnchorY = painted.y + offsetY
-    const dx = heldAnchorX - anchor.x
-    const dy = heldAnchorY - anchor.y
     if (raiseGroup) raised.push(raiseGroup)
     const memberSet = new Set(members)
-    composed = composed.map((piece) =>
-      memberSet.has(piece.id)
-        ? { ...piece, x: piece.x + dx, y: piece.y + dy }
-        : piece,
-    )
+    // The resting copy keeps the orientation the group had when it was
+    // picked up; swing each member around the anchor by the difference.
+    const rotation = heldRotation ?? anchor.rotation
+    const turns = normalizeTurns(rotation - anchor.rotation)
+    composed = composed.map((piece) => {
+      if (!memberSet.has(piece.id)) return piece
+      const arm = turnVector(piece.x - anchor.x, piece.y - anchor.y, turns)
+      return {
+        ...piece,
+        x: heldAnchorX + arm.x,
+        y: heldAnchorY + arm.y,
+        rotation,
+      }
+    })
   }
 
   for (const [playerId, phase] of input.presentation) {
@@ -137,6 +146,7 @@ function paintHeldPieces(
       held.offsetX,
       held.offsetY,
       held.group,
+      held.rotation,
     )
   }
 
@@ -150,6 +160,7 @@ function paintHeldPieces(
       phase.offsetX,
       phase.offsetY,
       restingAnchor?.group ?? null,
+      restingAnchor?.rotation ?? null,
     )
     const anchor = restingAnchor
     const painted = paintedByPlayer.get(playerId)

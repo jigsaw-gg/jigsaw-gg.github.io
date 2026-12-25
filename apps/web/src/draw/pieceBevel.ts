@@ -1,4 +1,5 @@
 import type { Point } from '../jigsaw/index.ts'
+import { turnVectorSmooth } from '../world/placement/index.ts'
 
 // Light sits at 10:30 on the clock, so edges facing up-left catch it.
 // Width is a share of the shorter cell side so the same picture at two
@@ -30,12 +31,16 @@ export function paintBevel(
   originY: number,
   cellW: number,
   cellH: number,
+  rotation = 0,
 ): void {
   const ring = pieceRing(points, originX, originY)
   if (ring.length < 3) return
   const bevel = Math.min(cellW, cellH) * BEVEL_SHARE
   if (!(bevel > 0)) return
-  const light = clockVector(LIGHT_HOURS)
+  // The ring is in upright coordinates; turn the light back so it stays at
+  // 10:30 on screen whichever way the piece faces.
+  const sun = clockVector(LIGHT_HOURS)
+  const light = turnVectorSmooth(sun.x, sun.y, -rotation)
   const facing = edgeFacing(ring, light)
   const runs = bevelRuns(ring, facing)
   const corners = bevelCorners(ring, facing)

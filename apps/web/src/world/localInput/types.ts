@@ -26,6 +26,11 @@ export type LocalInputSend = {
   }) => void
   sendRelease: (placements: Placement[], memberIds: readonly string[]) => void
   sendReleaseEmpty: () => void
+  sendRotate: (input: {
+    anchorPieceIndex: number
+    groupId: number
+    quarterTurns: number
+  }) => void
 }
 
 export type LocalInputRefs = {
@@ -37,6 +42,7 @@ export type LocalInputRefs = {
   }
   playerId: () => string
   applyBoard: (placements: Placement[]) => void
+  noteUnconfirmedHold: (claimId: bigint, before: Placement[]) => void
 }
 
 /**

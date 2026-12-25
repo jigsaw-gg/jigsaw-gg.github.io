@@ -150,6 +150,8 @@ export type WorldRun = WorldRunDeps & {
   lastRelayUplinkOtelAt: { value: number }
   lastRelayObserverLagOtelAt: Map<string, number>
   lastBoardGapKey: string
+  /** Holds released before ClaimResult; ticks still showing the old pose are ignored. */
+  unconfirmedHolds: Map<bigint, { before: Placement[]; releasedAt: number }>
   resetDragSender: () => void
   session: GameSyncSession
   worldStreamStaleMs: (now: number) => boolean
@@ -209,6 +211,7 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastRelayUplinkOtelAt: { value: 0 },
     lastRelayObserverLagOtelAt: new Map(),
     lastBoardGapKey: '',
+    unconfirmedHolds: new Map(),
     resetDragSender: () => {},
     session: null as unknown as GameSyncSession,
     worldStreamStaleMs: () => false,

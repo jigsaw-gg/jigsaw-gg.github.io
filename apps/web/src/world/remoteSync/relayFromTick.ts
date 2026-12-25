@@ -14,6 +14,7 @@ import type {
   RemoteHeld,
   RemotePresentationPhase,
 } from '../models.ts'
+import { normalizeTurns } from '../placement/rotation.ts'
 import type { Placement } from '../placement/index.ts'
 import type { TickHolding, TickPlayerPose } from '../remoteFromTick/index.ts'
 
@@ -169,6 +170,7 @@ export function applyRelayRemoteTickMaps(input: {
       })
     }
 
+    const restingAnchor = input.resting.find((piece) => piece.id === anchorId)
     nextHeld.set(playerId, {
       anchorId,
       group: idFromIndex(groupId, input.cols),
@@ -176,6 +178,9 @@ export function applyRelayRemoteTickMaps(input: {
       offsetX,
       offsetY,
       offsetLocked,
+      rotation: holding
+        ? normalizeTurns(holding.rotation)
+        : (prev?.rotation ?? restingAnchor?.rotation ?? 0),
     })
     if (offsetLocked) {
       input.presentation.set(playerId, { kind: 'holding' })

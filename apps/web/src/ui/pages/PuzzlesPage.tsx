@@ -65,6 +65,9 @@ export function PuzzlesPage() {
   const [playerName, setPlayerName] = useState(() => initialForm.playerName)
   const [imageUrl, setImageUrl] = useState(() => initialForm.imageUrl)
   const [pieceCount, setPieceCount] = useState(() => initialForm.pieceCount)
+  const [rotationEnabled, setRotationEnabled] = useState(
+    () => readPreparedSettings()?.setup.rotationEnabled === true,
+  )
   const [seed, setSeed] = useState(() => initialForm.seed)
   const [loadedSave, setLoadedSave] = useState<{
     name: string
@@ -141,9 +144,19 @@ export function PuzzlesPage() {
         imageHeight: imageSize.height,
         pieceCount: count,
         seed,
+        rotationEnabled,
       },
     })
-  }, [autoCreate, imageUrl, imageSize, countOk, name, count, seed])
+  }, [
+    autoCreate,
+    imageUrl,
+    imageSize,
+    countOk,
+    name,
+    count,
+    seed,
+    rotationEnabled,
+  ])
   const showPreview = previewSrc !== '' && !imageFailed
   const grid =
     imageSize && countOk
@@ -164,6 +177,7 @@ export function PuzzlesPage() {
           imageHeight: usingSave.imageHeight,
           pieceCount: usingSave.pieceCount,
           seed: usingSave.seed,
+          rotationEnabled: usingSave.rotationEnabled,
         }
       : {
           imageUrl: imageUrl.trim(),
@@ -171,6 +185,7 @@ export function PuzzlesPage() {
           imageHeight: imageSize.height,
           pieceCount: count,
           seed,
+          rotationEnabled,
         }
     setStarting(true)
     setStartError(null)
@@ -180,7 +195,6 @@ export function PuzzlesPage() {
         creatorPlayerId: readPlayerId(),
         creatorDisplayName: name,
         setup,
-        rotationEnabled: usingSave?.rotationEnabled ?? false,
         saveJson: usingSave?.raw,
         visualScenario: readVisualScenario(),
       })
@@ -237,6 +251,10 @@ export function PuzzlesPage() {
           setImageUrl={setImageUrl}
           pieceCount={pieceCount}
           setPieceCount={setPieceCount}
+          rotationEnabled={
+            loadedSave ? loadedSave.save.rotationEnabled : rotationEnabled
+          }
+          setRotationEnabled={setRotationEnabled}
           seed={typeof window === 'undefined' ? null : seed}
           setSeed={setSeed}
           imageSize={imageSize}

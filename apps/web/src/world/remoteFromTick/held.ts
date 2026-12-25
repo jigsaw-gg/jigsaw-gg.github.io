@@ -1,6 +1,7 @@
 import { grabOffsetTrustworthy } from '../grabPresentation.ts'
 import { idFromIndex, pieceIndex } from '../groups/layout.ts'
 import type { RemoteHeld } from '../models.ts'
+import { normalizeTurns } from '../placement/rotation.ts'
 import {
   emitRelayPosePairDiag,
   type RelayPairMode,
@@ -124,6 +125,7 @@ export function syncRemoteHeld(
       })
     }
 
+    const restingAnchor = input.resting.find((piece) => piece.id === anchorId)
     nextHeld.set(playerId, {
       anchorId,
       group: idFromIndex(groupId, input.cols),
@@ -131,6 +133,9 @@ export function syncRemoteHeld(
       offsetX,
       offsetY,
       offsetLocked,
+      rotation: holding
+        ? normalizeTurns(holding.rotation)
+        : (prev?.rotation ?? restingAnchor?.rotation ?? 0),
     })
     if (offsetLocked) {
       input.presentation.set(playerId, { kind: 'holding' })

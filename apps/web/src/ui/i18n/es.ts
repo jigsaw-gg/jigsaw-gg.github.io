@@ -111,6 +111,9 @@ export const es: Messages = {
     arrangement: 'Disposición',
     pieceCount: (count) => `${count} ${count === 1 ? 'pieza' : 'piezas'}`,
     seed: 'Semilla',
+    rotate: 'Girar piezas',
+    rotateHint:
+      'Las piezas empiezan giradas y se pueden girar en cuartos de vuelta.',
     start: 'Empezar',
     starting: 'Creando…',
     createFailed: 'No se pudo crear la partida en el servidor.',

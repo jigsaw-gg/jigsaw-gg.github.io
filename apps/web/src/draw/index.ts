@@ -13,4 +13,4 @@ export {
   REMOTE_POINTER_VIEW_SIZE,
   drawRemotePointerArrow,
 } from './pointer.ts'
-export { drawPiece } from './piece.ts'
+export { drawPiece, turnedCanvasSize } from './piece.ts'

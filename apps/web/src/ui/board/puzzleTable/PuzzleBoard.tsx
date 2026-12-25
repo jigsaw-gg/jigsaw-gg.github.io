@@ -17,6 +17,7 @@ export function PuzzleBoard({
   onPointer,
   onPointerGone,
   onDrag,
+  onRotate,
   onDragEnd,
   onDragCancel,
   showWireTracks,
@@ -43,6 +44,7 @@ export function PuzzleBoard({
   onPointer: (x: number, y: number) => void
   onPointerGone: () => void
   onDrag: (placements: Placement[], anchorId: string) => void
+  onRotate: (anchorId: string, quarterTurns: number) => void
   onDragEnd: (placements: Placement[]) => void
   onDragCancel: () => void
   showWireTracks?: boolean
@@ -77,6 +79,7 @@ export function PuzzleBoard({
       onPointer={onPointer}
       onPointerGone={onPointerGone}
       onDrag={onDrag}
+      onRotate={onRotate}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
       showWireTracks={showWireTracks}

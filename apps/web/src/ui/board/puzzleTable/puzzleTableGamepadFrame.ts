@@ -66,6 +66,8 @@ export function openGamepadFrame(
     clock.l1 = false
     clock.r1 = false
     clock.triangle = false
+    clock.circle = false
+    clock.square = false
     clock.up = false
     clock.down = false
     clock.leftPad = false
@@ -89,6 +91,8 @@ export function openGamepadFrame(
   }
   const l1Edge = reading.l1 && !clock.l1
   const triangleEdge = reading.triangle && !clock.triangle
+  const circleEdge = reading.circle && !clock.circle
+  const squareEdge = reading.square && !clock.square
   const upEdge = reading.up && !clock.up
   const downEdge = reading.down && !clock.down
   const leftEdge = reading.leftPad && !clock.leftPad
@@ -96,6 +100,8 @@ export function openGamepadFrame(
   clock.l1 = reading.l1
   clock.r1 = reading.r1
   clock.triangle = reading.triangle
+  clock.circle = reading.circle
+  clock.square = reading.square
   clock.up = reading.up
   clock.down = reading.down
   clock.leftPad = reading.leftPad
@@ -104,6 +110,9 @@ export function openGamepadFrame(
     const next = !s().helpOpenRef.current
     s().helpOpenRef.current = next
     s().setGamepadHelpOpen(next)
+  }
+  if (circleEdge !== squareEdge && a().canTurn()) {
+    a().turnFromPad(circleEdge ? 1 : 3)
   }
   /** R1 halves stick speed while held. */
   const stickScale = reading.r1 ? 0.5 : 1

@@ -1,3 +1,4 @@
+import { pieceFootprint } from './rotation.ts'
 import type { Bounds, Camera, Placement } from './types.ts'
 
 /** Minimum table size relative to the scattered piece field, on each axis. */
@@ -28,10 +29,11 @@ export function pieceBounds(
   let maxX = Number.NEGATIVE_INFINITY
   let maxY = Number.NEGATIVE_INFINITY
   for (const piece of placements) {
-    minX = Math.min(minX, piece.x - pad)
-    minY = Math.min(minY, piece.y - pad)
-    maxX = Math.max(maxX, piece.x + cellW + pad)
-    maxY = Math.max(maxY, piece.y + cellH + pad)
+    const box = pieceFootprint(piece, cellW, cellH)
+    minX = Math.min(minX, box.minX - pad)
+    minY = Math.min(minY, box.minY - pad)
+    maxX = Math.max(maxX, box.maxX + pad)
+    maxY = Math.max(maxY, box.maxY + pad)
   }
   if (!Number.isFinite(minX)) {
     return { minX: 0, minY: 0, maxX: 1, maxY: 1 }

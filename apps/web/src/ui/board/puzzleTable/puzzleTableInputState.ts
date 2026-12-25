@@ -26,6 +26,7 @@ export type PuzzleTableArea = ReturnType<typeof playArea>
 
 export type PuzzleTableInputState = {
   active: boolean
+  rotationEnabled: boolean
   layout: PuzzleTableLayout
   area: PuzzleTableArea
   viewportRef: RefObject<HTMLDivElement | null>
@@ -33,6 +34,8 @@ export type PuzzleTableInputState = {
   viewRef: MutableRefObject<Camera>
   followRef: MutableRefObject<Camera>
   dragRef: MutableRefObject<Drag | null>
+  mouseRef: MutableRefObject<{ x: number; y: number } | null>
+  turnKeyRef: MutableRefObject<(turns: number) => void>
   padGroupRef: MutableRefObject<string | null>
   padHoverRef: MutableRefObject<string | null>
   padHoverIdRef: MutableRefObject<string | null>
@@ -59,6 +62,8 @@ export type PuzzleTableInputState = {
     l1: boolean
     r1: boolean
     triangle: boolean
+    circle: boolean
+    square: boolean
     up: boolean
     down: boolean
     leftPad: boolean
@@ -89,6 +94,7 @@ export type PuzzleTableInputState = {
   setGamepadHelpOpen: Dispatch<SetStateAction<boolean>>
   onPointer: (x: number, y: number) => void
   onDrag: (placements: Placement[], anchorId: string) => void
+  onRotate: (anchorId: string, quarterTurns: number) => void
   onDragEnd: (placements: Placement[]) => void
   onDragCancel: () => void
 }
@@ -156,6 +162,14 @@ export type PuzzleTableActions = {
   beginGamepadDrag: (id: string) => boolean
   moveDragBy: (dx: number, dy: number) => { dx: number; dy: number } | null
   gamepadTick: (now: number) => void
+  canTurn: () => boolean
+  turnHeld: (turns: number) => void
+  turnFromPad: (turns: number) => boolean
+  turnFromKey: (turns: number) => void
+  turnFromWheel: (clientX: number, clientY: number, turns: number) => boolean
+  wheelOverPiece: (clientX: number, clientY: number) => boolean
+  onViewportContextMenu: (event: React.MouseEvent<HTMLDivElement>) => void
+  maybeTurnFromTap: (event: React.PointerEvent<HTMLCanvasElement>) => boolean
   beginCruise: (clientX: number, clientY: number) => void
   pokeCruise: () => void
   cruiseTick: (now: number) => void

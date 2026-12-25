@@ -27,6 +27,7 @@ export type TickHolding = {
   memberPieceIndices: readonly number[]
   anchorPieceIndex: number
   groupId: number
+  rotation: number
 }
 
 export type WireCursorReject = {

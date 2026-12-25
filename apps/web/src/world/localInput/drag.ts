@@ -1,5 +1,6 @@
 import { groupMembers, pieceIndex } from '../groups/layout.ts'
 import type { MotionSender } from '../motion/sender.ts'
+import { normalizeTurns } from '../placement/rotation.ts'
 import type { Placement } from '../placement/types.ts'
 import type { LocalInputRefs, LocalInputSend } from './types.ts'
 
@@ -107,6 +108,7 @@ export function reportLocalDrag(
       .filter((v): v is number => v !== null)
     const anchorIndex = pieceIndex(anchorId, geo.cols, geo.rows)
     if (anchorIndex === null || indices.length === 0) return
+    const memberSet = new Set(members)
     held = {
       anchorId,
       group: anchor.group,
@@ -115,6 +117,9 @@ export function reportLocalDrag(
       sends: 0,
       claimId,
       claimed: false,
+      before: (refs.resting() ?? [])
+        .filter((piece) => memberSet.has(piece.id))
+        .map((piece) => ({ ...piece })),
     }
     refs.localDrag.set(held)
     send.sendClaim(indices, anchorIndex, claimId)
@@ -192,11 +197,35 @@ export function reportLocalDragEnd(
   }
   if (held) {
     send.sendRelease(placements, held.members)
+    if (!held.claimed) {
+      refs.noteUnconfirmedHold(held.claimId, held.before)
+    }
   }
   refs.localDrag.set(null)
   dragSender.reset()
   window.clearTimeout(ctx.dragStopTimer.id)
   refs.applyBoard(placements.map((p) => ({ ...p })))
+}
+
+export function reportLocalRotate(
+  ctx: DragContext,
+  anchorId: string,
+  quarterTurns: number,
+): void {
+  const held = ctx.refs.localDrag.get()
+  const geo = ctx.refs.built()
+  const turns = normalizeTurns(quarterTurns)
+  if (!held || !geo || turns === 0) return
+  if (!held.members.includes(anchorId)) return
+  const anchorIndex = pieceIndex(anchorId, geo.cols, geo.rows)
+  const groupId = pieceIndex(held.group, geo.cols, geo.rows)
+  if (anchorIndex === null || groupId === null) return
+  // The pivot keeps its pose, so the MoveHeld stream needs no reset.
+  ctx.send.sendRotate({
+    anchorPieceIndex: anchorIndex,
+    groupId,
+    quarterTurns: turns,
+  })
 }
 
 export function reportLocalDragCancel(ctx: DragContext): void {

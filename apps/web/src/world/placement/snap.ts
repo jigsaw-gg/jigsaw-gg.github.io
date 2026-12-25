@@ -1,4 +1,5 @@
 import { event } from '../../otel/index.ts'
+import { fittedOffset, pieceFootprint } from './rotation.ts'
 import { pieceId, type Bounds, type NearPair, type Placement } from './types.ts'
 
 const HIGHLIGHT_FRACTION = 0.1
@@ -46,10 +47,11 @@ export function clampGroup(
   let maxDy = Number.POSITIVE_INFINITY
   for (const piece of placements) {
     if (piece.group !== group) continue
-    minDx = Math.max(minDx, area.minX + pad - piece.x)
-    maxDx = Math.min(maxDx, area.maxX - pad - cellW - piece.x)
-    minDy = Math.max(minDy, area.minY + pad - piece.y)
-    maxDy = Math.min(maxDy, area.maxY - pad - cellH - piece.y)
+    const box = pieceFootprint(piece, cellW, cellH)
+    minDx = Math.max(minDx, area.minX + pad - box.minX)
+    maxDx = Math.min(maxDx, area.maxX - pad - box.maxX)
+    minDy = Math.max(minDy, area.minY + pad - box.minY)
+    maxDy = Math.min(maxDy, area.maxY - pad - box.maxY)
   }
   const dx = x - anchor.x
   const dy = y - anchor.y
@@ -102,8 +104,11 @@ function approaches(
         pieceId(piece.col + side.dc, piece.row + side.dr),
       )
       if (!neighbor || neighbor.group === group) continue
-      const dx = neighbor.x - side.dc * cellW - piece.x
-      const dy = neighbor.y - side.dr * cellH - piece.y
+      // Pieces fit only when they are turned the same way.
+      if (neighbor.rotation !== piece.rotation) continue
+      const fit = fittedOffset(side.dc, side.dr, cellW, cellH, piece.rotation)
+      const dx = neighbor.x - fit.x - piece.x
+      const dy = neighbor.y - fit.y - piece.y
       found.push({
         pieceId: piece.id,
         neighborId: neighbor.id,

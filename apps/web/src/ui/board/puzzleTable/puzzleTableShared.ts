@@ -62,6 +62,12 @@ export interface Drag {
   clientY: number
   thumb: ThumbSide | null
   handoverSince: number | null
+  /** Press details, so a short still touch can count as a tap. */
+  pointerType: string
+  downAt: number
+  downX: number
+  downY: number
+  travel: number
 }
 
 export interface ActiveCruise {

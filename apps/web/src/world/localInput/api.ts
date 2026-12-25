@@ -5,6 +5,7 @@ import {
   reportLocalDrag,
   reportLocalDragCancel,
   reportLocalDragEnd,
+  reportLocalRotate,
   type DragContext,
 } from './drag.ts'
 import type {
@@ -88,6 +89,9 @@ export function createLocalInputApi(
     },
     reportDrag(placements, anchorId) {
       reportLocalDrag(dragCtx, placements, anchorId)
+    },
+    reportRotate(anchorId, quarterTurns) {
+      reportLocalRotate(dragCtx, anchorId, quarterTurns)
     },
     reportDragEnd(placements) {
       reportLocalDragEnd(dragCtx, placements)
