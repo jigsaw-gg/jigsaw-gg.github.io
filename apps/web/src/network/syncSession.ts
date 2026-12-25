@@ -7,7 +7,9 @@ import {
 } from '../otel/index.ts'
 import { clearServerTickIngressStats } from '../dev/tickIngressStats.ts'
 import type { PlayEndpoints } from './gameClient.ts'
+import { isWebTransportEnabled } from '../core/transportPrefs.ts'
 import { dialPlayTransport } from './playTransport.ts'
+import { PlayWtRecover } from './syncWtRecover.ts'
 import {
   sendClaim as writeClaim,
   sendCursor as writeCursor,
@@ -48,6 +50,7 @@ export class GameSyncSession {
   private readonly io: SyncIo
   private endpoints: PlayEndpoints | null = null
   private forceWebsocket = false
+  private readonly recover: PlayWtRecover
 
   constructor(
     gameId: string,
@@ -71,6 +74,18 @@ export class GameSyncSession {
       coalescedSkip: 0,
       lastHiddenCoalesceApplyMs: 0,
     }
+    this.recover = new PlayWtRecover({
+      gameId,
+      closed: () => this.io.closed,
+      websocketForced: () => this.forceWebsocket,
+      setWebsocketForced: (forced) => {
+        this.forceWebsocket = forced
+      },
+      playWebTransportUrl: () => this.endpoints?.webtransportUrl,
+      reconnect: () => this.reconnect(),
+      transportKind: () => this.transportKind,
+      preferWebsocket: () => this.preferWebsocket(),
+    })
   }
 
   get transportKind() {
@@ -81,9 +96,10 @@ export class GameSyncSession {
     return this.forceWebsocket
   }
 
-  /** Stay on WebSocket for later dials in this session. */
+  /** Stay on WebSocket for later dials until WebTransport is stable again. */
   preferWebsocket(): void {
     this.forceWebsocket = true
+    this.recover.start()
   }
 
   async connect(endpoints: PlayEndpoints): Promise<void> {
@@ -114,12 +130,14 @@ export class GameSyncSession {
               stopHeartbeat(this.io)
               setServerSessionElapsedMs(null)
               clearServerTickIngressStats()
+              const closedKind = this.io.transport?.kind ?? 'none'
               event('networking', 'game_play_close', {
                 [SESSION_ID_ATTR]: this.io.gameId,
                 [PLAYER_ID_ATTR]: this.io.playerId,
-                transport: this.io.transport?.kind ?? 'none',
+                transport: closedKind,
                 reason,
               })
+              if (closedKind === 'webtransport') this.preferWebsocket()
               this.io.handlers.onClose(reason)
             },
           },
@@ -132,6 +150,15 @@ export class GameSyncSession {
         this.io.transport = transport
         span.setAttribute('transport', transport.kind)
         startHeartbeat(this.io)
+        if (
+          transport.kind === 'websocket' &&
+          isWebTransportEnabled() &&
+          Boolean(endpoints.webtransportUrl)
+        ) {
+          this.preferWebsocket()
+        } else if (transport.kind === 'webtransport') {
+          this.recover.stop()
+        }
       },
       {
         [SESSION_ID_ATTR]: this.io.gameId,
@@ -149,6 +176,7 @@ export class GameSyncSession {
   close(): void {
     if (this.io.closed) return
     this.io.closed = true
+    this.recover.stop()
     cancelCoalescedTickFlush(this.io)
     stopHeartbeat(this.io)
     const kind = this.io.transport?.kind ?? 'none'

@@ -17,6 +17,7 @@ export const relay = {
   nextLogId: 1,
   autoPingTimer: null as ReturnType<typeof setInterval> | null,
   generation: 0,
+  forceWebsocket: false,
   pendingPing: null as PendingPing | null,
   activeTransport: null as RelayTransport | null,
   primaryTransport: null as WebTransport | null,
@@ -24,6 +25,7 @@ export const relay = {
   primarySocket: null as WebSocket | null,
   echoSocket: null as WebSocket | null,
   datagramWriter: null as WritableStreamDefaultWriter<Uint8Array> | null,
+  onWebTransportGone: null as ((reason: string) => void) | null,
   listeners: new Set<() => void>(),
   snapshot: {
     transportType: null,

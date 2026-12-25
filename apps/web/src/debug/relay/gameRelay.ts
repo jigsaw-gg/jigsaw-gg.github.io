@@ -14,6 +14,13 @@ import {
   setStatus,
   stopAutoPingTimer,
 } from './relayState.ts'
+import {
+  setRelayWtReconnect,
+  startRelayWtRecover,
+  startRelayWtStallWatch,
+  stopRelayWtRecover,
+  stopRelayWtStallWatch,
+} from './relayWtRecover.ts'
 import type { RelaySnapshot } from './types.ts'
 
 const AUTO_PING_MS = 1000
@@ -60,24 +67,53 @@ export function setAutoPing(enabled: boolean): void {
   void sendPing()
 }
 
+function pinRelayWebsocket(reason: string): void {
+  relay.forceWebsocket = true
+  pushLog('info', `${reason}; falling back to WebSocket`)
+  event('networking', 'relay_websocket_fallback', { reason })
+  startRelayWtRecover()
+}
+
+function fallbackRelayFromWebTransport(reason: string): void {
+  stopRelayWtStallWatch()
+  stopAutoPingTimer()
+  pinRelayWebsocket(reason)
+  relay.generation += 1
+  const gen = relay.generation
+  closeSockets()
+  void connect(gen)
+}
+
 async function connect(gen: number): Promise<void> {
   await withSpan('networking', 'relay_connect', async (span) => {
     setStatus('connecting')
     commit({ transportType: null, error: null, latencyMs: null })
 
     const wtEnabled = isWebTransportEnabled()
-    span.setAttribute('wtEnabled', wtEnabled)
-    if (wtEnabled && (await connectWebTransport(gen))) {
+    const forceWebsocket = relay.forceWebsocket
+    span.setAttributes({ wtEnabled, forceWebsocket })
+    if (wtEnabled && !forceWebsocket && (await connectWebTransport(gen))) {
       span.setAttribute('transport', 'webtransport')
-      if (gen === relay.generation) await sendPing()
+      if (gen === relay.generation) {
+        startRelayWtStallWatch(gen, fallbackRelayFromWebTransport)
+        await sendPing()
+        if (relay.snapshot.autoPing) setAutoPing(true)
+      }
       return
     }
 
     if (gen !== relay.generation) return
 
+    if (wtEnabled && !forceWebsocket) {
+      pinRelayWebsocket('WebTransport failed')
+    }
+
     if (await connectWebSocket(gen)) {
       span.setAttribute('transport', 'websocket')
-      if (gen === relay.generation) await sendPing()
+      if (gen === relay.generation) {
+        await sendPing()
+        if (relay.snapshot.autoPing) setAutoPing(true)
+      }
       return
     }
 
@@ -88,10 +124,22 @@ async function connect(gen: number): Promise<void> {
   })
 }
 
+function reconnectRelayKeepingLog(): void {
+  relay.generation += 1
+  const gen = relay.generation
+  stopRelayWtStallWatch()
+  stopAutoPingTimer()
+  closeSockets()
+  void connect(gen)
+}
+
 export function startGameRelay(): void {
   event('networking', 'relay_start')
   relay.generation += 1
   const gen = relay.generation
+  relay.forceWebsocket = false
+  stopRelayWtRecover()
+  stopRelayWtStallWatch()
   stopAutoPingTimer()
   closeSockets()
   commit({
@@ -106,9 +154,15 @@ export function startGameRelay(): void {
 export function stopGameRelay(): void {
   event('networking', 'relay_stop')
   relay.generation += 1
+  relay.forceWebsocket = false
+  stopRelayWtRecover()
+  stopRelayWtStallWatch()
   stopAutoPingTimer()
   closeSockets()
   setStatus('disconnected')
 }
+
+relay.onWebTransportGone = fallbackRelayFromWebTransport
+setRelayWtReconnect(reconnectRelayKeepingLog)
 
 startGameRelay()

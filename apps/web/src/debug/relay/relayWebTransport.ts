@@ -9,14 +9,7 @@ import {
   tryDecodePing,
   tryDecodePong,
 } from './relayCodec.ts'
-import {
-  commit,
-  finishPing,
-  pushLog,
-  relay,
-  setStatus,
-  stopAutoPingTimer,
-} from './relayState.ts'
+import { commit, finishPing, pushLog, relay, setStatus } from './relayState.ts'
 import { withClientId } from './relayClientUrl.ts'
 
 const WT_CONNECT_TIMEOUT_MS = 4000
@@ -165,17 +158,13 @@ export async function connectWebTransport(gen: number): Promise<boolean> {
     .then(() => {
       if (gen !== relay.generation) return
       if (relay.activeTransport !== 'webtransport') return
-      pushLog('info', 'WebTransport closed')
-      setStatus('disconnected')
-      stopAutoPingTimer()
+      relay.onWebTransportGone?.('WebTransport closed')
     })
     .catch((err: unknown) => {
       if (gen !== relay.generation) return
       if (relay.activeTransport !== 'webtransport') return
       const message = err instanceof Error ? err.message : String(err)
-      pushLog('info', `WebTransport closed: ${message}`)
-      setStatus('disconnected', message)
-      stopAutoPingTimer()
+      relay.onWebTransportGone?.(`WebTransport closed: ${message}`)
     })
 
   relay.activeTransport = 'webtransport'

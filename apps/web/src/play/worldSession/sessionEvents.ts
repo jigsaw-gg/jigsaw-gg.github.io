@@ -28,6 +28,11 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
   run.posePkt.clear()
   run.packetRepair?.reset()
   run.motionOnDatagram = welcome.transport === TransportKind.WEBTRANSPORT
+  if (welcome.transport === TransportKind.WEBTRANSPORT) {
+    run.setTransport('webtransport')
+  } else if (welcome.transport === TransportKind.WEBSOCKET) {
+    run.setTransport('websocket')
+  }
   run.lastAppliedBoardRev = -1n
   run.pieceRevByIndex.clear()
   resetRelayBoardGuard(run.relayBoardGuard)

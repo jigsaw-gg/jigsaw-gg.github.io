@@ -31,6 +31,7 @@ function maybeFallbackToWebsocket(run: WorldRun, now: number): void {
     run.websocketFallbackReconnectStarted = true
     return
   }
+  if (sess.transportKind !== 'webtransport') return
   if (run.websocketFallbackReconnectStarted) return
   run.websocketFallbackReconnectStarted = true
   run.reconnectInFlight = true
@@ -64,6 +65,14 @@ export function publishLinkStall(run: WorldRun, now: number): void {
   if (run.publishedLinkStallSeconds !== seconds) {
     run.publishedLinkStallSeconds = seconds
     run.setLinkStallSeconds(seconds)
+  }
+  const sess = run.sessionRef.current
+  if (
+    seconds === null &&
+    sess?.transportKind === 'webtransport' &&
+    !sess.websocketForced
+  ) {
+    run.websocketFallbackReconnectStarted = false
   }
   if (seconds !== null) maybeFallbackToWebsocket(run, now)
   if (wasStalled && seconds === null) {
