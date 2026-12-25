@@ -11,6 +11,7 @@ import {
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
 import { noteBoardGap } from './boardGap.ts'
+import { noteLiveWorld } from './linkStall.ts'
 import { coverPoseHoles } from './packetRepair.ts'
 import { tickPlayers } from './playerPackets.ts'
 import type { WorldRun } from './runtime.ts'
@@ -65,6 +66,7 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
 
   run.lastAppliedWorldTickId = tid
   run.lastWorldFreshAtMs = snapNow
+  noteLiveWorld(run, snapNow)
 
   run.holdingsRef.current = [...snap.holdings]
 

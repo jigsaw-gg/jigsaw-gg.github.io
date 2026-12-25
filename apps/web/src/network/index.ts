@@ -23,6 +23,7 @@ export {
 } from './framing.ts'
 export {
   dialPlayTransport,
+  type DialPlayTransportOptions,
   type PlayTransport,
   type PlayTransportHandlers,
   type PlayTransportKind,

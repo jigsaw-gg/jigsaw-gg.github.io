@@ -47,6 +47,7 @@ export type {
 export class GameSyncSession {
   private readonly io: SyncIo
   private endpoints: PlayEndpoints | null = null
+  private forceWebsocket = false
 
   constructor(
     gameId: string,
@@ -76,6 +77,15 @@ export class GameSyncSession {
     return this.io.transport?.kind ?? null
   }
 
+  get websocketForced() {
+    return this.forceWebsocket
+  }
+
+  /** Stay on WebSocket for later dials in this session. */
+  preferWebsocket(): void {
+    this.forceWebsocket = true
+  }
+
   async connect(endpoints: PlayEndpoints): Promise<void> {
     if (this.io.closed) return
     this.endpoints = endpoints
@@ -93,24 +103,28 @@ export class GameSyncSession {
           [SESSION_ID_ATTR]: this.io.gameId,
           [PLAYER_ID_ATTR]: this.io.playerId,
         })
-        const transport = await dialPlayTransport(endpoints, {
-          onInputFrame: (frame) => handleFrame(this.io, frame),
-          onWorldFrame: (frame) => handleFrame(this.io, frame),
-          onMotion: (bytes) => handleMotion(this.io, bytes),
-          onClose: (reason) => {
-            if (epoch !== this.io.connectEpoch) return
-            stopHeartbeat(this.io)
-            setServerSessionElapsedMs(null)
-            clearServerTickIngressStats()
-            event('networking', 'game_play_close', {
-              [SESSION_ID_ATTR]: this.io.gameId,
-              [PLAYER_ID_ATTR]: this.io.playerId,
-              transport: this.io.transport?.kind ?? 'none',
-              reason,
-            })
-            this.io.handlers.onClose(reason)
+        const transport = await dialPlayTransport(
+          endpoints,
+          {
+            onInputFrame: (frame) => handleFrame(this.io, frame),
+            onWorldFrame: (frame) => handleFrame(this.io, frame),
+            onMotion: (bytes) => handleMotion(this.io, bytes),
+            onClose: (reason) => {
+              if (epoch !== this.io.connectEpoch) return
+              stopHeartbeat(this.io)
+              setServerSessionElapsedMs(null)
+              clearServerTickIngressStats()
+              event('networking', 'game_play_close', {
+                [SESSION_ID_ATTR]: this.io.gameId,
+                [PLAYER_ID_ATTR]: this.io.playerId,
+                transport: this.io.transport?.kind ?? 'none',
+                reason,
+              })
+              this.io.handlers.onClose(reason)
+            },
           },
-        })
+          { forceWebsocket: this.forceWebsocket },
+        )
         if (epoch !== this.io.connectEpoch || this.io.closed) {
           transport.close()
           return

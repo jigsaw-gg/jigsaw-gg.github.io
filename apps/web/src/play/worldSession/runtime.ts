@@ -77,6 +77,7 @@ export type WorldRunDeps = {
   setWireTracks: (tracks: readonly WireTraceTrack[]) => void
   setYieldNonce: (update: number | ((n: number) => number)) => void
   setRttMs: (rtt: number | null) => void
+  setLinkStallSeconds: (seconds: number | null) => void
   setUntangleVote: (vote: UntangleVoteState) => void
   setUntangleAnimating: (animating: boolean) => void
   wireTraceBuffer: WireTraceBuffer
@@ -120,6 +121,9 @@ export type WorldRun = WorldRunDeps & {
   } | null
   lastAppliedBoardRev: bigint
   lastWorldFreshAtMs: number
+  lastLiveWorldAtMs: number
+  worldSessionStartedAtMs: number
+  publishedLinkStallSeconds: number | null
   lastResyncRequestAtMs: number
   lastVoteServerSeq: bigint
   untangleAnimating: boolean
@@ -127,6 +131,7 @@ export type WorldRun = WorldRunDeps & {
   untanglePaintAtMs: number
   lastReconnectAtMs: number
   reconnectInFlight: boolean
+  websocketFallbackReconnectStarted: boolean
   lastParkingOtelAt: Map<string, number>
   lastPaintedPieceSample: Map<string, PaintedPieceOtelSample>
   pieceRevByIndex: Map<number, number>
@@ -175,6 +180,9 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     packetRepair: null,
     lastAppliedBoardRev: -1n,
     lastWorldFreshAtMs: 0,
+    lastLiveWorldAtMs: 0,
+    worldSessionStartedAtMs: performance.now(),
+    publishedLinkStallSeconds: null,
     lastResyncRequestAtMs: 0,
     lastVoteServerSeq: -1n,
     untangleAnimating: false,
@@ -182,6 +190,7 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     untanglePaintAtMs: 0,
     lastReconnectAtMs: 0,
     reconnectInFlight: false,
+    websocketFallbackReconnectStarted: false,
     lastParkingOtelAt: new Map(),
     lastPaintedPieceSample: new Map(),
     pieceRevByIndex: new Map(),

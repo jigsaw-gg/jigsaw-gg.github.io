@@ -31,6 +31,7 @@ import { useTelegramBackHandler } from '../../telegram/useTelegramBackHandler.ts
 import { useTelegramMainButton } from '../../telegram/useTelegramMainButton.ts'
 import { useDevModeEnabled } from '../useDevMode.ts'
 import { hapticNotification } from '../../telegram/webApp.ts'
+import { PlayLinkStallBanner } from '../components/PlayLinkStallBanner.tsx'
 import { PlaySessionLobby } from './PlaySessionLobby.tsx'
 
 export function PlaySession({
@@ -269,6 +270,7 @@ export function PlaySession({
           onUntangleConfig={world.setUntangleVoteConfig}
         />
       )}
+      <PlayLinkStallBanner stallSeconds={world.linkStallSeconds} />
     </>
   )
 }

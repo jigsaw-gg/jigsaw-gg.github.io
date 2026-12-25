@@ -101,6 +101,10 @@ export function fillSessionControlDetails(
       put(1, `world connect failed: ${str(a, 'message') ?? '?'}`)
       put(2, `session=${session(a) ?? '?'}`)
       return true
+    case 'game_play_websocket_fallback':
+      put(1, `websocket fallback stall=${num(a, 'stallMs') ?? '?'}ms`)
+      put(2, `transport=${str(a, 'transport') ?? '?'}`)
+      return true
     case 'game_world_stream_stale':
       put(
         1,

@@ -106,6 +106,8 @@ export const ruPlay: Messages['play'] = {
   handoverLeft: 'Деталь переходит к левому большому пальцу',
   gamepad: 'Геймпад подключён',
   win: 'Победа!',
+  linkStall: (seconds) =>
+    `Проблема с подключением к серверу, вы в офлайн-режиме (${seconds} с)`,
   gamepadHelpCue: 'Справка',
   gamepadHelpTitle: 'Геймпад',
   gamepadHelpClose: 'Закрыть справку',

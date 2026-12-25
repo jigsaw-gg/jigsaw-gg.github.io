@@ -199,6 +199,7 @@ export interface Messages {
     handoverLeft: string
     gamepad: string
     win: string
+    linkStall: (seconds: number) => string
     gamepadHelpCue: string
     gamepadHelpTitle: string
     gamepadHelpClose: string

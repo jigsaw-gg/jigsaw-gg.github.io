@@ -15,6 +15,7 @@ import {
 } from '../relayBoardGuard.ts'
 import { WIRE_DRIFT_OTEL_MIN_MS } from './constants.ts'
 import { noteBoardGap } from './boardGap.ts'
+import { noteLiveWorld } from './linkStall.ts'
 import type { WorldRun } from './runtime.ts'
 
 export type AcceptedTick = {
@@ -47,6 +48,7 @@ export function acceptWorldTick(
   }
   run.lastAppliedWorldTickId = tid
   run.lastWorldFreshAtMs = tickNow
+  noteLiveWorld(run, tickNow)
   noteUntangleAnim(run, tick.untangleAnimRemainingMs)
 
   const boardRev = tick.boardRev

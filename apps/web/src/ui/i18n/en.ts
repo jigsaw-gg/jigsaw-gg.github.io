@@ -212,6 +212,8 @@ export const en: Messages = {
     handoverLeft: 'Passing the piece to the left thumb',
     gamepad: 'Controller connected',
     win: 'WIN!',
+    linkStall: (seconds) =>
+      `Issue connecting to the server, you're in offline mode (${seconds} s)`,
     gamepadHelpCue: 'Help',
     gamepadHelpTitle: 'Controller',
     gamepadHelpClose: 'Close help',

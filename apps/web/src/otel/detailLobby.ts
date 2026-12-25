@@ -122,7 +122,10 @@ export function fillLobbyDetails(
         2,
         `wtSupported=${flag(a, 'wtSupported')} wtEnabled=${flag(a, 'wtEnabled')}`,
       )
-      put(3, `hasWtUrl=${flag(a, 'hasWebTransportUrl')}`)
+      put(
+        3,
+        `hasWtUrl=${flag(a, 'hasWebTransportUrl')} forceWs=${flag(a, 'forceWebsocket')}`,
+      )
       return true
     case 'game_play_webtransport_failed':
       put(1, `WT failed: ${str(a, 'reason') ?? '?'}`)

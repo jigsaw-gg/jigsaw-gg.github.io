@@ -93,6 +93,8 @@ export const esPlay: Messages['play'] = {
   handoverLeft: 'La pieza pasa al pulgar izquierdo',
   gamepad: 'Mando conectado',
   win: '¡Victoria!',
+  linkStall: (seconds) =>
+    `Problema al conectar con el servidor, estás en modo sin conexión (${seconds} s)`,
   gamepadHelpCue: 'Ayuda',
   gamepadHelpTitle: 'Mando',
   gamepadHelpClose: 'Cerrar ayuda',

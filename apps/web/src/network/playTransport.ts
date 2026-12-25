@@ -134,21 +134,34 @@ function openWebSocket(
   })
 }
 
+export type DialPlayTransportOptions = {
+  /** Skip WebTransport and open the multiplexed WebSocket. */
+  forceWebsocket?: boolean
+}
+
 /** Prefer WebTransport (two bidi streams); fall back to multiplexed WebSocket. */
 export async function dialPlayTransport(
   endpoints: PlayEndpoints,
   handlers: PlayTransportHandlers,
+  options: DialPlayTransportOptions = {},
 ): Promise<PlayTransport> {
   return withSpan('networking', 'game_play_dial', async (span) => {
     const wtSupported = supportsWebTransport()
     const wtEnabled = isWebTransportEnabled()
+    const forceWebsocket = Boolean(options.forceWebsocket)
     span.setAttributes({
       wtSupported,
       wtEnabled,
+      forceWebsocket,
       hasWebTransportUrl: Boolean(endpoints.webtransportUrl),
     })
 
-    if (wtEnabled && wtSupported && endpoints.webtransportUrl) {
+    if (
+      !forceWebsocket &&
+      wtEnabled &&
+      wtSupported &&
+      endpoints.webtransportUrl
+    ) {
       try {
         const transport = await openWebTransport(
           endpoints.webtransportUrl,

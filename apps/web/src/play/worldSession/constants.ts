@@ -3,6 +3,8 @@ export const WORLD_TICK_STALE_HIDDEN_MS = 2000
 export const RESYNC_COOLDOWN_MS = 500
 /** World stream silent this long: dial again. Welcome carries the current vote. */
 export const WORLD_STREAM_RECONNECT_MS = 1500
+/** No live world traffic this long: stall banner + sticky WebSocket fallback. */
+export const WORLD_LINK_STALL_MS = 2000
 export const RECONNECT_COOLDOWN_MS = 3000
 export const WIRE_DRIFT_OTEL_MIN_MS = 200
 export const WIRE_JUMP_OTEL_MIN_MS = 250

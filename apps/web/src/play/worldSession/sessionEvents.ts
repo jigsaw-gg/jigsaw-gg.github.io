@@ -18,6 +18,7 @@ import { profilesMatch } from '../../world/syncProfile.ts'
 import { pieceStateToJson } from '../applyTick.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
 import { voteFromProto, voteFromWelcome } from '../untangle.ts'
+import { noteLiveWorld } from './linkStall.ts'
 import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
 
@@ -33,7 +34,9 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
   run.wireTraceBuffer.clear()
   run.authoritativeWireRef.current.clear()
   run.remoteMotionStaleRef.current.clear()
-  run.lastWorldFreshAtMs = performance.now()
+  const welcomeNow = performance.now()
+  run.lastWorldFreshAtMs = welcomeNow
+  if (run.lastLiveWorldAtMs === 0) noteLiveWorld(run, welcomeNow)
   if (isDevModeEnabled()) run.setWireTracks([])
   const serverProfile = activeProfileFromWelcome(welcome)
   if (!profilesMatch(run.localSyncPreference, serverProfile)) {

@@ -1103,6 +1103,23 @@ textarea.gamepad-focused,
   display: none;
 }
 
+.play-link-stall {
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  max-width: min(36rem, calc(100vw - 1.5rem));
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--banner-error-border);
+  background: var(--banner-error-bg);
+  color: var(--banner-error-text);
+  text-align: center;
+  pointer-events: none;
+}
+
 .play-viewport {
   position: absolute;
   inset: 0;

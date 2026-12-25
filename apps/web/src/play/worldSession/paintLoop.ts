@@ -18,6 +18,7 @@ import {
   sameStrings,
 } from '../../world/paintState/index.ts'
 import type { Placement } from '../../world/placement/index.ts'
+import { publishLinkStall } from './linkStall.ts'
 import { cancelMergeGate } from './mergeGate.ts'
 import { observeRemotePaint } from './paintObserve.ts'
 import { paintParkingAndFrame } from './paintFrame.ts'
@@ -73,6 +74,7 @@ export function startWorldPaint(
     lastPaintAt = now
     run.sessionRef.current?.flushHiddenCoalescedTicksIfDue(now)
     run.maybeRequestResync(now, 'paint')
+    publishLinkStall(run, now)
     const paintedRest = untanglePaintRest(run, resting, now)
     const frame = paintParkingAndFrame(run, paintedRest, now, dtSec)
     observeRemotePaint(run, frame, now)
@@ -181,6 +183,7 @@ export function startWorldPaint(
     run.session.close()
     run.sessionRef.current = null
     run.setTransport(null)
+    run.setLinkStallSeconds(null)
     run.api.current = {
       reportPointer: () => {},
       reportPointerGone: () => {},

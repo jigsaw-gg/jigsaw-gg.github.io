@@ -49,6 +49,7 @@ export function useGameWorld(
   yieldNonce: number
   transport: 'webtransport' | 'websocket' | null
   rttMs: number | null
+  linkStallSeconds: number | null
   reportPointer: (x: number, y: number) => void
   reportPointerGone: () => void
   reportDrag: (placements: Placement[], anchorId: string) => void
@@ -91,6 +92,7 @@ export function useGameWorld(
     [],
   )
   const [rttMs, setRttMs] = useState<number | null>(null)
+  const [linkStallSeconds, setLinkStallSeconds] = useState<number | null>(null)
   const wireTraceBuffer = useMemo(() => new WireTraceBuffer(), [])
   const [wireTracks, setWireTracks] = useState<readonly WireTraceTrack[]>([])
   const [untangleVote, setUntangleVote] =
@@ -167,6 +169,7 @@ export function useGameWorld(
       setWireTracks,
       setYieldNonce,
       setRttMs,
+      setLinkStallSeconds,
       setUntangleVote,
       setUntangleAnimating,
       wireTraceBuffer,
@@ -242,6 +245,7 @@ export function useGameWorld(
     yieldNonce,
     transport,
     rttMs,
+    linkStallSeconds,
     reportPointer,
     reportPointerGone,
     reportDrag,
