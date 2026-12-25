@@ -28,6 +28,8 @@ export interface GameSessionState {
   channelName: string
   source: 'cache' | 'server' | null
   players: SessionPlayer[]
+  /** Last non-empty display name for every player seen in presence, including offline. */
+  peerNames: ReadonlyMap<string, string>
   cols: number | null
   rows: number | null
   board: BoardSnapshotJson | null
@@ -68,6 +70,9 @@ export function useGameSession(
   const [channelError, setChannelError] = useState<string | null>(null)
   const [source, setSource] = useState<'cache' | 'server' | null>(null)
   const [peers, setPeers] = useState<{ id: string; name: string }[]>([])
+  const [peerNames, setPeerNames] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  )
   const [connectionCounts, setConnectionCounts] = useState<
     ReadonlyMap<string, number>
   >(new Map())
@@ -98,6 +103,14 @@ export function useGameSession(
       const mine = list.find((entry) => entry.playerId === player.id)
       const mineName = mine?.displayName.trim() ?? ''
       if (mineName) setSelfPresenceName(mineName)
+      setPeerNames((prev) => {
+        const next = new Map(prev)
+        for (const entry of list) {
+          const name = entry.displayName.trim()
+          if (name) next.set(entry.playerId, name)
+        }
+        return next
+      })
       setPeers((prev) => {
         const known = new Map(prev.map((peer) => [peer.id, peer.name]))
         for (const entry of list) {
@@ -223,6 +236,7 @@ export function useGameSession(
     channelName: `game:${sessionId}`,
     source,
     players,
+    peerNames,
     cols,
     rows,
     board,

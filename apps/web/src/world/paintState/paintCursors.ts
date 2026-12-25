@@ -30,6 +30,7 @@ export function cursorsEqual(
     const a = left[i]
     const b = right[i]
     if (!a || !b || a.id !== b.id) return false
+    if (a.name !== b.name || a.color !== b.color) return false
     if (Math.abs(a.x - b.x) > 0.2 || Math.abs(a.y - b.y) > 0.2) return false
   }
   return true

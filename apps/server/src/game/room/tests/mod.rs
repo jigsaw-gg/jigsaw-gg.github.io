@@ -5,6 +5,8 @@ mod rotate;
 mod untangle;
 mod untangle_anim;
 
+pub(super) use super::command::handle_command;
+pub(super) use super::{PlayerOut, RoomCommand};
 pub(super) use helpers::*;
 
 #[test]
@@ -68,6 +70,7 @@ fn visual_scenario_waits_for_a_pointer_then_places_the_bot() {
 #[test]
 fn grab_skew_claims_before_the_held_sample() {
     use super::tick::tick_once;
+    use crate::game::constants::MOTION_Q;
     use crate::game::scenario::{SCENARIO_BOT_ID, ScenarioDriver, board_geom};
     use crate::proto::game::v1::{CursorUpdate, MotionSample, VisualScenario, client_envelope};
 
@@ -197,4 +200,74 @@ fn repaired_cursor_does_not_push_when_extra_poses_are_off() {
         }),
     );
     assert!(world_ticks(&mut world).is_empty());
+}
+
+#[test]
+fn reconnect_storm_hides_the_bot_on_drop_and_restores_it_on_attach() {
+    use std::time::Duration;
+
+    use super::tick::tick_once;
+    use crate::game::scenario::{SCENARIO_BOT_ID, ScenarioDriver};
+    use crate::proto::game::v1::{CursorUpdate, MotionSample, VisualScenario, client_envelope};
+
+    let mut st = room(false);
+    st.scenario = ScenarioDriver::from_code(VisualScenario::ReconnectStorm as i32);
+    let mut world = attach_world(&mut st, "human");
+    let _ = world_ticks(&mut world);
+    send(
+        &mut st,
+        "human",
+        client_envelope::Body::Cursor(CursorUpdate {
+            motion: Some(MotionSample {
+                hide: false,
+                absolute: true,
+                x_q: 64,
+                y_q: 64,
+                ..Default::default()
+            }),
+        }),
+    );
+    st.scenario.as_mut().unwrap().expire_delay_for_test();
+    tick_once(&mut st);
+    let _ = world_ticks(&mut world);
+    assert!(
+        st.snapshot_players()
+            .iter()
+            .any(|p| p.player_id == SCENARIO_BOT_ID && p.online)
+    );
+
+    st.scenario
+        .as_mut()
+        .unwrap()
+        .rewind_live_for_test(Duration::from_millis(4_670));
+    tick_once(&mut st);
+    let dropped = world_ticks(&mut world);
+    assert!(
+        st.snapshot_players()
+            .iter()
+            .any(|p| p.player_id == SCENARIO_BOT_ID && !p.online)
+    );
+    assert!(
+        dropped
+            .last()
+            .is_some_and(|tick| tick.players.iter().all(|p| p.player_id != SCENARIO_BOT_ID)),
+        "dropped bot stays off the pose list"
+    );
+
+    st.scenario
+        .as_mut()
+        .unwrap()
+        .rewind_live_for_test(Duration::from_millis(6_170));
+    tick_once(&mut st);
+    let attached = world_ticks(&mut world);
+    assert!(
+        st.snapshot_players()
+            .iter()
+            .any(|p| p.player_id == SCENARIO_BOT_ID && p.online)
+    );
+    let pose = attached
+        .last()
+        .and_then(|tick| tick.players.iter().find(|p| p.player_id == SCENARIO_BOT_ID))
+        .expect("reattached bot pose");
+    assert!(!pose.cursor.as_ref().unwrap().hide);
 }

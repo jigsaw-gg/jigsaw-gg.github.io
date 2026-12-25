@@ -1,4 +1,5 @@
 use super::*;
+use crate::game::rotation::turn_offset;
 
 #[test]
 fn rotate_ignored_without_rotation_mode() {

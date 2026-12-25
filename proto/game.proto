@@ -274,6 +274,11 @@ enum VisualScenario {
   // is 80ms ahead of the held sample, so subtracting the two poses on one
   // tick locks the wrong grab offset. The piece is released at the center.
   VISUAL_SCENARIO_GRAB_SKEW = 4;
+  // Fake remote that replays the SEZ3S joiner as the server saw that player:
+  // 32 play attaches over 106 s, cursor frozen between drops, one claim,
+  // rejected move_held after the hold is gone, force-release on each drop,
+  // no merges, then offline. Attach gaps follow the recorded session.
+  VISUAL_SCENARIO_RECONNECT_STORM = 5;
 }
 
 message CreateGameResponse {

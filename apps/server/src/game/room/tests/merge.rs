@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
 use super::*;
+use crate::game::rotation::turn_offset;
+use crate::proto::game::v1::MergeGroups;
 
 #[test]
 fn merge_accepts_turned_offset_within_threshold() {

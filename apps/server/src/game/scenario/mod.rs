@@ -5,10 +5,13 @@ use std::time::{Duration, Instant};
 
 use crate::proto::game::v1::VisualScenario;
 use script::{BoardGeom, script};
+use storm::StormPlay;
 
 pub(crate) use script::GrabScript;
+pub(crate) use storm::StormLink;
 
 mod script;
+mod storm;
 
 #[cfg(test)]
 mod tests;
@@ -26,7 +29,8 @@ pub(crate) fn known_code(code: i32) -> i32 {
         VisualScenario::PacketLossFinalRest
         | VisualScenario::SinReconstruct
         | VisualScenario::ZigZag
-        | VisualScenario::GrabSkew => code,
+        | VisualScenario::GrabSkew
+        | VisualScenario::ReconnectStorm => code,
         _ => 0,
     }
 }
@@ -43,6 +47,7 @@ enum Phase {
         dropped: bool,
         claimed: bool,
         released: bool,
+        storm: Option<StormPlay>,
     },
 }
 
@@ -62,6 +67,11 @@ pub(crate) struct ScenarioSample {
     pub client_time_ms: u32,
     pub suppress_outbound: bool,
     pub grab: Option<GrabScript>,
+    /// Storm scenario: keep the last cursor and do not ingest a new sample.
+    pub send_cursor: bool,
+    pub link: StormLink,
+    /// `move_held` with no hold. The room records `accepted=false`.
+    pub stale_held: bool,
 }
 
 impl ScenarioDriver {
@@ -97,12 +107,14 @@ impl ScenarioDriver {
     }
 
     pub(crate) fn begin(&mut self, now: Instant, geom: BoardGeom) {
+        let storm = (self.kind == VisualScenario::ReconnectStorm).then(StormPlay::new);
         self.phase = Phase::Live {
             started: now,
             geom,
             dropped: false,
             claimed: false,
             released: false,
+            storm,
         };
     }
 
@@ -113,11 +125,27 @@ impl ScenarioDriver {
             dropped,
             claimed,
             released,
+            storm,
         } = &mut self.phase
         else {
             return None;
         };
         let elapsed_ms = (now.saturating_duration_since(*started).as_secs_f64() * 1000.0) as f32;
+        if let Some(storm) = storm {
+            let step = storm.step(geom, elapsed_ms)?;
+            return Some(ScenarioSample {
+                x: step.pose.x,
+                y: step.pose.y,
+                vx: step.pose.vx,
+                vy: step.pose.vy,
+                client_time_ms: elapsed_ms.round().max(0.0) as u32,
+                suppress_outbound: false,
+                grab: step.grab,
+                send_cursor: step.send_cursor,
+                link: step.link,
+                stale_held: step.stale_held,
+            });
+        }
         let pose = script(self.kind, geom, elapsed_ms);
         let suppress_outbound = pose.drop_once && !*dropped;
         if pose.drop_once {
@@ -132,6 +160,9 @@ impl ScenarioDriver {
             client_time_ms: elapsed_ms.round().max(0.0) as u32,
             suppress_outbound,
             grab,
+            send_cursor: true,
+            link: StormLink::Stay,
+            stale_held: false,
         })
     }
 
@@ -139,6 +170,13 @@ impl ScenarioDriver {
     pub(crate) fn expire_delay_for_test(&mut self) {
         if let Phase::Delay { until } = &mut self.phase {
             *until = Instant::now() - Duration::from_millis(1);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rewind_live_for_test(&mut self, elapsed: Duration) {
+        if let Phase::Live { started, .. } = &mut self.phase {
+            *started = Instant::now() - elapsed;
         }
     }
 }

@@ -12,14 +12,17 @@ use crate::proto::game::v1::{
 };
 
 // 3 x 2 grid of 200 x 160 px cells.
-const CELL_W_Q: i32 = 200 * MOTION_Q;
-const CELL_H_Q: i32 = 160 * MOTION_Q;
+pub(in crate::game::room) const CELL_W_Q: i32 = 200 * MOTION_Q;
+pub(in crate::game::room) const CELL_H_Q: i32 = 160 * MOTION_Q;
 
-pub(super) fn room(rotation_enabled: bool) -> RoomState {
+pub(in crate::game::room) fn room(rotation_enabled: bool) -> RoomState {
     room_extra(rotation_enabled, true)
 }
 
-pub(super) fn room_extra(rotation_enabled: bool, extra_pose_ticks: bool) -> RoomState {
+pub(in crate::game::room) fn room_extra(
+    rotation_enabled: bool,
+    extra_pose_ticks: bool,
+) -> RoomState {
     let setup = PuzzleSetup {
         image_url: "https://example.test/p.png".into(),
         image_width: 600,
@@ -45,7 +48,10 @@ pub(super) fn room_extra(rotation_enabled: bool, extra_pose_ticks: bool) -> Room
     st
 }
 
-pub(super) fn attach(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedReceiver<StreamFrame> {
+pub(in crate::game::room) fn attach(
+    st: &mut RoomState,
+    player_id: &str,
+) -> mpsc::UnboundedReceiver<StreamFrame> {
     let (input_tx, input_rx) = mpsc::unbounded_channel();
     let (world_tx, _) = mpsc::unbounded_channel();
     let (reply, _) = oneshot::channel();
@@ -68,7 +74,11 @@ pub(super) fn attach(st: &mut RoomState, player_id: &str) -> mpsc::UnboundedRece
     input_rx
 }
 
-pub(super) fn send(st: &mut RoomState, player_id: &str, body: client_envelope::Body) {
+pub(in crate::game::room) fn send(
+    st: &mut RoomState,
+    player_id: &str,
+    body: client_envelope::Body,
+) {
     let motion = matches!(
         body,
         client_envelope::Body::Cursor(_) | client_envelope::Body::MoveHeld(_)
@@ -89,7 +99,7 @@ pub(super) fn send(st: &mut RoomState, player_id: &str, body: client_envelope::B
     );
 }
 
-pub(super) fn claim(st: &mut RoomState, player_id: &str, anchor: u32) {
+pub(in crate::game::room) fn claim(st: &mut RoomState, player_id: &str, anchor: u32) {
     let body = client_envelope::Body::Claim(ClaimControl {
         piece_indices: vec![anchor],
         anchor_piece_index: anchor,
@@ -98,7 +108,13 @@ pub(super) fn claim(st: &mut RoomState, player_id: &str, anchor: u32) {
     send(st, player_id, body);
 }
 
-pub(super) fn rotate(st: &mut RoomState, player_id: &str, anchor: u32, group_id: u32, turns: u32) {
+pub(in crate::game::room) fn rotate(
+    st: &mut RoomState,
+    player_id: &str,
+    anchor: u32,
+    group_id: u32,
+    turns: u32,
+) {
     let body = client_envelope::Body::Rotate(RotateHeld {
         anchor_piece_index: anchor,
         group_id,
@@ -107,7 +123,7 @@ pub(super) fn rotate(st: &mut RoomState, player_id: &str, anchor: u32, group_id:
     send(st, player_id, body);
 }
 
-pub(super) fn merge(
+pub(in crate::game::room) fn merge(
     st: &mut RoomState,
     rx: &mut mpsc::UnboundedReceiver<StreamFrame>,
     moving: u32,
@@ -125,7 +141,7 @@ pub(super) fn merge(
     send_merge(st, rx, request)
 }
 
-pub(super) fn send_merge(
+pub(in crate::game::room) fn send_merge(
     st: &mut RoomState,
     rx: &mut mpsc::UnboundedReceiver<StreamFrame>,
     request: MergeGroups,
@@ -142,27 +158,33 @@ pub(super) fn send_merge(
     found.expect("merge result")
 }
 
-pub(super) fn place(st: &mut RoomState, index: u32, pos: (i32, i32), rotation: u32, group_id: u32) {
+pub(in crate::game::room) fn place(
+    st: &mut RoomState,
+    index: u32,
+    pos: (i32, i32),
+    rotation: u32,
+    group_id: u32,
+) {
     let p = st.piece_mut(index).unwrap();
     (p.x_q, p.y_q) = pos;
     p.rotation = rotation;
     p.group_id = group_id;
 }
 
-pub(super) fn pos(st: &RoomState, index: u32) -> (i32, i32) {
+pub(in crate::game::room) fn pos(st: &RoomState, index: u32) -> (i32, i32) {
     let p = st.piece(index).unwrap();
     (p.x_q, p.y_q)
 }
 
 /// Where piece `index` sits when joined to piece 0 at `origin`, turned `rotation`.
-pub(super) fn joined(origin: (i32, i32), index: u32, rotation: u32) -> (i32, i32) {
+pub(in crate::game::room) fn joined(origin: (i32, i32), index: u32, rotation: u32) -> (i32, i32) {
     let col = (index % 3) as i32;
     let row = (index / 3) as i32;
     let (ox, oy) = turn_offset(col * CELL_W_Q, row * CELL_H_Q, rotation);
     (origin.0 + ox, origin.1 + oy)
 }
 
-pub(super) fn attach_world(
+pub(in crate::game::room) fn attach_world(
     st: &mut RoomState,
     player_id: &str,
 ) -> mpsc::UnboundedReceiver<StreamFrame> {
@@ -188,7 +210,7 @@ pub(super) fn attach_world(
     world_rx
 }
 
-pub(super) fn world_ticks(
+pub(in crate::game::room) fn world_ticks(
     rx: &mut mpsc::UnboundedReceiver<StreamFrame>,
 ) -> Vec<crate::proto::game::v1::Tick> {
     let mut ticks = Vec::new();
