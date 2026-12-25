@@ -25,8 +25,11 @@ export type PlayWtRecoverHost = {
 export class PlayWtRecover {
   private abort: AbortController | null = null
   private probe: WebTransport | null = null
+  private readonly host: PlayWtRecoverHost
 
-  constructor(private readonly host: PlayWtRecoverHost) {}
+  constructor(host: PlayWtRecoverHost) {
+    this.host = host
+  }
 
   stop(): void {
     this.abort?.abort()
