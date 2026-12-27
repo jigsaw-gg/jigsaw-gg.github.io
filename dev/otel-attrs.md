@@ -69,3 +69,16 @@ Useful columns: `source` (`attach` / `merge` / `release` / `force_release` /
 `snap_q`, `snap_px`, `hole`, `piece_index`, `neighbor_index`, `group_id`,
 `col`, `row`, `neighbor_col`, `neighbor_row`, `piece_x_q`, `piece_y_q`,
 `neighbor_x_q`, `neighbor_y_q`, `connected_by_player_id`.
+
+Server `release` (`piece-logic`) records whether the room kept the client's
+resting poses. Useful columns: `poses_kept`, `pose_count`, `gap_before_q`,
+`gap_after_q`, `snap_q`, `rotation`. `poses_kept=false` means the proposed
+layout opened a larger intra-group hole than the board already had, so the
+previous x/y stayed.
+
+Client `game_release_send` (`piece-logic`) records the releasing tab's view of
+that same layout: `max_gap_px`, `snap_px`, `hole`, `rotation`,
+`mixed_rotation`, plus the existing `member_count`, `last_world_tick_id`, and
+`last_board_rev`. The next board tick while that release is still pending
+emits `game_release_tick` with `pending_pieces`, `skipped_relay_local`, and
+`skipped_stale_rev`, then a `game_board_gap` row with `source=release`.

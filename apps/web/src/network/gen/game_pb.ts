@@ -1525,7 +1525,10 @@ export type ReleaseControl = Message<'game.v1.ReleaseControl'> & {
   /**
    * Final resting pose for released pieces (authoritative commit). Only
    * x_q/y_q are committed; `rotation` is ignored here and changes only through
-   * RotateHeld.
+   * RotateHeld. If those poses open an intra-group neighbor gap larger than
+   * the snap window, and larger than the gap the group already had, the room
+   * keeps the previous x_q/y_q. The hold still ends, and piece rev still
+   * advances so the next tick can restore the board poses.
    *
    * @generated from field: repeated game.v1.PieceState final_poses = 2;
    */

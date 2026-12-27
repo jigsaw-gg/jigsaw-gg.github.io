@@ -149,6 +149,9 @@ pub fn piece_logic_span(name: &'static str) -> Span {
     if name == "merge" {
         return span_for(Category::PieceLogic, super::merge::merge_span);
     }
+    if name == "release" {
+        return span_for(Category::PieceLogic, super::release::release_span);
+    }
     span_for(Category::PieceLogic, || {
         let details_1 = piece_logic_details_summary(name, None);
         match name {

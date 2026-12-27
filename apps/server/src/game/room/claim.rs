@@ -97,21 +97,6 @@ pub(super) fn handle_release(
     let _guard = otel::piece_logic_span("release").entered();
     otel::record_room_actor(&st.game_id, player_id);
     let relay = st.sync_profile == SyncProfile::Relay;
-    for pose in &release.final_poses {
-        if st.holder_of_piece(pose.piece_index) != Some(player_id) {
-            continue;
-        }
-        if let Some(piece) = st.piece_mut(pose.piece_index) {
-            piece.x_q = pose.x_q;
-            piece.y_q = pose.y_q;
-            piece.rev = piece.rev.wrapping_add(1);
-            if relay {
-                piece.last_commit_player_id = player_id.to_string();
-            }
-        }
-    }
-    st.bump_board_rev();
-
     let targets: HashSet<u32> = if release.piece_indices.is_empty() {
         st.holdings
             .iter()
@@ -125,6 +110,64 @@ pub(super) fn handle_release(
             .filter_map(|idx| st.piece(*idx).map(|p| p.group_id))
             .collect()
     };
+    // Release commits x/y and ignores rotation. A client that missed a turn
+    // can send the layout from an older quarter-turn. Keep the board poses
+    // when that layout opens a hole the group did not already have.
+    let gap_before_q = super::board_gap::worst_gap_q_for_groups(st, &targets, &st.board.pieces);
+    let mut proposed = st.board.pieces.clone();
+    let mut pose_count = 0usize;
+    for pose in &release.final_poses {
+        if st.holder_of_piece(pose.piece_index) != Some(player_id) {
+            continue;
+        }
+        if let Some(piece) = proposed
+            .iter_mut()
+            .find(|piece| piece.piece_index == pose.piece_index)
+        {
+            piece.x_q = pose.x_q;
+            piece.y_q = pose.y_q;
+            pose_count += 1;
+        }
+    }
+    let gap_after_q = super::board_gap::worst_gap_q_for_groups(st, &targets, &proposed);
+    let snap_q = super::board_gap::snap_gap_q(st);
+    let poses_kept = !(gap_after_q > snap_q && gap_after_q > gap_before_q);
+    let rotation = targets
+        .iter()
+        .find_map(|group_id| {
+            st.board
+                .pieces
+                .iter()
+                .find(|piece| piece.group_id == *group_id)
+                .map(|piece| piece.rotation)
+        })
+        .unwrap_or(0);
+    otel::record_release_poses(otel::ReleasePoses {
+        poses_kept,
+        pose_count,
+        gap_before_q,
+        gap_after_q,
+        snap_q,
+        rotation,
+    });
+    for pose in &release.final_poses {
+        if st.holder_of_piece(pose.piece_index) != Some(player_id) {
+            continue;
+        }
+        if let Some(piece) = st.piece_mut(pose.piece_index) {
+            if poses_kept {
+                piece.x_q = pose.x_q;
+                piece.y_q = pose.y_q;
+            }
+            // Bump even when the poses are dropped, so the releasing client
+            // accepts the next tick and returns to the board poses.
+            piece.rev = piece.rev.wrapping_add(1);
+            if relay {
+                piece.last_commit_player_id = player_id.to_string();
+            }
+        }
+    }
+    st.bump_board_rev();
 
     for g in targets {
         if let Some(h) = st.holdings.get(&g)

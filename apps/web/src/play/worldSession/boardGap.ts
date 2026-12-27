@@ -61,6 +61,20 @@ function scanIntraGroupGaps(
   return worst
 }
 
+/** Worst joined-neighbor gap among `memberIds`, using each piece's rotation. */
+export function releaseMemberGap(
+  placements: readonly Placement[],
+  memberIds: readonly string[],
+  cellW: number,
+  cellH: number,
+): { maxGapPx: number; rotation: number } {
+  const members = new Set(memberIds)
+  const subset = placements.filter((piece) => members.has(piece.id))
+  const hit = scanIntraGroupGaps(subset, cellW, cellH)
+  const rotation = subset[0]?.rotation ?? 0
+  return { maxGapPx: hit?.maxGapPx ?? 0, rotation }
+}
+
 /**
  * Record the worst joined-neighbor gap on the resting board. Welcome and
  * merge snapshots always emit; ticks emit only when a hole is larger than
@@ -68,7 +82,7 @@ function scanIntraGroupGaps(
  */
 export function noteBoardGap(
   run: WorldRun,
-  source: 'welcome' | 'merge' | 'tick' | 'pose' | 'event',
+  source: 'welcome' | 'merge' | 'tick' | 'pose' | 'event' | 'release',
 ): void {
   const geo = run.builtRef.current
   const placements = run.restingRef.current

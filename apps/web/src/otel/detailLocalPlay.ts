@@ -78,9 +78,20 @@ export function fillLocalPlayDetails(
       put(1, `release send members=${num(a, 'memberCount') ?? '?'}`)
       put(
         2,
-        `tick=${str(a, 'lastWorldTickId') ?? '?'} boardRev=${str(a, 'lastBoardRev') ?? '?'}`,
+        `tick=${str(a, 'lastWorldTickId') ?? '?'} boardRev=${str(a, 'lastBoardRev') ?? '?'} rot=${str(a, 'rotation') ?? '?'}`,
       )
-      put(3, str(a, 'pendingMinBoardRev'))
+      put(
+        3,
+        `gap=${str(a, 'maxGapPx') ?? '?'} hole=${flag(a, 'hole')} mixed=${flag(a, 'mixedRotation')}`,
+      )
+      return true
+    case 'game_release_tick':
+      put(1, `release tick pending=${num(a, 'pendingPieces') ?? '?'}`)
+      put(
+        2,
+        `kept=${num(a, 'skippedRelayLocal') ?? '0'} stale=${num(a, 'skippedStaleRev') ?? '0'}`,
+      )
+      put(3, `boardRev=${str(a, 'boardRev') ?? '?'}`)
       return true
     default:
       return false

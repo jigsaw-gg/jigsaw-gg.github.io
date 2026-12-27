@@ -7,8 +7,9 @@ use crate::game::constants::MOTION_Q;
 use crate::game::rotation::turn_offset;
 use crate::game::sync_profile::SyncProfile;
 use crate::proto::game::v1::{
-    ClaimControl, ClientEnvelope, MergeGroups, MergeResult, PuzzleSetup, RotateHeld, StreamFrame,
-    TransportKind, client_envelope, server_envelope, stream_frame,
+    ClaimControl, ClientEnvelope, MergeGroups, MergeResult, PieceState, PuzzleSetup,
+    ReleaseControl, RotateHeld, StreamFrame, TransportKind, client_envelope, server_envelope,
+    stream_frame,
 };
 
 // 3 x 2 grid of 200 x 160 px cells.
@@ -104,6 +105,26 @@ pub(in crate::game::room) fn claim(st: &mut RoomState, player_id: &str, anchor: 
         piece_indices: vec![anchor],
         anchor_piece_index: anchor,
         client_claim_id: 1,
+    });
+    send(st, player_id, body);
+}
+
+pub(in crate::game::room) fn release(
+    st: &mut RoomState,
+    player_id: &str,
+    poses: Vec<(u32, i32, i32)>,
+) {
+    let body = client_envelope::Body::Release(ReleaseControl {
+        piece_indices: poses.iter().map(|(index, _, _)| *index).collect(),
+        final_poses: poses
+            .into_iter()
+            .map(|(piece_index, x_q, y_q)| PieceState {
+                piece_index,
+                x_q,
+                y_q,
+                ..Default::default()
+            })
+            .collect(),
     });
     send(st, player_id, body);
 }

@@ -1,6 +1,7 @@
 mod attach;
 mod helpers;
 mod merge;
+mod release;
 mod rotate;
 mod untangle;
 mod untangle_anim;

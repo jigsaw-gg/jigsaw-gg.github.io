@@ -12,6 +12,7 @@ import { placementsToFinalPoses } from '../applyTick.ts'
 import { packetToSample } from '../motionCodec.ts'
 import { noteDiagLocalRelease } from '../releasePoseDiag.ts'
 import { noteRelayLocalRelease } from '../relayBoardGuard.ts'
+import { releaseMemberGap } from './boardGap.ts'
 import { CURSOR_OTEL_MIN_MS } from './constants.ts'
 import { offerMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
@@ -95,6 +96,18 @@ export function bindLocalInput(run: WorldRun) {
             run.pieceRevByIndex.set(idx, prev + 1)
           }
         }
+        const gap = releaseMemberGap(
+          placements,
+          memberIds,
+          geo.cellW,
+          geo.cellH,
+        )
+        const snapPx = Math.max(geo.cellW, geo.cellH) * 0.05
+        const rotations = new Set(
+          memberIds
+            .map((id) => placements.find((piece) => piece.id === id)?.rotation)
+            .filter((rotation): rotation is number => rotation !== undefined),
+        )
         event('piece-logic', 'game_release_send', {
           [SESSION_ID_ATTR]: run.sessionId,
           memberCount: memberIds.length,
@@ -107,6 +120,11 @@ export function bindLocalInput(run: WorldRun) {
               ? Number(run.lastAppliedBoardRev)
               : undefined,
           pendingMinBoardRev,
+          maxGapPx: Math.round(gap.maxGapPx * 10) / 10,
+          snapPx: Math.round(snapPx * 10) / 10,
+          hole: gap.maxGapPx > snapPx,
+          rotation: gap.rotation,
+          mixedRotation: rotations.size > 1,
         })
         noteDiagLocalRelease({
           placements,

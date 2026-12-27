@@ -26,6 +26,32 @@ struct GapHit {
     connected_by_player_id: String,
 }
 
+/// Snap window used by `board_gap`, in motion quanta.
+pub(super) fn snap_gap_q(st: &RoomState) -> i32 {
+    let snap_px = st.cell_w.max(st.cell_h) * SNAP_FRACTION;
+    (snap_px * MOTION_Q as f32).round() as i32
+}
+
+/// Worst joined-neighbor gap among `groups` on `pieces`. Zero when none of
+/// those groups has a grid neighbor pair.
+pub(super) fn worst_gap_q_for_groups(
+    st: &RoomState,
+    groups: &std::collections::HashSet<u32>,
+    pieces: &[PieceState],
+) -> i32 {
+    if groups.is_empty() {
+        return 0;
+    }
+    let filtered: Vec<PieceState> = pieces
+        .iter()
+        .filter(|piece| groups.contains(&piece.group_id))
+        .cloned()
+        .collect();
+    scan_pieces(&filtered, st.cols, st.rows, st.cell_w, st.cell_h)
+        .map(|hit| hit.max_gap_q)
+        .unwrap_or(0)
+}
+
 /// Record the worst intra-group neighbor gap on the authoritative board.
 /// Attach, merge, release, rotate, and untangle always emit. Ticks emit only
 /// when a hole is larger than the snap window. Client telemetry opt-in is

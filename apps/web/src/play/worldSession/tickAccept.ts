@@ -148,6 +148,7 @@ export function acceptWorldTick(
     })
   }
 
+  const pendingRelease = run.relayBoardGuard.pendingLocalCommit.size
   const boardResult = applyTickBoard(
     current,
     tick,
@@ -198,6 +199,18 @@ export function acceptWorldTick(
     run.lastAppliedBoardRev = boardRev
   }
   noteBoardGap(run, 'tick')
+  if (pendingRelease > 0) {
+    event('piece-logic', 'game_release_tick', {
+      [SESSION_ID_ATTR]: run.sessionId,
+      tickId: Number(tid),
+      boardRev: Number(boardRev),
+      pendingPieces: pendingRelease,
+      skippedRelayLocal: boardResult.skippedRelayLocal,
+      skippedStaleRev: boardResult.skippedStaleRev,
+      pieceDeltaCount: tick.pieceDeltas.length,
+    })
+    noteBoardGap(run, 'release')
+  }
   if (run.remoteSync.profile === 'relay' && tick.pieceDeltas.length > 0) {
     reconcileRelayPendingCommits(
       tick.pieceDeltas,
