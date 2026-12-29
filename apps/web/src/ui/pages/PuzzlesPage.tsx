@@ -32,6 +32,7 @@ import {
   subscribePreparedTestPrefs,
   writePreparedSettings,
 } from '../../debug/preparedTest.ts'
+import { PuzzlePreview } from './PuzzlePreview.tsx'
 import { PuzzleSetupForm } from './PuzzleSetupForm.tsx'
 
 function initialPuzzleFormState(): {
@@ -276,15 +277,17 @@ export function PuzzlesPage() {
           }}
         />
         <div className="setup-preview">
-          <div className="setup-preview__frame">
-            {showPreview && (
-              <img
-                className="setup-preview__image"
-                src={previewSrc}
-                alt={text.imagePreview}
-              />
-            )}
-          </div>
+          {showPreview ? (
+            <PuzzlePreview
+              src={previewSrc}
+              alt={text.imagePreview}
+              imageSize={imageSize}
+              pieceCount={countOk ? count : null}
+              seed={seed}
+            />
+          ) : (
+            <div className="setup-preview__frame" />
+          )}
         </div>
       </div>
     </main>

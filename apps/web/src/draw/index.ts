@@ -14,3 +14,4 @@ export {
   drawRemotePointerArrow,
 } from './pointer.ts'
 export { drawPiece, turnedCanvasSize } from './piece.ts'
+export { paintPuzzleContours } from './puzzleContours.ts'

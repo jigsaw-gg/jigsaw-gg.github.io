@@ -446,6 +446,11 @@
   object-fit: contain;
 }
 
+.setup-preview__cuts {
+  position: absolute;
+  pointer-events: none;
+}
+
 @media (max-width: 720px) {
   .puzzles-intro,
   .setup-layout {
