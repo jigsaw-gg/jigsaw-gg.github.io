@@ -86,9 +86,22 @@ pub(super) fn tick_once(st: &mut RoomState) {
         broadcast_world(st, presence);
     }
 
+    let observer_timed_out: Vec<String> = st
+        .observers
+        .iter()
+        .filter(|(_, o)| o.out.is_some() && now.duration_since(o.last_seen) > HEARTBEAT_TIMEOUT)
+        .map(|(id, _)| id.clone())
+        .collect();
+    for oid in observer_timed_out {
+        if let Some(observer) = st.observers.get_mut(&oid) {
+            observer.out = None;
+        }
+        st.observers.remove(&oid);
+    }
+
     super::untangle_anim::sample(st);
 
-    if st.players.values().all(|p| p.out.is_none()) {
+    if !st.any_socket_open() {
         if st.empty_since.is_none() {
             st.empty_since = Some(Instant::now());
         }
@@ -110,20 +123,27 @@ pub(super) fn tick_once(st: &mut RoomState) {
     }
     let players_pose = collect_online_player_poses(st, server_now);
 
-    // Per-player ticks (resync flag may differ).
-    let player_ids: Vec<String> = st.players.keys().cloned().collect();
+    // Per-recipient ticks (resync flag may differ). Observers get the same
+    // board and player poses; they are not listed in Tick.players.
+    let player_ids = st.recipient_ids();
     for pid in player_ids {
         let resync = force_resync
             || st
                 .players
                 .get(&pid)
                 .map(|p| p.wants_resync)
+                .or_else(|| st.observers.get(&pid).map(|o| o.wants_resync))
                 .unwrap_or(false);
         if let Some(p) = st.players.get_mut(&pid) {
             if resync {
                 p.sync.forget_content_fingerprints();
             }
             p.wants_resync = false;
+        } else if let Some(observer) = st.observers.get_mut(&pid) {
+            if resync {
+                observer.sync.forget_content_fingerprints();
+            }
+            observer.wants_resync = false;
         }
         let piece_deltas = if resync {
             st.board.pieces.clone()
@@ -185,13 +205,13 @@ pub(super) fn maybe_push_pose_tick(st: &mut RoomState) {
 
 /// Pose-only tick so observers see cursor/held motion between board ticks.
 pub(super) fn broadcast_pose_tick(st: &mut RoomState) {
-    if st.world_silent() || st.poses_suppressed() || st.players.values().all(|p| p.out.is_none()) {
+    if st.world_silent() || st.poses_suppressed() || !st.any_socket_open() {
         return;
     }
     st.tick_id = st.tick_id.wrapping_add(1);
     let server_now = now_ms() as f64;
     let players_pose = collect_online_player_poses(st, server_now);
-    let player_ids: Vec<String> = st.players.keys().cloned().collect();
+    let player_ids = st.recipient_ids();
     for pid in player_ids {
         let tick = Tick {
             tick_id: st.tick_id,

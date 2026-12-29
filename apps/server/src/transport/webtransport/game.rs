@@ -20,7 +20,7 @@ pub(super) async fn handle_game_session(
     path: &str,
     network_glitch: NetworkGlitch,
 ) -> anyhow::Result<()> {
-    let (game_id, player_id) = parse_game_query(path);
+    let (game_id, player_id, observer) = parse_game_query(path);
     if game_id.is_empty() || player_id.is_empty() {
         anyhow::bail!("/game requires game_id and player_id query params");
     }
@@ -34,6 +34,7 @@ pub(super) async fn handle_game_session(
             "",
             true,
             GameTransportKind::Webtransport,
+            observer,
         )
         .await
         .map_err(|e| anyhow::anyhow!(e))?;
@@ -152,19 +153,21 @@ pub(super) async fn ingest_motion_datagram(
     }
 }
 
-fn parse_game_query(path: &str) -> (String, String) {
+fn parse_game_query(path: &str) -> (String, String, bool) {
     let mut game_id = String::new();
     let mut player_id = String::new();
+    let mut observer = false;
     if let Some((_, query)) = path.split_once('?') {
         for pair in query.split('&') {
             if let Some((k, v)) = pair.split_once('=') {
                 match k {
                     "game_id" if !v.is_empty() => game_id = v.to_string(),
                     "player_id" if !v.is_empty() => player_id = v.to_string(),
+                    "observer" => observer = v == "1" || v.eq_ignore_ascii_case("true"),
                     _ => {}
                 }
             }
         }
     }
-    (game_id, player_id)
+    (game_id, player_id, observer)
 }

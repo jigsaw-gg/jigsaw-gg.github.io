@@ -21,6 +21,12 @@ pub enum RoomCommand {
         out: PlayerOut,
         reply: oneshot::Sender<AttachResult>,
     },
+    /// Watch the board without joining as a player.
+    AttachObserver {
+        observer_id: String,
+        out: PlayerOut,
+        reply: oneshot::Sender<AttachResult>,
+    },
     Detach {
         player_id: String,
         explicit_leave: bool,
@@ -114,6 +120,23 @@ impl RoomHandle {
             .send(RoomCommand::Attach {
                 player_id,
                 display_name,
+                out,
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| "room closed".to_string())?;
+        reply_rx.await.map_err(|_| "room closed".to_string())
+    }
+
+    pub async fn attach_observer(
+        &self,
+        observer_id: String,
+        out: PlayerOut,
+    ) -> Result<AttachResult, String> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.cmd_tx
+            .send(RoomCommand::AttachObserver {
+                observer_id,
                 out,
                 reply: reply_tx,
             })

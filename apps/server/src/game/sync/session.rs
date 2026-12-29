@@ -17,6 +17,7 @@ pub async fn attach_play_session(
     display_name: &str,
     dual_bidi: bool,
     transport: TransportKind,
+    observer: bool,
 ) -> Result<
     (
         mpsc::UnboundedReceiver<StreamFrame>,
@@ -53,10 +54,14 @@ pub async fn attach_play_session(
             return Err("webtransport refused".into());
         }
     }
-    let (_, _, welcome) = store
-        .attach_player(game_id, player_id, display_name, out)
-        .await
-        .map_err(|e| e.message())?;
+    let attached = if observer {
+        store.attach_observer(game_id, player_id, out).await
+    } else {
+        store
+            .attach_player(game_id, player_id, display_name, out)
+            .await
+    };
+    let (_, _, welcome) = attached.map_err(|e| e.message())?;
     Ok((input_rx, world_rx, motion_rx, welcome, conn_id))
 }
 

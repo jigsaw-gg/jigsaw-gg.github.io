@@ -77,16 +77,14 @@ pub(super) fn send_pose_snapshot_to(st: &mut RoomState, player_id: &str) {
         time_ms: env.server_time_ms,
         body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
     };
-    if let Some(p) = st.players.get(player_id)
-        && let Some(out) = &p.out
-    {
+    if let Some(out) = st.recipient_out(player_id) {
         let _ = out.world_tx.send(frame);
     }
 }
 
 pub(super) fn broadcast_pose_snapshot(st: &mut RoomState) {
     let snap = pose_snapshot_payload(st);
-    let player_ids: Vec<String> = st.players.keys().cloned().collect();
+    let player_ids = st.recipient_ids();
     for pid in player_ids {
         let env = st.server_envelope(server_envelope::Body::PoseSnapshot(snap.clone()));
         let frame = StreamFrame {
@@ -95,9 +93,7 @@ pub(super) fn broadcast_pose_snapshot(st: &mut RoomState) {
             time_ms: env.server_time_ms,
             body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
         };
-        if let Some(p) = st.players.get(&pid)
-            && let Some(out) = &p.out
-        {
+        if let Some(out) = st.recipient_out(&pid) {
             let _ = out.world_tx.send(frame);
         }
     }
@@ -117,9 +113,7 @@ pub(super) fn reply_missing_updates(st: &mut RoomState, player_id: &str, req: Ge
         time_ms: env.server_time_ms,
         body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
     };
-    if let Some(p) = st.players.get(player_id)
-        && let Some(out) = &p.out
-    {
+    if let Some(out) = st.recipient_out(player_id) {
         let _ = out.world_tx.send(frame);
     }
 }
@@ -134,20 +128,33 @@ fn missing_pose_reply(
         return Err("too many missing packets".into());
     }
     let (stale, head) = {
-        let Some(player) = st.players.get(player_id) else {
+        if let Some(player) = st.players.get(player_id) {
+            if player.out.is_none() {
+                return Err("player not attached".into());
+            }
+            (
+                player.sync.stale_player_ids(
+                    req.earliest_uninterrupted_packet,
+                    req.latest_received_packet,
+                    &req.missing_packets,
+                ),
+                player.sync.last_sent(),
+            )
+        } else if let Some(observer) = st.observers.get(player_id) {
+            if observer.out.is_none() {
+                return Err("observer not attached".into());
+            }
+            (
+                observer.sync.stale_player_ids(
+                    req.earliest_uninterrupted_packet,
+                    req.latest_received_packet,
+                    &req.missing_packets,
+                ),
+                observer.sync.last_sent(),
+            )
+        } else {
             return Err("player not in room".into());
-        };
-        if player.out.is_none() {
-            return Err("player not attached".into());
         }
-        (
-            player.sync.stale_player_ids(
-                req.earliest_uninterrupted_packet,
-                req.latest_received_packet,
-                &req.missing_packets,
-            ),
-            player.sync.last_sent(),
-        )
     };
     let players = collect_online_player_poses(st, now_ms() as f64)
         .into_iter()

@@ -63,19 +63,17 @@ fn emit_pose_packets(
     poses: &[PlayerPose],
     allow_empty: bool,
 ) {
-    let Some(player) = st.players.get_mut(player_id) else {
+    let Some(sync) = st.recipient_sync_mut(player_id) else {
         return;
     };
-    let packets = player.sync.packets_from(poses, allow_empty);
+    let packets = sync.packets_from(poses, allow_empty);
     for (packet_id, players) in packets {
         send_pose_datagram(tx, tick_id, board_rev, packet_id, players);
     }
 }
 
 pub(super) fn motion_tx(st: &RoomState, player_id: &str) -> Option<mpsc::UnboundedSender<Bytes>> {
-    st.players
-        .get(player_id)
-        .and_then(|p| p.out.as_ref())
+    st.recipient_out(player_id)
         .and_then(|out| out.motion_tx.clone())
 }
 
@@ -87,9 +85,7 @@ pub(super) fn send_world_tick(st: &mut RoomState, player_id: &str, tick: Tick) {
         time_ms: env.server_time_ms,
         body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
     };
-    if let Some(p) = st.players.get(player_id)
-        && let Some(out) = &p.out
-    {
+    if let Some(out) = st.recipient_out(player_id) {
         let _ = out.world_tx.send(frame);
     }
 }
@@ -133,6 +129,11 @@ pub(super) fn broadcast_world(st: &RoomState, frame: StreamFrame) {
             let _ = out.world_tx.send(frame.clone());
         }
     }
+    for o in st.observers.values() {
+        if let Some(out) = &o.out {
+            let _ = out.world_tx.send(frame.clone());
+        }
+    }
 }
 
 pub(super) fn broadcast_input(st: &RoomState, env: ServerEnvelope) {
@@ -147,6 +148,11 @@ pub(super) fn broadcast_input(st: &RoomState, env: ServerEnvelope) {
             let _ = out.input_tx.send(frame.clone());
         }
     }
+    for o in st.observers.values() {
+        if let Some(out) = &o.out {
+            let _ = out.input_tx.send(frame.clone());
+        }
+    }
 }
 
 pub(super) fn send_input_to(st: &RoomState, player_id: &str, env: ServerEnvelope) {
@@ -156,9 +162,7 @@ pub(super) fn send_input_to(st: &RoomState, player_id: &str, env: ServerEnvelope
         time_ms: env.server_time_ms,
         body: Some(crate::proto::game::v1::stream_frame::Body::Server(env)),
     };
-    if let Some(p) = st.players.get(player_id)
-        && let Some(out) = &p.out
-    {
+    if let Some(out) = st.recipient_out(player_id) {
         let _ = out.input_tx.send(frame);
     }
 }

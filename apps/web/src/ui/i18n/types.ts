@@ -123,6 +123,9 @@ export interface Messages {
     joinTitle: string
     joinLede: string
     join: string
+    shareTitle: string
+    shareLede: string
+    shareClose: string
     sessionTitle: string
     sourcePeer: string
     sourceServer: string

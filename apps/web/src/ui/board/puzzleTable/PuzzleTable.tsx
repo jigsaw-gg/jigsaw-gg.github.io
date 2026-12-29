@@ -209,7 +209,10 @@ export function PuzzleTable({
     .join(' ')
 
   return (
-    <div className={active ? 'play-mode' : 'play-mode play-mode--inactive'}>
+    <div
+      className={active ? 'play-mode' : 'play-mode play-mode--inactive'}
+      inert={!active}
+    >
       <div
         ref={viewportRef}
         className={viewportClass}

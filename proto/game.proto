@@ -60,6 +60,7 @@ service GameSession {
   // Enter (or create) the live room for an existing game_id.
   // Returns authoritative setup + PlayEndpoints for the UDP play session.
   // Does not create the durable definition — call CreateGame first.
+  // observer=true watches the board without joining as a player.
   rpc JoinGame(JoinGameRequest) returns (JoinGameResponse);
 
   // Explicit leave. Heartbeat timeout also removes the player.
@@ -326,8 +327,16 @@ message JoinGameRequest {
   string player_id = 2;
   // Shown to other players. The room keeps the last non-empty name for this
   // player_id, so a play attach with an empty name still uses it.
+  // Ignored when observer is true.
   string display_name = 3;
   TransportPreference preferred_transport = 4;
+  // Watch the live board without joining as a player. The observer is omitted
+  // from players, presence, and pose fanout. PlayEndpoints include observer=1.
+  // Heartbeat, telemetry, resync, missing-updates, and pace are accepted;
+  // cursor, claim, hold, merge, rotate, rename, and untangle input is ignored.
+  // Call JoinGame again with observer unset and a display_name to become a
+  // player, then open the new PlayEndpoints (without observer=1).
+  bool observer = 5;
 }
 
 message JoinGameResponse {
@@ -348,6 +357,8 @@ message JoinGameResponse {
   // Player who called CreateGame. That player has veto on untangle votes and
   // may change UntangleVoteConfig.
   string creator_player_id = 12;
+  // True when this JoinGame attached as an observer.
+  bool observer = 13;
 }
 
 // Play dial targets after JoinGame.
@@ -367,8 +378,11 @@ message JoinGameResponse {
 // WebSocket is the fallback pipe on the client's WS base.
 message PlayEndpoints {
   // Path + query for WebTransport, e.g. /game?game_id=…&player_id=…
+  // Observer joins add observer=1. The play attach then receives ticks
+  // without becoming a player.
   string webtransport_path = 1;
   // Path + query for WebSocket fallback, e.g. /game?game_id=…&player_id=…
+  // Observer joins add observer=1.
   string websocket_path = 2;
 }
 

@@ -85,7 +85,7 @@ OpenObserve with **server** credentials
 `OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`). Direct browser → OpenObserve export
 is gone, so the published bundle never carries ingest credentials.
 
-The join form, session lobby, and play-page settings each have a
+The creator share modal, guest join modal, and play-page settings each have a
 **Send telemetry** checkbox. Local / worktree sessions start checked.
 Production / GitHub Pages starts unchecked. Checking the box flushes the
 buffered spans once a play session is connected.

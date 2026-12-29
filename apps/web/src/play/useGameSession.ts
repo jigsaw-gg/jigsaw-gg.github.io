@@ -63,7 +63,7 @@ function clearLocalGameCaches(sessionId: string): void {
 
 export function useGameSession(
   sessionId: string,
-  player: { id: string; name: string },
+  player: { id: string; name: string; observer: boolean },
 ): GameSessionState {
   const [setup, setSetup] = useState<PuzzleSetup | null>(null)
   const [phase, setPhase] = useState<SessionPhase>('connecting')
@@ -141,9 +141,10 @@ export function useGameSession(
         const result = await joinGame({
           gameId: sessionId,
           playerId: player.id,
-          displayName: player.name,
+          displayName: player.observer ? '' : player.name,
           // TRANSPORT_PREFERENCE_WEBSOCKET=2, AUTO=3
           preferredTransport: isWebTransportEnabled() ? 3 : 2,
+          observer: player.observer,
         })
         if (cancelled) return
         writeSession(sessionId, result.setup)
@@ -208,26 +209,39 @@ export function useGameSession(
 
     return () => {
       cancelled = true
+    }
+  }, [sessionId, player.id, player.name, player.observer, applyPresence])
+
+  useEffect(() => {
+    return () => {
       void leaveGame(sessionId, player.id)
     }
-  }, [sessionId, player.id, player.name, applyPresence])
+  }, [sessionId, player.id])
 
-  const players = useMemo<SessionPlayer[]>(
-    () => [
+  const players = useMemo<SessionPlayer[]>(() => {
+    const others = peers.map((peer) => ({
+      ...peer,
+      self: false,
+      connections: connectionCounts.get(peer.id) ?? 0,
+    }))
+    if (player.observer) return others
+    return [
       {
         id: player.id,
         name: selfPresenceName || player.name,
         self: true,
         connections: connectionCounts.get(player.id) ?? 0,
       },
-      ...peers.map((peer) => ({
-        ...peer,
-        self: false,
-        connections: connectionCounts.get(peer.id) ?? 0,
-      })),
-    ],
-    [player.id, player.name, selfPresenceName, peers, connectionCounts],
-  )
+      ...others,
+    ]
+  }, [
+    player.id,
+    player.name,
+    player.observer,
+    selfPresenceName,
+    peers,
+    connectionCounts,
+  ])
 
   return {
     setup,

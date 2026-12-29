@@ -50,6 +50,7 @@ async fn save_round_trip_restores_groups_and_positions() {
         player_id: "p1".into(),
         display_name: "P1".into(),
         preferred_transport: TransportPreference::Websocket as i32,
+        observer: false,
     };
     let joined = store.join_game(join).await.unwrap();
     let live = joined.board.unwrap();
@@ -73,6 +74,7 @@ async fn save_round_trip_restores_groups_and_positions() {
             player_id: "p2".into(),
             display_name: "P2".into(),
             preferred_transport: TransportPreference::Websocket as i32,
+            observer: false,
         })
         .await
         .unwrap()
@@ -103,6 +105,7 @@ async fn save_rejects_a_player_who_has_not_joined() {
             player_id: "p1".into(),
             display_name: "P1".into(),
             preferred_transport: 0,
+            observer: false,
         })
         .await
         .unwrap();
@@ -131,4 +134,38 @@ async fn create_rejects_a_save_whose_setup_disagrees() {
         visual_scenario: 0,
     });
     assert!(matches!(err, Err(StoreError::Invalid(_))));
+}
+
+#[tokio::test]
+async fn observer_join_is_omitted_from_the_player_list() {
+    let store = GameStore::new(100, crate::game::sync_profile::SyncProfile::Repaired, true);
+    let created = store.create_game(request(false)).unwrap();
+    store
+        .join_game(JoinGameRequest {
+            game_id: created.game_id.clone(),
+            player_id: "p1".into(),
+            display_name: "P1".into(),
+            preferred_transport: 0,
+            observer: false,
+        })
+        .await
+        .unwrap();
+    let watched = store
+        .join_game(JoinGameRequest {
+            game_id: created.game_id.clone(),
+            player_id: "watch".into(),
+            display_name: String::new(),
+            preferred_transport: 0,
+            observer: true,
+        })
+        .await
+        .unwrap();
+    assert!(watched.observer);
+    assert_eq!(watched.players.len(), 1);
+    assert_eq!(watched.players[0].player_id, "p1");
+    assert!(watched.play.unwrap().websocket_path.contains("observer=1"));
+    assert!(matches!(
+        store.save_game(&created.game_id, "watch").await,
+        Err(StoreError::Invalid(_))
+    ));
 }

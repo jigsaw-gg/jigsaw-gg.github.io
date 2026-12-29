@@ -16,6 +16,7 @@ pub async fn handle_websocket_game(
     store: GameStore,
     game_id: String,
     player_id: String,
+    observer: bool,
     network_glitch: NetworkGlitch,
 ) {
     let span = otel::game_session_span("WebSocket.Play", &game_id, &player_id);
@@ -28,6 +29,7 @@ pub async fn handle_websocket_game(
             "",
             false,
             TransportKind::Websocket,
+            observer,
         )
         .await
         {

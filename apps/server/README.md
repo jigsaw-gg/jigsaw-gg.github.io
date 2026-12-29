@@ -150,6 +150,7 @@ JoinGame returns **path + query only** (`webtransportPath` / `websocketPath`); t
 
 - WebTransport `/game?game_id=…&player_id=…` — two reliable QUIC bidi streams (input + world) plus numbered `PoseFanout` datagrams for live poses. A hole is repaired with `GetMissingUpdates` on the reliable world stream (current poses of players still stale, not a replay). WebSocket carries that same request on its play socket.
 - WebSocket `/game?game_id=…&player_id=…` — single multiplexed pipe (cursor and held motion stay on that socket)
+- Observer JoinGame (`observer: true`) returns the same paths with `observer=1`. That attach receives ticks and presence, stays off the player list, and the server ignores pointer and board input until a later JoinGame as a player.
 
 Games live in process memory with a **24h inactivity TTL**.
 

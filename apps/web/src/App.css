@@ -1121,7 +1121,40 @@ textarea.gamepad-focused,
 }
 
 .play-mode--inactive {
-  display: none;
+  pointer-events: none;
+}
+
+.play-entry {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--board-limit) 45%, transparent);
+}
+
+.play-entry__panel {
+  width: min(28rem, 100%);
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+}
+
+.play-entry__panel h2 {
+  margin: 0;
+}
+
+.play-entry-status {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 4.5rem;
+  transform: translateX(-50%);
 }
 
 .play-link-stall {

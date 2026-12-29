@@ -16,6 +16,10 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
     let _guard = otel::input_span("client_envelope").entered();
     otel::record_room_actor(&st.game_id, player_id);
 
+    if !st.players.contains_key(player_id) {
+        apply_observer_input(st, player_id, envelope);
+        return;
+    }
     let Some(player) = st.players.get_mut(player_id) else {
         return;
     };
@@ -129,5 +133,50 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         client_envelope::Body::Telemetry(batch) => {
             otel::forward_client_otlp(player_id, &st.game_id, batch.otlp_protobuf);
         }
+    }
+}
+
+fn apply_observer_input(st: &mut RoomState, observer_id: &str, envelope: ClientEnvelope) {
+    let Some(observer) = st.observers.get_mut(observer_id) else {
+        return;
+    };
+    if envelope.seq != 0 && envelope.seq <= observer.last_seq {
+        debug!(%observer_id, seq = envelope.seq, "drop old/dup observer seq");
+        return;
+    }
+    if envelope.seq != 0 {
+        observer.last_seq = envelope.seq;
+    }
+    observer.last_seen = Instant::now();
+
+    let Some(body) = envelope.body else {
+        return;
+    };
+    match body {
+        client_envelope::Body::Heartbeat(hb) => {
+            let ack = st.server_envelope(server_envelope::Body::HeartbeatAck(HeartbeatAck {
+                nonce: hb.nonce,
+                server_time_ms: now_ms(),
+            }));
+            send_input_to(st, observer_id, ack);
+        }
+        client_envelope::Body::Resync(_) => {
+            if let Some(observer) = st.observers.get_mut(observer_id) {
+                observer.wants_resync = true;
+            }
+            if !st.world_silent() {
+                send_pose_snapshot_to(st, observer_id);
+            }
+        }
+        client_envelope::Body::Pace(_) => {}
+        client_envelope::Body::MissingUpdates(req) => {
+            if !st.world_silent() {
+                reply_missing_updates(st, observer_id, req);
+            }
+        }
+        client_envelope::Body::Telemetry(batch) => {
+            otel::forward_client_otlp(observer_id, &st.game_id, batch.otlp_protobuf);
+        }
+        _ => {}
     }
 }

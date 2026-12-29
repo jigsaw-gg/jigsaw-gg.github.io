@@ -9,7 +9,7 @@ import {
 export function usePlaySessionChrome(
   playing: boolean,
   playRef: RefObject<HTMLButtonElement | null>,
-  setPlaying: (playing: boolean) => void,
+  onLeave: () => void,
 ): void {
   useEffect(() => {
     if (!playing) return
@@ -34,7 +34,7 @@ export function usePlaySessionChrome(
         setImmersive(false)
         return
       }
-      setPlaying(false)
+      onLeave()
       window.requestAnimationFrame(() => playRef.current?.focus())
     }
     const onTouchStart = (event: TouchEvent) => {
@@ -67,7 +67,7 @@ export function usePlaySessionChrome(
       window.removeEventListener('touchend', onTouchEnd, edgeListener)
       window.removeEventListener('touchcancel', onTouchEnd, edgeListener)
     }
-  }, [playing, playRef, setPlaying])
+  }, [playing, playRef, onLeave])
 }
 
 /** Safari and Chrome start a history swipe in this strip at the screen edge. */

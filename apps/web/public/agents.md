@@ -28,7 +28,7 @@ An interactive online jigsaw puzzle. Users cut an image into pieces, invite othe
 ## How to help a user
 
 - To **start**: send them to https://jigsaw-gg.github.io/ and have them pick an image and piece count, then Start.
-- To **join**: they need a session id (from an invite). Open `https://jigsaw-gg.github.io/play/?id=<id>`.
+- To **join**: they need a session id (from an invite). Open `https://jigsaw-gg.github.io/play/?id=<id>`. The live board appears immediately; guests watch as observers until they pick a display name and Join.
 - There is **no login**; identity is a display name stored in the browser.
 - Multiplayer needs the game server reachable from the client; if join fails, check `/network` and that the invite is still live (server TTL).
 

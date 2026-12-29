@@ -47,6 +47,55 @@ fn empty_attach_uses_the_creator_name_from_create() {
 }
 
 #[test]
+fn observer_attach_stays_off_the_player_list_and_ignores_cursor() {
+    let mut st = room(false);
+    let _player = super::attach(&mut st, "p1");
+
+    let (input_tx, _input_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (world_tx, mut world_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (reply, _reply_rx) = tokio::sync::oneshot::channel();
+    super::handle_command(
+        &mut st,
+        super::RoomCommand::AttachObserver {
+            observer_id: "watch".into(),
+            out: super::PlayerOut {
+                conn_id: 1,
+                input_tx,
+                world_tx,
+                motion_tx: None,
+                dual_bidi: true,
+                transport: crate::proto::game::v1::TransportKind::Websocket,
+            },
+            reply,
+        },
+    );
+    assert!(!st.players.contains_key("watch"));
+    assert!(st.observers.contains_key("watch"));
+    assert_eq!(st.snapshot_players().len(), 1);
+
+    super::super::input::apply_client_input(
+        &mut st,
+        "watch",
+        crate::proto::game::v1::ClientEnvelope {
+            seq: 1,
+            body: Some(client_envelope::Body::Cursor(
+                crate::proto::game::v1::CursorUpdate {
+                    motion: Some(crate::proto::game::v1::MotionSample {
+                        x_q: 10,
+                        y_q: 10,
+                        ..Default::default()
+                    }),
+                },
+            )),
+            ..Default::default()
+        },
+    );
+    assert!(!st.players.contains_key("watch"));
+    assert!(st.observers["watch"].out.is_some());
+    let _ = world_rx.try_recv();
+}
+
+#[test]
 fn empty_attach_keeps_a_join_name_after_leave() {
     let mut st = room(false);
     let (register_reply, _register_rx) = tokio::sync::oneshot::channel();

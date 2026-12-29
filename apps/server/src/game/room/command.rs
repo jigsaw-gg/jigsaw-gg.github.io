@@ -116,6 +116,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             entry.out = Some(out);
             entry.wants_resync = true;
             entry.sync = RecipientSync::default();
+            st.observers.remove(&player_id);
 
             let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
                 player_id: player_id.clone(),
@@ -159,11 +160,84 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 players: st.snapshot_players(),
             });
         }
+        RoomCommand::AttachObserver {
+            observer_id,
+            out,
+            reply,
+        } => {
+            st.empty_since = None;
+            let dual = out.dual_bidi;
+            let transport = out.transport;
+            let conn_id = out.conn_id;
+            st.observers.insert(
+                observer_id.clone(),
+                super::ObserverRuntime {
+                    last_seen: Instant::now(),
+                    last_seq: 0,
+                    out: Some(out),
+                    conn_id,
+                    wants_resync: true,
+                    sync: RecipientSync::default(),
+                },
+            );
+
+            let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
+                player_id: observer_id.clone(),
+                board: Some(st.welcome_board()),
+                players: st.snapshot_players(),
+                holdings: st.holdings_proto(),
+                tick_hz: if st.sync_profile == SyncProfile::Relay {
+                    RELAY_TICK_HZ
+                } else {
+                    TICK_HZ
+                },
+                heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
+                dual_bidi_streams: dual,
+                transport: transport as i32,
+                presentation_delay_ms: if st.sync_profile == SyncProfile::Relay {
+                    0
+                } else {
+                    st.presentation_delay_ms
+                },
+                sync_profile: st.sync_profile.to_proto() as i32,
+                creator_player_id: st.creator_player_id.clone(),
+                untangle_vote_config: Some(st.untangle_config),
+                untangle_vote: Some(super::untangle_vote::vote_update(st)),
+            }));
+            let welcome = StreamFrame {
+                stream: StreamKind::World as i32,
+                seq: welcome_body.seq,
+                time_ms: welcome_body.server_time_ms,
+                body: Some(crate::proto::game::v1::stream_frame::Body::Server(
+                    welcome_body,
+                )),
+            };
+
+            let _ = reply.send(AttachResult {
+                welcome,
+                board: st.board.clone(),
+                players: st.snapshot_players(),
+            });
+        }
         RoomCommand::Detach {
             player_id,
             explicit_leave,
             conn_id,
         } => {
+            if st.observers.contains_key(&player_id) && !st.players.contains_key(&player_id) {
+                let stale = !explicit_leave
+                    && st
+                        .observers
+                        .get(&player_id)
+                        .is_some_and(|o| o.conn_id != conn_id);
+                if !stale {
+                    st.observers.remove(&player_id);
+                    if !st.any_socket_open() {
+                        st.empty_since = Some(Instant::now());
+                    }
+                }
+                return;
+            }
             let stale = !explicit_leave
                 && st
                     .players
@@ -186,7 +260,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 };
                 let presence = build_presence_frame(st, removed);
                 broadcast_world(st, presence);
-                if st.players.values().all(|p| !p.online || p.out.is_none()) {
+                if !st.any_socket_open() {
                     st.empty_since = Some(Instant::now());
                 }
             }

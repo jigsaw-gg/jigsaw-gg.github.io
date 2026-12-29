@@ -86,6 +86,16 @@ struct PlayerRuntime {
     sync: RecipientSync,
 }
 
+/// Passive watcher. Receives ticks and presence; not listed as a player.
+struct ObserverRuntime {
+    last_seen: Instant,
+    last_seq: u64,
+    out: Option<PlayerOut>,
+    conn_id: u64,
+    wants_resync: bool,
+    sync: RecipientSync,
+}
+
 pub struct RoomState {
     pub game_id: String,
     setup: PuzzleSetup,
@@ -96,6 +106,7 @@ pub struct RoomState {
     pub board: BoardSnapshot,
     holdings: HashMap<u32, Hold>,
     players: HashMap<String, PlayerRuntime>,
+    observers: HashMap<String, ObserverRuntime>,
     /// Last non-empty display name for each player id. Survives an explicit
     /// leave so a play attach that races the next JoinGame still has the name.
     known_display_names: HashMap<String, String>,
@@ -161,6 +172,7 @@ impl RoomState {
             board,
             holdings: HashMap::new(),
             players: HashMap::new(),
+            observers: HashMap::new(),
             known_display_names: HashMap::new(),
             tick_id: 0,
             server_seq: 0,
@@ -272,6 +284,31 @@ impl RoomState {
 
     pub fn has_player(&self, player_id: &str) -> bool {
         self.players.contains_key(player_id)
+    }
+
+    pub(super) fn recipient_out(&self, id: &str) -> Option<&PlayerOut> {
+        self.players
+            .get(id)
+            .and_then(|p| p.out.as_ref())
+            .or_else(|| self.observers.get(id).and_then(|o| o.out.as_ref()))
+    }
+
+    pub(super) fn recipient_sync_mut(&mut self, id: &str) -> Option<&mut RecipientSync> {
+        if self.players.contains_key(id) {
+            return self.players.get_mut(id).map(|p| &mut p.sync);
+        }
+        self.observers.get_mut(id).map(|o| &mut o.sync)
+    }
+
+    pub(super) fn recipient_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.players.keys().cloned().collect();
+        ids.extend(self.observers.keys().cloned());
+        ids
+    }
+
+    pub(super) fn any_socket_open(&self) -> bool {
+        self.players.values().any(|p| p.out.is_some())
+            || self.observers.values().any(|o| o.out.is_some())
     }
 
     /// Resting board only. In-progress grabs stay on the hold trajectory and

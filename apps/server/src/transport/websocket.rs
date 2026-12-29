@@ -42,6 +42,8 @@ pub struct GameWsQuery {
     pub game_id: Option<String>,
     #[serde(default)]
     pub player_id: Option<String>,
+    #[serde(default)]
+    pub observer: Option<String>,
 }
 
 pub fn router(state: HttpState) -> Router {
@@ -80,6 +82,7 @@ async fn game_ws_upgrade(
     ws.on_upgrade(move |socket| async move {
         let game_id = query.game_id.unwrap_or_default();
         let player_id = query.player_id.unwrap_or_default();
+        let observer = matches!(query.observer.as_deref(), Some("1") | Some("true"));
         if game_id.is_empty() || player_id.is_empty() {
             warn!("ws /game missing game_id or player_id");
             return;
@@ -89,6 +92,7 @@ async fn game_ws_upgrade(
             state.games.clone(),
             game_id,
             player_id,
+            observer,
             state.network_glitch.clone(),
         )
         .await;

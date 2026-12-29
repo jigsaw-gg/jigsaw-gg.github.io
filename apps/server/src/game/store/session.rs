@@ -56,14 +56,20 @@ impl GameStore {
             creator_player_id.clone(),
             creator_display_name,
         );
-        room.register_player(req.player_id.clone(), req.display_name.clone())
-            .await
-            .map_err(StoreError::Invalid)?;
+        if !req.observer {
+            room.register_player(req.player_id.clone(), req.display_name.clone())
+                .await
+                .map_err(StoreError::Invalid)?;
+        }
         let board = room.board_snapshot().await;
         let players = room.player_infos().await;
 
-        let (negotiated, play) =
-            self.play_endpoints(&req.game_id, &req.player_id, req.preferred_transport);
+        let (negotiated, play) = self.play_endpoints(
+            &req.game_id,
+            &req.player_id,
+            req.preferred_transport,
+            req.observer,
+        );
 
         Ok(JoinGameResponse {
             game_id: req.game_id,
@@ -78,6 +84,7 @@ impl GameStore {
             play: Some(play),
             negotiated_transport: negotiated as i32,
             creator_player_id,
+            observer: req.observer,
         })
     }
 
@@ -164,6 +171,41 @@ impl GameStore {
         ),
         StoreError,
     > {
+        self.attach_play(game_id, player_id, display_name, out, false)
+            .await
+    }
+
+    pub async fn attach_observer(
+        &self,
+        game_id: &str,
+        observer_id: &str,
+        out: PlayerOut,
+    ) -> Result<
+        (
+            BoardSnapshot,
+            Vec<PlayerInfo>,
+            crate::proto::game::v1::StreamFrame,
+        ),
+        StoreError,
+    > {
+        self.attach_play(game_id, observer_id, "", out, true).await
+    }
+
+    async fn attach_play(
+        &self,
+        game_id: &str,
+        player_id: &str,
+        display_name: &str,
+        out: PlayerOut,
+        observer: bool,
+    ) -> Result<
+        (
+            BoardSnapshot,
+            Vec<PlayerInfo>,
+            crate::proto::game::v1::StreamFrame,
+        ),
+        StoreError,
+    > {
         let def = self
             .inner
             .definitions
@@ -192,10 +234,15 @@ impl GameStore {
             creator_player_id,
             creator_display_name,
         );
-        let attached = room
-            .attach(player_id.to_string(), display_name.to_string(), out)
-            .await
-            .map_err(StoreError::Invalid)?;
+        let attached = if observer {
+            room.attach_observer(player_id.to_string(), out)
+                .await
+                .map_err(StoreError::Invalid)?
+        } else {
+            room.attach(player_id.to_string(), display_name.to_string(), out)
+                .await
+                .map_err(StoreError::Invalid)?
+        };
         Ok((attached.board, attached.players, attached.welcome))
     }
 
@@ -204,13 +251,17 @@ impl GameStore {
         game_id: &str,
         player_id: &str,
         preferred: i32,
+        observer: bool,
     ) -> (TransportKind, PlayEndpoints) {
         // Path + query only — client owns scheme/host/port for WT and WS bases.
-        let path = format!(
+        let mut path = format!(
             "/game?game_id={}&player_id={}",
             urlencoding_lite(game_id),
             urlencoding_lite(player_id),
         );
+        if observer {
+            path.push_str("&observer=1");
+        }
 
         let negotiated = match TransportPreference::try_from(preferred).unwrap_or_default() {
             TransportPreference::Websocket => TransportKind::Websocket,

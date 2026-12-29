@@ -130,6 +130,9 @@ export const en: Messages = {
     joinLede:
       'Choose the name other players will see before entering this session.',
     join: 'Join',
+    shareTitle: 'Invite players',
+    shareLede: 'Share a browser link or a Telegram Mini App invite.',
+    shareClose: 'Close',
     sessionTitle: 'Puzzle session',
     sourcePeer:
       'Setup arrived from a connected player and is saved in this browser.',

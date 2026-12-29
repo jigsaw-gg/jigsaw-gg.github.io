@@ -8,6 +8,9 @@ export const esPlay: Messages['play'] = {
   joinLede:
     'Elige el nombre que verán los demás jugadores antes de entrar en esta sesión.',
   join: 'Unirse',
+  shareTitle: 'Invitar jugadores',
+  shareLede: 'Comparte un enlace del navegador o una invitación de Telegram Mini App.',
+  shareClose: 'Cerrar',
   sessionTitle: 'Sesión de puzle',
   sourcePeer:
     'La configuración llegó de un jugador conectado y se guardó en este navegador.',

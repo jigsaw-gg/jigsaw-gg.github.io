@@ -78,6 +78,7 @@ export async function joinGame(input: {
   playerId: string
   displayName: string
   preferredTransport?: number
+  observer?: boolean
 }): Promise<JoinGameResult> {
   return withSpan(
     'networking',
@@ -99,12 +100,14 @@ export async function joinGame(input: {
         play?: RawPlayEndpoints
         negotiatedTransport?: number
         creatorPlayerId?: string
+        observer?: boolean
       }>('/v1/game/join', {
         gameId: input.gameId,
         playerId: input.playerId,
         displayName: input.displayName,
         // TRANSPORT_PREFERENCE_AUTO
         preferredTransport: input.preferredTransport ?? 3,
+        observer: input.observer === true,
       })
       const play = resolvePlayEndpoints(raw.play)
       const result: JoinGameResult = {
@@ -119,6 +122,7 @@ export async function joinGame(input: {
         play,
         negotiatedTransport: Number(raw.negotiatedTransport ?? 0),
         creatorPlayerId: raw.creatorPlayerId ?? '',
+        observer: Boolean(raw.observer),
       }
       span.setAttributes({
         cols: result.cols,
