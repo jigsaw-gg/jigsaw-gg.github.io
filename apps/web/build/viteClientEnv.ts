@@ -36,7 +36,7 @@ export type OtelEnv = {
 }
 
 /**
- * Browser span categories. OpenObserve credentials stay on the game server;
+ * Browser span categories. OTLP export stays on the game server;
  * the client never receives an OTLP URL. Production inlines an empty
  * `enabledFor`, which enables every category after opt-in.
  */

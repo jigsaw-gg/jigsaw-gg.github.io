@@ -1236,7 +1236,7 @@ export const ClientEnvelopeSchema: GenMessage<ClientEnvelope> =
 
 /**
  * Browser OTLP/protobuf ExportTraceServiceRequest bytes. The play server
- * forwards the payload to its OTLP HTTP endpoint with server credentials.
+ * forwards the payload to its OTLP HTTP endpoint.
  * Empty payloads and batches larger than 512 KiB are dropped. The room
  * does not inspect span contents.
  *

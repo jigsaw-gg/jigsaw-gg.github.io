@@ -1,4 +1,4 @@
-//! Optional OpenObserve / OTLP HTTP tracing (gated by `OTEL_EXPORTER_OTLP_HTTP_ENDPOINT`).
+//! Optional OpenObserve / OTLP HTTP tracing (gated by `OTLP_HTTP_ENDPOINT`).
 //!
 //! Category reporting is controlled by `OTEL_ENABLED_FOR` (semicolon-separated allowlist),
 //! e.g. `bootstrap;networking;piece-logic;input`.

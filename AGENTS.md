@@ -79,11 +79,10 @@ The browser SDK collects spans in every build. Finished spans stay in a
 20-second buffer. After the player opts in, the client batches OTLP protobuf
 on the reliable play input stream (WebTransport input bidi or the WebSocket
 play socket — never datagrams). The game server forwards those batches to
-OpenObserve with **server** credentials
-(`OTEL_EXPORTER_OTLP_HTTP_ENDPOINT`, Basic auth from
-`OTEL_OTEL_EXPORTER_OTLP_{USERNAME,PASSWORD}`, org in the `/api/<org>` path via
-`OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION`). Direct browser → OpenObserve export
-is gone, so the published bundle never carries ingest credentials.
+the OTLP collector at `OTLP_HTTP_ENDPOINT` (`OTLP_GRPC_ENDPOINT` is the
+matching gRPC origin). Auth and organisation live on that proxy. Direct
+browser → OpenObserve export is gone, so the published bundle never carries
+ingest credentials.
 
 The creator share modal, guest join modal, and play-page settings each have a
 **Send telemetry** checkbox. Local / worktree sessions start checked.

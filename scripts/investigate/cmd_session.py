@@ -66,7 +66,7 @@ def cmd_session(args: argparse.Namespace) -> None:
             print("  (none in OpenObserve for this session id)")
             print(
                 "  Common causes: server not exporting (restart after build); "
-                "OTEL_EXPORTER_OTLP_HTTP_ENDPOINT unset; "
+                "OTLP_HTTP_ENDPOINT unset; "
                 "server OTEL_ENABLED_FOR=all was previously ignored (fixed — use "
                 "bootstrap;networking;piece-logic;input or all).\n"
             )

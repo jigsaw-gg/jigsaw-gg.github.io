@@ -2,7 +2,7 @@
 """
 Pull jigsaw-gg client/server spans from local OpenObserve and analyze sync issues.
 
-Uses repo-root .env (OTEL_EXPORTER_OTLP_HTTP_ENDPOINT + OTLP basic auth vars).
+Uses repo-root .env (`OTLP_HTTP_ENDPOINT`).
 
 OpenObserve SQL: dotted OTLP attributes use underscores (`my.field` → `my_field`).
 See dev/otel-attrs.md. This script uses SQL column names in queries only.

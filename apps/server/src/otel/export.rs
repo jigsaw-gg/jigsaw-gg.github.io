@@ -14,37 +14,22 @@ use super::spans::{bootstrap_span, server_id};
 
 const SERVICE_NAME: &str = "jigsaw_gg_server";
 const OPENOBSERVE_STREAM_NAME: &str = "default";
-const USERNAME_ENV: &str = "OTEL_OTEL_EXPORTER_OTLP_USERNAME";
-const PASSWORD_ENV: &str = "OTEL_OTEL_EXPORTER_OTLP_PASSWORD";
-const ORGANIZATION_ENV: &str = "OTEL_OTEL_EXPORTER_OTLP_ORGANIZATION";
+const OTLP_HTTP_ENDPOINT_ENV: &str = "OTLP_HTTP_ENDPOINT";
 
-/// Build OpenObserve OTLP/HTTP headers (Basic auth + stream-name).
-/// Organization belongs in the URL path (`/api/<org>`), not a header.
-fn openobserve_otlp_headers() -> HashMap<String, String> {
+/// OpenObserve stream header. Auth and organisation live on the OTLP proxy.
+fn otlp_headers() -> HashMap<String, String> {
     let mut headers = HashMap::new();
     headers.insert(
         "stream-name".to_string(),
         OPENOBSERVE_STREAM_NAME.to_string(),
     );
-
-    let user = std::env::var(USERNAME_ENV).unwrap_or_default();
-    let pass = std::env::var(PASSWORD_ENV).unwrap_or_default();
-    if !user.is_empty() || !pass.is_empty() {
-        use base64::Engine;
-        let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{pass}"));
-        headers.insert("Authorization".to_string(), format!("Basic {token}"));
-    }
     headers
 }
 
-fn openobserve_otlp_http_endpoint(base: &str, organization: &str) -> String {
+fn otlp_http_traces_endpoint(base: &str) -> String {
     let mut endpoint = base.trim().trim_end_matches('/').to_string();
-    let org = organization.trim();
     if endpoint.is_empty() {
         return endpoint;
-    }
-    if !endpoint.contains("/api/") && !org.is_empty() {
-        endpoint = format!("{endpoint}/api/{org}");
     }
     // opentelemetry-otlp HTTP with_endpoint uses the URL as-is (does not append
     // /v1/traces). Python/Logfire treat the env as a base and append signal paths.
@@ -55,15 +40,14 @@ fn openobserve_otlp_http_endpoint(base: &str, organization: &str) -> String {
 }
 
 fn resolve_otlp_endpoint() -> Option<String> {
-    let raw = std::env::var("OTEL_EXPORTER_OTLP_HTTP_ENDPOINT")
+    let raw = std::env::var(OTLP_HTTP_ENDPOINT_ENV)
         .ok()?
         .trim()
         .to_string();
     if raw.is_empty() {
         return None;
     }
-    let org = std::env::var(ORGANIZATION_ENV).unwrap_or_default();
-    Some(openobserve_otlp_http_endpoint(&raw, &org))
+    Some(otlp_http_traces_endpoint(&raw))
 }
 
 /// Install stdout + optional OTLP tracing. Returns a provider to shut down on exit.
@@ -84,7 +68,7 @@ pub fn init_tracing() -> Result<Option<SdkTracerProvider>, Box<dyn std::error::E
         return Ok(None);
     }
     let endpoint = otlp_endpoint.unwrap();
-    let headers = openobserve_otlp_headers();
+    let headers = otlp_headers();
     super::proxy::install(endpoint.clone(), headers.clone());
     info_to_stderr(&format!(
         "OTEL HTTP exporter: endpoint={endpoint} headers={:?}",
@@ -154,26 +138,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rewrites_endpoint_when_api_path_missing() {
+    fn appends_traces_signal_path() {
         assert_eq!(
-            openobserve_otlp_http_endpoint("http://localhost:15080", "local"),
-            "http://localhost:15080/api/local/v1/traces"
+            otlp_http_traces_endpoint("http://localhost:15081"),
+            "http://localhost:15081/v1/traces"
         );
     }
 
     #[test]
-    fn keeps_existing_api_path_and_appends_signal() {
+    fn trims_trailing_slash_before_signal() {
         assert_eq!(
-            openobserve_otlp_http_endpoint("http://localhost:15080/api/local", "local"),
-            "http://localhost:15080/api/local/v1/traces"
+            otlp_http_traces_endpoint("http://localhost:15081/"),
+            "http://localhost:15081/v1/traces"
         );
     }
 
     #[test]
     fn keeps_full_traces_url() {
         assert_eq!(
-            openobserve_otlp_http_endpoint("http://localhost:15080/api/local/v1/traces", "local"),
-            "http://localhost:15080/api/local/v1/traces"
+            otlp_http_traces_endpoint("http://localhost:15081/v1/traces"),
+            "http://localhost:15081/v1/traces"
         );
     }
 }

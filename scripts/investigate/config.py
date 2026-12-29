@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,17 +89,8 @@ LIGHT_FETCH_EXTRA_OPS = (
 
 @dataclass(frozen=True)
 class OoConfig:
-    base_url: str  # e.g. http://127.0.0.1:15080/api/default
-    username: str
-    password: str
+    base_url: str  # e.g. http://127.0.0.1:15081/api/default
     stream: str = DEFAULT_STREAM
-
-    @property
-    def auth_header(self) -> str:
-        token = base64.b64encode(f"{self.username}:{self.password}".encode()).decode(
-            "ascii"
-        )
-        return f"Basic {token}"
 
 
 def sql_escape(value: str) -> str:
@@ -127,13 +117,19 @@ def load_dotenv(path: Path) -> dict[str, str]:
     return out
 
 
+def openobserve_query_base(endpoint: str) -> str:
+    """OpenObserve HTTP API lives under `/api/default` on the OTLP proxy origin."""
+    base = endpoint.rstrip("/")
+    if base.endswith("/v1/traces"):
+        base = base[: -len("/v1/traces")].rstrip("/")
+    if "/api/" not in base:
+        base = f"{base}/api/default"
+    return base
+
+
 def config_from_env(env_path: Path | None = None) -> OoConfig:
     env = load_dotenv(env_path or ROOT / ".env")
-    endpoint = env.get("OTEL_EXPORTER_OTLP_HTTP_ENDPOINT", "").rstrip("/")
+    endpoint = env.get("OTLP_HTTP_ENDPOINT", "").rstrip("/")
     if not endpoint:
-        raise SystemExit("Missing OTEL_EXPORTER_OTLP_HTTP_ENDPOINT in .env")
-    user = env.get("OTEL_OTEL_EXPORTER_OTLP_USERNAME", "")
-    password = env.get("OTEL_OTEL_EXPORTER_OTLP_PASSWORD", "")
-    if not user:
-        raise SystemExit("Missing OTEL_OTEL_EXPORTER_OTLP_USERNAME in .env")
-    return OoConfig(base_url=endpoint, username=user, password=password)
+        raise SystemExit("Missing OTLP_HTTP_ENDPOINT in .env")
+    return OoConfig(base_url=openobserve_query_base(endpoint))

@@ -23,7 +23,6 @@ def oo_request(cfg: OoConfig, path: str, body: dict[str, Any] | None = None) -> 
         data=data,
         method="GET" if body is None else "POST",
         headers={
-            "Authorization": cfg.auth_header,
             "Content-Type": "application/json",
         },
     )
