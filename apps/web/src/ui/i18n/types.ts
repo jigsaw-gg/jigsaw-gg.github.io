@@ -180,6 +180,8 @@ export interface Messages {
     backgroundClose: string
     untangle: string
     untangleVoteTitle: string
+    untangleVoteBanner: string
+    untangleVoteClose: string
     untangleVoteLede: (name: string, percent: number) => string
     untangleVoteTally: (
       yes: number,

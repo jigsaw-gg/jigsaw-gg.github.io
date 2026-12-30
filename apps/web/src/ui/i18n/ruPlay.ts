@@ -87,6 +87,8 @@ export const ruPlay: Messages['play'] = {
   backgroundClose: 'Закрыть',
   untangle: 'Распутать',
   untangleVoteTitle: 'Распутать стол?',
+  untangleVoteBanner: 'Голосуйте за распутывание',
+  untangleVoteClose: 'Закрыть',
   untangleVoteLede: (name, percent) =>
     `${name} предлагает распутать детали. Нужно ${percent}% голосов «за».`,
   untangleVoteTally: (yes, no, needed, eligible) =>

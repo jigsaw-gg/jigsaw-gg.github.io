@@ -3,7 +3,9 @@ import type { PuzzleSetup } from '../../../play/session.ts'
 import type { UntangleVoteState } from '../../../play/untangle.ts'
 import { UntangleButton } from '../untangle/UntangleButton.tsx'
 import { UntangleVoteDialog } from '../untangle/UntangleVoteDialog.tsx'
+import { UntangleVoteOverlay } from '../untangle/UntangleVoteOverlay.tsx'
 import { UntangleVoteResult } from '../untangle/UntangleVoteResult.tsx'
+import { useUntangleVoteUi } from '../untangle/useUntangleVoteUi.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import { nearIncludes, type Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
@@ -90,6 +92,7 @@ export function PuzzleTable({
   onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
 }) {
   const { messages } = useI18n()
+  const untangleUi = useUntangleVoteUi(untangleVote, selfId)
   const devMode = useDevModeEnabled()
   const tableBackground = useTableBackground(setup)
   const sound = useSoundPref()
@@ -331,21 +334,31 @@ export function PuzzleTable({
           }
           onUntangleConfig={onUntangleConfig}
         />
+        {untangleUi.showOverlay ? (
+          <UntangleVoteOverlay
+            interactive={untangleUi.voteLive}
+            onOpen={untangleUi.openModal}
+            onDismiss={untangleUi.dismiss}
+          />
+        ) : null}
         <UntangleVoteDialog
-          vote={untangleVote}
+          vote={untangleUi.displayVote}
+          open={untangleUi.showModal}
+          live={untangleUi.voteLive}
           selfId={selfId}
           players={players}
           onVote={onUntangleVote}
           onVeto={onUntangleVeto}
+          onClose={untangleUi.canDismissModal ? untangleUi.dismiss : undefined}
         />
-        <UntangleVoteResult vote={untangleVote} />
+        <UntangleVoteResult vote={untangleUi.displayVote} />
       </div>
     </div>
   )
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background, .play-hidden-arrows'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-vote-banner, .untangle-result, .table-background, .play-hidden-arrows'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

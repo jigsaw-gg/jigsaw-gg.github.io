@@ -73,6 +73,8 @@ export const esPlay: Messages['play'] = {
   backgroundClose: 'Cerrar',
   untangle: 'Desenredar',
   untangleVoteTitle: '¿Desenredar la mesa?',
+  untangleVoteBanner: 'Vota para desenredar',
+  untangleVoteClose: 'Cerrar',
   untangleVoteLede: (name, percent) =>
     `${name} pide desenredar las piezas. Hace falta un ${percent}% de votos a favor.`,
   untangleVoteTally: (yes, no, needed, eligible) =>

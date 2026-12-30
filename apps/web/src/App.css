@@ -1670,6 +1670,78 @@ textarea.gamepad-focused,
   display: block;
 }
 
+.untangle-vote-banner {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: min(28rem, calc(100% - 2rem));
+  padding: 0.2rem 0.25rem 0.2rem 0.85rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  transform: translateX(-50%);
+  animation: untangle-vote-banner-pulse 1.15s ease-in-out infinite;
+}
+
+.untangle-vote-banner__open {
+  margin: 0;
+  padding: 0.35rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.untangle-vote-banner__open:disabled {
+  cursor: default;
+}
+
+.untangle-vote-banner__close,
+.untangle-vote__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.untangle-vote-banner__close:hover,
+.untangle-vote__close:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+@keyframes untangle-vote-banner-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow:
+      0 10px 28px rgb(0 0 0 / 0.28),
+      0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
 .untangle-vote {
   position: absolute;
   inset: 0;
@@ -1689,8 +1761,16 @@ textarea.gamepad-focused,
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
 }
 
+.untangle-vote__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
 .untangle-vote__title {
-  margin: 0 0 0.45rem;
+  margin: 0;
   font-size: 1.15rem;
 }
 
@@ -1742,7 +1822,8 @@ textarea.gamepad-focused,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .untangle-result {
+  .untangle-result,
+  .untangle-vote-banner {
     animation: none;
   }
 }

@@ -194,6 +194,8 @@ export const en: Messages = {
     backgroundClose: 'Close',
     untangle: 'Untangle',
     untangleVoteTitle: 'Untangle the table?',
+    untangleVoteBanner: 'Vote to untangle',
+    untangleVoteClose: 'Close',
     untangleVoteLede: (name, percent) =>
       `${name} asked to untangle the pieces. ${percent}% yes votes are needed.`,
     untangleVoteTally: (yes, no, needed, eligible) =>

@@ -23,21 +23,27 @@ function useVoteCountdown(deadlineMs: number, open: boolean): number {
 
 export function UntangleVoteDialog({
   vote,
+  open,
+  live,
   selfId,
   players,
   onVote,
   onVeto,
+  onClose,
 }: {
   vote: UntangleVoteState
+  open: boolean
+  live: boolean
   selfId: string
   players: readonly { id: string; name: string }[]
   onVote: (approve: boolean) => void
   onVeto: (approve: boolean) => void
+  onClose?: () => void
 }) {
   const { messages } = useI18n()
   const text = messages.play
-  const secondsLeft = useVoteCountdown(vote.deadlineMs, vote.phase === 'open')
-  if (vote.phase !== 'open') return null
+  const secondsLeft = useVoteCountdown(vote.deadlineMs, open && live)
+  if (!open) return null
   const names = new Map(players.map((player) => [player.id, player.name]))
   const rows =
     vote.voters.length > 0
@@ -67,9 +73,21 @@ export function UntangleVoteDialog({
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="untangle-vote__panel">
-        <h2 id="untangle-vote-title" className="untangle-vote__title">
-          {text.untangleVoteTitle}
-        </h2>
+        <div className="untangle-vote__head">
+          <h2 id="untangle-vote-title" className="untangle-vote__title">
+            {text.untangleVoteTitle}
+          </h2>
+          {onClose ? (
+            <button
+              type="button"
+              className="untangle-vote__close"
+              aria-label={text.untangleVoteClose}
+              onClick={onClose}
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
         <p className="untangle-vote__lede">
           {text.untangleVoteLede(initiator, vote.config.approvalPercent)}
         </p>
@@ -106,6 +124,7 @@ export function UntangleVoteDialog({
             type="button"
             className="button"
             aria-pressed={mine?.choice === 'yes'}
+            disabled={!live}
             onClick={() => onVote(true)}
           >
             {text.untangleYes}
@@ -114,6 +133,7 @@ export function UntangleVoteDialog({
             type="button"
             className="button"
             aria-pressed={mine?.choice === 'no'}
+            disabled={!live}
             onClick={() => onVote(false)}
           >
             {text.untangleNo}
@@ -126,6 +146,7 @@ export function UntangleVoteDialog({
               <button
                 type="button"
                 className="button"
+                disabled={!live}
                 onClick={() => onVeto(true)}
               >
                 {text.untangleVetoYes}
@@ -133,6 +154,7 @@ export function UntangleVoteDialog({
               <button
                 type="button"
                 className="button"
+                disabled={!live}
                 onClick={() => onVeto(false)}
               >
                 {text.untangleVetoNo}
