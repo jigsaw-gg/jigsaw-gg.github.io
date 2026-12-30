@@ -11,6 +11,8 @@ mod merge_apply;
 mod merge_commit;
 mod merge_note;
 mod pose;
+mod release_hold_tally;
+mod release_hold_vote;
 mod scenario;
 mod sim;
 mod snap;
@@ -18,6 +20,7 @@ mod tick;
 mod untangle_anim;
 mod untangle_tally;
 mod untangle_vote;
+mod win;
 
 #[cfg(test)]
 mod tests;
@@ -55,11 +58,12 @@ pub struct PlayerOut {
     pub transport: TransportKind,
 }
 
-struct Hold {
+pub(super) struct Hold {
     player_id: String,
     anchor_piece_index: u32,
     group_id: u32,
     members: Vec<u32>,
+    held_since_ms: i64,
 }
 
 struct PlayerRuntime {
@@ -140,6 +144,10 @@ pub struct RoomState {
     pub untangle_config: UntangleVoteConfig,
     pub untangle_vote: untangle_vote::UntangleVoteState,
     untangle_seq: u64,
+    pub release_hold_vote: release_hold_vote::ReleaseHoldVoteState,
+    release_hold_seq: u64,
+    /// Set once the assembled board is upright. Piece mutations are ignored.
+    pub won: bool,
     /// In-flight untangle motion. `None` when the board is idle.
     pub untangle_anim: Option<untangle_anim::UntangleAnim>,
     /// Dedup key for the last emitted `board_gap` span.
@@ -194,6 +202,9 @@ impl RoomState {
             untangle_config: untangle_vote::default_config(),
             untangle_vote: untangle_vote::UntangleVoteState::default(),
             untangle_seq: 0,
+            release_hold_vote: release_hold_vote::ReleaseHoldVoteState::default(),
+            release_hold_seq: 0,
+            won: false,
             untangle_anim: None,
             last_board_gap_key: String::new(),
         }
@@ -232,6 +243,7 @@ impl RoomState {
                     .iter()
                     .find(|p| p.group_id == h.group_id)
                     .map_or(0, |p| p.rotation),
+                held_since_server_ms: h.held_since_ms,
             })
             .collect()
     }

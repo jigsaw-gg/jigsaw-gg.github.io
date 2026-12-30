@@ -17,6 +17,9 @@ import {
   VetoUntangleSchema,
   SetUntangleVoteConfigSchema,
   UntangleVoteConfigSchema,
+  RequestReleaseHoldSchema,
+  CastReleaseHoldVoteSchema,
+  VetoReleaseHoldSchema,
   StreamFrameSchema,
   StreamKind,
   type ClientEnvelope,
@@ -256,6 +259,52 @@ export function sendVetoUntangle(io: SyncIo, approve: boolean): void {
       body: {
         case: 'vetoUntangle',
         value: create(VetoUntangleSchema, { approve }),
+      },
+    }),
+  )
+}
+
+export function sendRequestReleaseHold(
+  io: SyncIo,
+  groupId: number,
+  anchorPieceIndex: number,
+): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'requestReleaseHold',
+        value: create(RequestReleaseHoldSchema, {
+          groupId,
+          anchorPieceIndex,
+        }),
+      },
+    }),
+  )
+}
+
+export function sendCastReleaseHoldVote(io: SyncIo, approve: boolean): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'castReleaseHoldVote',
+        value: create(CastReleaseHoldVoteSchema, { approve }),
+      },
+    }),
+  )
+}
+
+export function sendVetoReleaseHold(io: SyncIo, approve: boolean): void {
+  sendClient(
+    io,
+    StreamKind.INPUT,
+    create(ClientEnvelopeSchema, {
+      body: {
+        case: 'vetoReleaseHold',
+        value: create(VetoReleaseHoldSchema, { approve }),
       },
     }),
   )

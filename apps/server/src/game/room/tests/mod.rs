@@ -2,9 +2,11 @@ mod attach;
 mod helpers;
 mod merge;
 mod release;
+mod release_hold;
 mod rotate;
 mod untangle;
 mod untangle_anim;
+mod win;
 
 pub(super) use super::command::handle_command;
 pub(super) use super::{PlayerOut, RoomCommand};

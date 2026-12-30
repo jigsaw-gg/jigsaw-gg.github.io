@@ -32,6 +32,8 @@ import {
 } from '../relayBoardGuard.ts'
 import type { RelayBoardApplyContext } from '../applyTick.ts'
 import { createMergeGate, type MergeGate } from './mergeGate.ts'
+import type { HoldView } from '../holds.ts'
+import type { ReleaseHoldVoteState } from '../releaseHold.ts'
 import type { UntangleVoteState } from '../untangle.ts'
 
 export type Cell<T> = { current: T }
@@ -80,6 +82,10 @@ export type WorldRunDeps = {
   setLinkStallSeconds: (seconds: number | null) => void
   setUntangleVote: (vote: UntangleVoteState) => void
   setUntangleAnimating: (animating: boolean) => void
+  setHolds: (holds: HoldView[]) => void
+  setWon: (won: boolean) => void
+  setServerTimeMs: (serverTimeMs: number) => void
+  setReleaseHoldVote: (vote: ReleaseHoldVoteState) => void
   wireTraceBuffer: WireTraceBuffer
   restingRef: Cell<Placement[] | null>
   builtRef: Cell<BuiltGeometry | null>
@@ -126,6 +132,7 @@ export type WorldRun = WorldRunDeps & {
   publishedLinkStallSeconds: number | null
   lastResyncRequestAtMs: number
   lastVoteServerSeq: bigint
+  lastReleaseVoteServerSeq: bigint
   untangleAnimating: boolean
   untanglePaintFrom: Placement[] | null
   untanglePaintAtMs: number
@@ -187,6 +194,7 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     publishedLinkStallSeconds: null,
     lastResyncRequestAtMs: 0,
     lastVoteServerSeq: -1n,
+    lastReleaseVoteServerSeq: -1n,
     untangleAnimating: false,
     untanglePaintFrom: null,
     untanglePaintAtMs: 0,

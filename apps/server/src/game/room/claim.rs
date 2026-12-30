@@ -16,7 +16,7 @@ pub(super) fn handle_claim(
 ) {
     let _guard = otel::piece_logic_span("claim").entered();
     otel::record_room_actor(&st.game_id, player_id);
-    if super::untangle_anim::animating(st) {
+    if st.won || super::untangle_anim::animating(st) {
         let result = st.server_envelope(server_envelope::Body::ClaimResult(ClaimResult {
             client_claim_id: claim.client_claim_id,
             accepted: false,
@@ -63,6 +63,12 @@ pub(super) fn handle_claim(
             } else {
                 *members.first().unwrap_or(&group_id)
             };
+            let held_since_ms = st
+                .holdings
+                .get(&group_id)
+                .filter(|hold| hold.player_id == player_id)
+                .map(|hold| hold.held_since_ms)
+                .unwrap_or_else(now_ms);
             st.holdings.insert(
                 group_id,
                 Hold {
@@ -70,6 +76,7 @@ pub(super) fn handle_claim(
                     anchor_piece_index: anchor,
                     group_id,
                     members: members.clone(),
+                    held_since_ms,
                 },
             );
         }
@@ -182,6 +189,7 @@ pub(super) fn handle_release(
         p.relay_held = None;
     }
     super::board_gap::note_board_gap(st, "release", Some(player_id));
+    super::release_hold_vote::tick_vote(st);
 }
 
 pub(super) fn handle_move_held(
@@ -191,6 +199,10 @@ pub(super) fn handle_move_held(
 ) {
     let _guard = otel::piece_logic_span("move_held").entered();
     otel::record_room_actor(&st.game_id, player_id);
+    if st.won {
+        otel::record_move_held_accepted(false);
+        return;
+    }
     let holds_ok = st.holdings.values().any(|h| {
         h.player_id == player_id
             && (h.group_id == mv.group_id || h.anchor_piece_index == mv.anchor_piece_index)
@@ -230,7 +242,7 @@ pub(super) fn handle_rotate(
     let _guard = otel::piece_logic_span("rotate").entered();
     otel::record_room_actor(&st.game_id, player_id);
     let turns = rotate.quarter_turns % 4;
-    if !st.setup.rotation_enabled || turns == 0 {
+    if st.won || !st.setup.rotation_enabled || turns == 0 {
         return;
     }
     if super::untangle_anim::animating(st) {
@@ -260,4 +272,5 @@ pub(super) fn handle_rotate(
         h.anchor_piece_index = pivot;
     }
     super::board_gap::note_board_gap(st, "rotate", Some(player_id));
+    super::win::maybe_pronounce_win(st);
 }

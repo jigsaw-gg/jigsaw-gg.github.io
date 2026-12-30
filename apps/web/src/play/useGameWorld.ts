@@ -20,6 +20,11 @@ import {
 } from '../world/wireTraceBuffer.ts'
 import { runWorldSession } from './worldSession/run.ts'
 import { IDLE_UNTANGLE_VOTE, type UntangleVoteState } from './untangle.ts'
+import type { HoldView } from './holds.ts'
+import {
+  IDLE_RELEASE_HOLD_VOTE,
+  type ReleaseHoldVoteState,
+} from './releaseHold.ts'
 
 export type { RemoteCursor }
 
@@ -64,6 +69,13 @@ export function useGameWorld(
   castUntangleVote: (approve: boolean) => void
   vetoUntangle: (approve: boolean) => void
   setUntangleVoteConfig: (approvalPercent: number, timeoutMs: number) => void
+  holds: HoldView[]
+  won: boolean
+  serverTimeMs: number
+  releaseHoldVote: ReleaseHoldVoteState
+  requestReleaseHold: (groupId: number, anchorPieceIndex: number) => void
+  castReleaseHoldVote: (approve: boolean) => void
+  vetoReleaseHold: (approve: boolean) => void
 } {
   const built = useMemo(() => {
     if (!setup || cols === null || rows === null) return null
@@ -100,6 +112,12 @@ export function useGameWorld(
   const [untangleVote, setUntangleVote] =
     useState<UntangleVoteState>(IDLE_UNTANGLE_VOTE)
   const [untangleAnimating, setUntangleAnimating] = useState(false)
+  const [holds, setHolds] = useState<HoldView[]>([])
+  const [won, setWon] = useState(false)
+  const [serverTimeMs, setServerTimeMs] = useState(0)
+  const [releaseHoldVote, setReleaseHoldVote] = useState<ReleaseHoldVoteState>(
+    IDLE_RELEASE_HOLD_VOTE,
+  )
 
   const restingRef = useRef<Placement[] | null>(null)
   const builtRef = useRef(built)
@@ -164,6 +182,10 @@ export function useGameWorld(
       setLinkStallSeconds,
       setUntangleVote,
       setUntangleAnimating,
+      setHolds,
+      setWon,
+      setServerTimeMs,
+      setReleaseHoldVote,
       wireTraceBuffer,
       restingRef,
       builtRef,
@@ -232,6 +254,18 @@ export function useGameWorld(
     },
     [],
   )
+  const requestReleaseHold = useCallback(
+    (groupId: number, anchorPieceIndex: number) => {
+      sessionRef.current?.sendRequestReleaseHold(groupId, anchorPieceIndex)
+    },
+    [],
+  )
+  const castReleaseHoldVote = useCallback((approve: boolean) => {
+    sessionRef.current?.sendCastReleaseHoldVote(approve)
+  }, [])
+  const vetoReleaseHold = useCallback((approve: boolean) => {
+    sessionRef.current?.sendVetoReleaseHold(approve)
+  }, [])
   return {
     placements: view,
     cursors,
@@ -254,5 +288,12 @@ export function useGameWorld(
     castUntangleVote,
     vetoUntangle,
     setUntangleVoteConfig,
+    holds,
+    won,
+    serverTimeMs,
+    releaseHoldVote,
+    requestReleaseHold,
+    castReleaseHoldVote,
+    vetoReleaseHold,
   }
 }

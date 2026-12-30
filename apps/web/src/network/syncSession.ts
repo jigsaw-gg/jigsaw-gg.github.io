@@ -24,6 +24,9 @@ import {
   sendCastUntangleVote as writeCastUntangleVote,
   sendVetoUntangle as writeVetoUntangle,
   sendUntangleVoteConfig as writeUntangleVoteConfig,
+  sendRequestReleaseHold as writeRequestReleaseHold,
+  sendCastReleaseHoldVote as writeCastReleaseHoldVote,
+  sendVetoReleaseHold as writeVetoReleaseHold,
 } from './syncSend.ts'
 import {
   cancelCoalescedTickFlush,
@@ -259,6 +262,18 @@ export class GameSyncSession {
 
   sendUntangleVoteConfig(approvalPercent: number, timeoutMs: number): void {
     writeUntangleVoteConfig(this.io, approvalPercent, timeoutMs)
+  }
+
+  sendRequestReleaseHold(groupId: number, anchorPieceIndex: number): void {
+    writeRequestReleaseHold(this.io, groupId, anchorPieceIndex)
+  }
+
+  sendCastReleaseHoldVote(approve: boolean): void {
+    writeCastReleaseHoldVote(this.io, approve)
+  }
+
+  sendVetoReleaseHold(approve: boolean): void {
+    writeVetoReleaseHold(this.io, approve)
   }
 
   sendMissingUpdates(req: {

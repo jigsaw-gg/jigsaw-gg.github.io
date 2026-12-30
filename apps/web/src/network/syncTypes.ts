@@ -7,6 +7,7 @@ import type {
   PoseSnapshot,
   PresenceUpdate,
   Tick,
+  ReleaseHoldVoteUpdate,
   UntangleVoteUpdate,
   Welcome,
 } from './gen/game_pb.ts'
@@ -37,7 +38,7 @@ export type GameSyncSessionOptions = {
 export const HIDDEN_TICK_COALESCE_MIN_MS = 48
 
 export type SyncHandlers = {
-  onWelcome: (welcome: Welcome, seq: bigint) => void
+  onWelcome: (welcome: Welcome, seq: bigint, serverTimeMs: number) => void
   onTick: (tick: Tick, wire?: TickWireMeta) => void
   onPoseSnapshot: (snapshot: PoseSnapshot) => void
   onPoseFanout: (fanout: PoseFanout, wire?: PoseDatagramWire) => void
@@ -47,6 +48,7 @@ export type SyncHandlers = {
   onPresence: (presence: PresenceUpdate) => void
   onGameEvent: (event: GameEvent) => void
   onUntangleVote: (vote: UntangleVoteUpdate, seq: bigint) => void
+  onReleaseHoldVote: (vote: ReleaseHoldVoteUpdate, seq: bigint) => void
   onHeartbeatAck: (rttMs: number) => void
   onClose: (reason: string) => void
 }

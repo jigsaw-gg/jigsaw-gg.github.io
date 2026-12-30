@@ -1,5 +1,7 @@
 import type { PuzzleModel } from '../../../jigsaw/index.ts'
+import type { HoldView } from '../../../play/holds.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
+import { HoldBadges } from '../holds/HoldBadges.tsx'
 import {
   nearIncludes,
   type NearPair,
@@ -45,6 +47,8 @@ export function PuzzleTableWorld({
   cheatHoverId,
   cheatShapes,
   cursors,
+  holds,
+  players,
   fieldStyle,
   adaptive,
 }: {
@@ -76,6 +80,8 @@ export function PuzzleTableWorld({
   cheatHoverId: string | null
   cheatShapes: ReadonlyMap<string, PieceShape>
   cursors: readonly RemoteCursor[]
+  holds: readonly HoldView[]
+  players: readonly { id: string; name: string }[]
   fieldStyle?: TableFieldStyle
   adaptive: AdaptiveBackgroundState
 }) {
@@ -184,6 +190,13 @@ export function PuzzleTableWorld({
           playH={layout.playH}
         />
       ) : null}
+      <HoldBadges
+        holds={holds}
+        placements={painted}
+        players={players}
+        cols={model.cols}
+        zoom={view.zoom}
+      />
       {cursors.map((cursor) => (
         <RemotePointer key={cursor.id} cursor={cursor} zoom={view.zoom} />
       ))}

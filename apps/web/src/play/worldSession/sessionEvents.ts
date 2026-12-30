@@ -5,6 +5,7 @@ import {
   type GameEvent,
   type MergeResult,
   type PresenceUpdate,
+  type ReleaseHoldVoteUpdate,
   type UntangleVoteUpdate,
   type Welcome,
 } from '../../network/gen/game_pb.ts'
@@ -17,12 +18,27 @@ import {
 import { profilesMatch } from '../../world/syncProfile.ts'
 import { pieceStateToJson } from '../applyTick.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
+import { holdsFromProto } from '../holds.ts'
+import {
+  releaseHoldVoteFromProto,
+  releaseHoldVoteFromWelcome,
+} from '../releaseHold.ts'
 import { voteFromProto, voteFromWelcome } from '../untangle.ts'
 import { noteLiveWorld } from './linkStall.ts'
 import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
 
-export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
+export function publishHolds(run: WorldRun): void {
+  const cols = run.builtRef.current?.cols ?? 1
+  run.setHolds(holdsFromProto(run.holdingsRef.current, cols))
+}
+
+export function onWelcome(
+  run: WorldRun,
+  welcome: Welcome,
+  seq: bigint,
+  serverTimeMs = 0,
+): void {
   run.lastAppliedWorldTickId = -1n
   run.lastPoseTickId = -1n
   run.posePkt.clear()
@@ -65,6 +81,13 @@ export function onWelcome(run: WorldRun, welcome: Welcome, seq: bigint): void {
     run.setUntangleVote(voteFromWelcome(welcome))
   }
   run.holdingsRef.current = [...welcome.holdings]
+  publishHolds(run)
+  if (serverTimeMs > 0) run.setServerTimeMs(serverTimeMs)
+  run.setWon(welcome.won)
+  if (seq >= run.lastReleaseVoteServerSeq) {
+    run.lastReleaseVoteServerSeq = seq
+    run.setReleaseHoldVote(releaseHoldVoteFromWelcome(welcome))
+  }
   if (welcome.board && run.builtRef.current) {
     run.absorbAuthoritativeBoard(
       {
@@ -173,6 +196,16 @@ export function onUntangleVote(
   run.setUntangleVote(voteFromProto(vote))
 }
 
+export function onReleaseHoldVote(
+  run: WorldRun,
+  vote: ReleaseHoldVoteUpdate,
+  seq: bigint,
+): void {
+  if (seq < run.lastReleaseVoteServerSeq) return
+  run.lastReleaseVoteServerSeq = seq
+  run.setReleaseHoldVote(releaseHoldVoteFromProto(vote))
+}
+
 export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
   if (
     gameEvent.kind === GameEvent_Kind.FORCE_RELEASE ||
@@ -184,6 +217,9 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
     run.localDragRef.current = null
     run.resetDragSender()
     run.setYieldNonce((n) => n + 1)
+  }
+  if (gameEvent.kind === GameEvent_Kind.GAME_WON) {
+    run.setWon(true)
   }
   if (gameEvent.kind === GameEvent_Kind.UNTANGLE) {
     run.untangleAnimating = true

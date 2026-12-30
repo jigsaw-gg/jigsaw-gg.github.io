@@ -205,6 +205,24 @@ export interface Messages {
     untangleApproval: string
     untangleTimeout: string
     untangleSaveSettings: string
+    heldBy: (name: string) => string
+    voteToRelease: string
+    releaseHoldHeldBy: (name: string) => string
+    releaseHoldSelf: string
+    releaseHoldVoteTitle: string
+    releaseHoldVoteLede: (
+      initiator: string,
+      holder: string,
+      percent: number,
+    ) => string
+    releaseHoldVetoHint: string
+    releaseHoldVetoYes: string
+    releaseHoldVetoNo: string
+    releaseHoldResultApproved: string
+    releaseHoldResultDeclined: string
+    releaseHoldResultTimeout: string
+    releaseHoldResultVetoYes: string
+    releaseHoldResultVetoNo: string
     piece: (row: number, col: number) => string
     pointer: (name: string) => string
     handoverRight: string

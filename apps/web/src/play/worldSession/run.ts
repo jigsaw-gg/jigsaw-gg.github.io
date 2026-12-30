@@ -31,6 +31,7 @@ import {
   onGameEvent,
   onMergeResult,
   onPresence,
+  onReleaseHoldVote,
   onUntangleVote,
   onWelcome,
 } from './sessionEvents.ts'
@@ -77,7 +78,8 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
     run.sessionId,
     deps.playerId,
     {
-      onWelcome: (welcome, seq) => onWelcome(run, welcome, seq),
+      onWelcome: (welcome, seq, serverTimeMs) =>
+        onWelcome(run, welcome, seq, serverTimeMs),
       onTick: (tick, wire) => handleWorldTick(run, tick, wire),
       onPoseSnapshot: (snap) => onPoseSnapshot(run, snap),
       onPoseFanout: (fanout, wire) => onPoseFanout(run, fanout, wire),
@@ -87,6 +89,7 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
       onPresence: (presence) => onPresence(run, presence),
       onGameEvent: (gameEvent) => onGameEvent(run, gameEvent),
       onUntangleVote: (vote, seq) => onUntangleVote(run, vote, seq),
+      onReleaseHoldVote: (vote, seq) => onReleaseHoldVote(run, vote, seq),
       onHeartbeatAck: (rtt) => run.setRttMs(rtt),
       onClose: () => {
         if (run.closed) return

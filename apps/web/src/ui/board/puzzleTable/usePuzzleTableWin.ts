@@ -1,10 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { hapticNotification } from '../../../telegram/webApp.ts'
-import {
-  fitCamera,
-  isPuzzleComplete,
-  pieceBounds,
-} from '../../../world/placement/index.ts'
+import { fitCamera, pieceBounds } from '../../../world/placement/index.ts'
 import {
   WIN_CAMERA_MS,
   WIN_CELEBRATE_MS,
@@ -19,6 +15,7 @@ export function usePuzzleTableWin(
   board: PuzzleTableBoard,
   interaction: PuzzleTableInteraction,
   active: boolean,
+  won: boolean,
 ) {
   const {
     viewportRef,
@@ -59,8 +56,7 @@ export function usePuzzleTableWin(
     setBoardLocked,
     setCelebrating,
   } = interaction
-  const { placements } = board
-  const puzzleComplete = isPuzzleComplete(placements)
+  const puzzleComplete = won
   const layoutRef = useRef(layout)
   const wasActiveRef = useRef(false)
   const sawIncompleteRef = useRef(false)
@@ -251,5 +247,5 @@ export function usePuzzleTableWin(
     }, WIN_FINISH_DELAY_MS)
     // startWin closes over stable refs and setters from the board hooks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, puzzleComplete])
+  }, [active, puzzleComplete, won])
 }

@@ -11,6 +11,7 @@ import {
   relayWireBoardRevStale,
 } from '../relayBoardGuard.ts'
 import { noteBoardGap } from './boardGap.ts'
+import { publishHolds } from './sessionEvents.ts'
 import { noteLiveWorld } from './linkStall.ts'
 import { coverPoseHoles } from './packetRepair.ts'
 import { tickPlayers } from './playerPackets.ts'
@@ -69,6 +70,7 @@ export function onPoseSnapshot(run: WorldRun, snap: PoseSnapshot): void {
   noteLiveWorld(run, snapNow)
 
   run.holdingsRef.current = [...snap.holdings]
+  publishHolds(run)
 
   run.remoteMotionStaleRef.current.clear()
   for (const pose of snap.players) {

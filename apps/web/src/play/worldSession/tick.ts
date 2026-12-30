@@ -11,5 +11,6 @@ export function handleWorldTick(
 ): void {
   const accepted = acceptWorldTick(run, tick)
   if (!accepted) return
+  if (wire) run.setServerTimeMs(Number(wire.serverTimeMs))
   projectWorldTick(run, tick, wire, accepted)
 }

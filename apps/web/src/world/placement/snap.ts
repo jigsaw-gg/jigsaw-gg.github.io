@@ -155,12 +155,14 @@ function nearFromApproaches(
   return pieceIds.length > 0 ? { pieceIds } : null
 }
 
-/** True when every piece shares one group (the assembled puzzle). */
+/** True when every piece shares one group and is upright (rotation 0). */
 export function isPuzzleComplete(placements: readonly Placement[]): boolean {
   if (placements.length === 0) return false
   const group = placements[0]?.group
   if (group === undefined) return false
-  return placements.every((piece) => piece.group === group)
+  return placements.every(
+    (piece) => piece.group === group && piece.rotation % 4 === 0,
+  )
 }
 
 export function pullToNeighbors(

@@ -15,6 +15,7 @@ import {
 } from '../relayBoardGuard.ts'
 import { WIRE_DRIFT_OTEL_MIN_MS } from './constants.ts'
 import { noteBoardGap } from './boardGap.ts'
+import { publishHolds } from './sessionEvents.ts'
 import { noteLiveWorld } from './linkStall.ts'
 import type { WorldRun } from './runtime.ts'
 
@@ -102,6 +103,8 @@ export function acceptWorldTick(
     return null
   }
   run.holdingsRef.current = [...tick.holdings]
+  publishHolds(run)
+  if (tick.won) run.setWon(true)
 
   for (const pose of tick.players) {
     if (pose.playerId === run.playerRef.current.id) continue

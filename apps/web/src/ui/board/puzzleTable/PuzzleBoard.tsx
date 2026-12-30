@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
+import type { HoldView } from '../../../play/holds.ts'
+import type { ReleaseHoldVoteState } from '../../../play/releaseHold.ts'
 import type { UntangleVoteState } from '../../../play/untangle.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import type { Placement } from '../../../world/placement/index.ts'
@@ -33,6 +35,13 @@ export function PuzzleBoard({
   onUntangleVote,
   onUntangleVeto,
   onUntangleConfig,
+  holds,
+  won,
+  serverTimeMs,
+  releaseHoldVote,
+  onReleaseHold,
+  onReleaseHoldVote,
+  onReleaseHoldVeto,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -65,6 +74,13 @@ export function PuzzleBoard({
   onUntangleVote: (approve: boolean) => void
   onUntangleVeto: (approve: boolean) => void
   onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
+  holds: readonly HoldView[]
+  won: boolean
+  serverTimeMs: number
+  releaseHoldVote: ReleaseHoldVoteState
+  onReleaseHold: (groupId: number, anchorPieceIndex: number) => void
+  onReleaseHoldVote: (approve: boolean) => void
+  onReleaseHoldVeto: (approve: boolean) => void
 }) {
   return (
     <PuzzleTable
@@ -95,6 +111,13 @@ export function PuzzleBoard({
       onUntangleVote={onUntangleVote}
       onUntangleVeto={onUntangleVeto}
       onUntangleConfig={onUntangleConfig}
+      holds={holds}
+      won={won}
+      serverTimeMs={serverTimeMs}
+      releaseHoldVote={releaseHoldVote}
+      onReleaseHold={onReleaseHold}
+      onReleaseHoldVote={onReleaseHoldVote}
+      onReleaseHoldVeto={onReleaseHoldVeto}
     />
   )
 }

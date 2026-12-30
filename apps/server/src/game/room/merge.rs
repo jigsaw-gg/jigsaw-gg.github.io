@@ -12,6 +12,10 @@ const MERGE_RETRY_REASON: &str = "retry in 100 ms";
 pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGroups) {
     let _guard = otel::piece_logic_span("merge").entered();
     otel::record_room_actor(&st.game_id, player_id);
+    if st.won {
+        deny(st, player_id, &merge, "won", &[], &[]);
+        return;
+    }
     if super::untangle_anim::animating(st) {
         deny(st, player_id, &merge, "untangle in progress", &[], &[]);
         return;
@@ -144,6 +148,7 @@ pub(super) fn handle_merge(st: &mut RoomState, player_id: &str, merge: MergeGrou
         shift,
     );
     super::board_gap::note_board_gap(st, "merge", Some(player_id));
+    super::win::maybe_pronounce_win(st);
     let gap_after = nearest_neighbor_gap(st, &moving_members, (0, 0), &target_members, rotation);
     note_merge(
         &merge,

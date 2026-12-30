@@ -236,6 +236,13 @@ export function PlaySession({
           onUntangleVote={world.castUntangleVote}
           onUntangleVeto={world.vetoUntangle}
           onUntangleConfig={world.setUntangleVoteConfig}
+          holds={world.holds}
+          won={world.won}
+          serverTimeMs={world.serverTimeMs}
+          releaseHoldVote={world.releaseHoldVote}
+          onReleaseHold={world.requestReleaseHold}
+          onReleaseHoldVote={world.castReleaseHoldVote}
+          onReleaseHoldVeto={world.vetoReleaseHold}
         />
       )}
       {!setup && phase !== 'error' && phase !== 'expired' && (

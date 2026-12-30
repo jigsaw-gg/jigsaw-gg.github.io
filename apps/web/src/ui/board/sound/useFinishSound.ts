@@ -13,6 +13,7 @@ export function useFinishSound(
   active: boolean,
   enabled: boolean,
   seed: number,
+  won: boolean,
 ): void {
   const wasActiveRef = useRef(false)
   const sawIncompleteRef = useRef(false)
@@ -58,7 +59,7 @@ export function useFinishSound(
       return
     }
 
-    const complete = isPuzzleComplete(placements)
+    const complete = won || isPuzzleComplete(placements)
     if (!wasActiveRef.current) {
       wasActiveRef.current = true
       sawIncompleteRef.current = !complete
@@ -83,5 +84,5 @@ export function useFinishSound(
       if (!enabledRef.current) return
       playFinishSound(seedRef.current)
     }, WIN_FINISH_DELAY_MS)
-  }, [placements, active])
+  }, [placements, active, won])
 }

@@ -333,7 +333,8 @@ message JoinGameRequest {
   // Watch the live board without joining as a player. The observer is omitted
   // from players, presence, and pose fanout. PlayEndpoints include observer=1.
   // Heartbeat, telemetry, resync, missing-updates, and pace are accepted;
-  // cursor, claim, hold, merge, rotate, rename, and untangle input is ignored.
+  // cursor, claim, hold, merge, rotate, rename, untangle, and release-hold
+  // input is ignored.
   // Call JoinGame again with observer unset and a display_name to become a
   // player, then open the new PlayEndpoints (without observer=1).
   bool observer = 5;
@@ -476,6 +477,10 @@ message HeldGroup {
   repeated uint32 member_piece_indices = 4;
   // Current rotation of the held group (changes on RotateHeld).
   uint32 rotation = 5;
+  // Server wall clock when this hold began. Unchanged while the same player
+  // keeps the group, including across a merge. Clients use it with
+  // ServerEnvelope.server_time_ms to know when the 30 s hold deadline passed.
+  int64 held_since_server_ms = 6;
 }
 
 // ===== Motion (client compression + server repair share this shape) =========
@@ -550,6 +555,9 @@ message ClientEnvelope {
     // WebSocket play socket). Never a datagram: telemetry batches are
     // retransmitted with the rest of the input stream.
     ClientTelemetryBatch telemetry = 25;
+    RequestReleaseHold request_release_hold = 26;
+    CastReleaseHoldVote cast_release_hold_vote = 27;
+    VetoReleaseHold veto_release_hold = 28;
   }
 }
 
@@ -559,6 +567,31 @@ message ClientEnvelope {
 // does not inspect span contents.
 message ClientTelemetryBatch {
   bytes otlp_protobuf = 1;
+}
+
+// Ask the room to start a vote to force-release a group whose holder has kept
+// it for at least 30 s. Ignored when the sender is not an online player, the
+// group is not held, the hold is younger than 30 s, or another release vote
+// is already open. The initiator is counted as a yes vote. The overdue holder
+// is not an eligible voter. The creator may still veto. Tally rules match
+// untangle (UntangleVoteConfig). When the room has one eligible voter, the
+// vote resolves at once.
+message RequestReleaseHold {
+  uint32 group_id = 1;
+  uint32 anchor_piece_index = 2;
+}
+
+// Yes or no on the open release-hold vote. A later cast from the same player
+// replaces the earlier one. Ignored when no vote is open, or when the sender
+// is the overdue holder.
+message CastReleaseHoldVote {
+  bool approve = 1;
+}
+
+// Creator-only. Ends the open release-hold vote immediately: approve=true
+// force-releases the held group, approve=false keeps the hold.
+message VetoReleaseHold {
+  bool approve = 1;
 }
 
 // Ask the room to start an untangle vote. While a vote is already open this
@@ -742,6 +775,9 @@ message ServerEnvelope {
     MissingUpdates missing_updates = 20;
     // Current untangle vote, including the idle snapshot after a vote ends.
     UntangleVoteUpdate untangle_vote = 21;
+    // Current vote to release an overdue hold, including the idle snapshot
+    // after a vote ends.
+    ReleaseHoldVoteUpdate release_hold_vote = 22;
   }
 }
 
@@ -849,6 +885,10 @@ message Welcome {
   string creator_player_id = 11;
   UntangleVoteConfig untangle_vote_config = 12;
   UntangleVoteUpdate untangle_vote = 13;
+  // True after the room has pronounced a win: every piece shares one group
+  // and every piece is upright (rotation 0). Frozen until the room is gone.
+  bool won = 14;
+  ReleaseHoldVoteUpdate release_hold_vote = 15;
 }
 
 // Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
@@ -874,6 +914,9 @@ message Tick {
   // (sine ease-in-out). 0 when the board is idle. Clients ignore grabs
   // while this is non-zero.
   uint32 untangle_anim_remaining_ms = 7;
+  // Same meaning as Welcome.won. Set on every tick after the win is pronounced
+  // so a client that missed the GameEvent still freezes.
+  bool won = 8;
 }
 
 message PlayerPose {
@@ -936,6 +979,10 @@ message GameEvent {
     // layout over 1 s; Tick.untangle_anim_remaining_ms counts that window
     // down. The packed poses land on the last ticks of that window.
     KIND_UNTANGLE = 5;
+    // The assembled puzzle is upright. Clients freeze the board. `board` is
+    // the winning layout. Claim, rotate, merge, and held motion are ignored
+    // after this event.
+    KIND_GAME_WON = 6;
   }
   Kind kind = 1;
   string message = 2;
@@ -946,4 +993,23 @@ message GameEvent {
 message HeartbeatAck {
   string nonce = 1;
   int64 server_time_ms = 2;
+}
+
+// Snapshot of the room's vote to release an overdue hold. Same phases and
+// tally fields as UntangleVoteUpdate, plus the held group and its holder.
+message ReleaseHoldVoteUpdate {
+  UntangleVotePhase phase = 1;
+  string request_id = 2;
+  string initiator_player_id = 3;
+  repeated UntangleVoteBallot ballots = 4;
+  uint32 eligible_count = 5;
+  uint32 yes_needed = 6;
+  UntangleVoteConfig config = 7;
+  string creator_player_id = 8;
+  int64 deadline_ms = 9;
+  UntangleVoteResolution resolution = 10;
+  repeated UntangleVoter voters = 11;
+  uint32 group_id = 12;
+  uint32 anchor_piece_index = 13;
+  string holder_player_id = 14;
 }

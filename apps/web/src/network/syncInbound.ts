@@ -165,7 +165,11 @@ export function dispatchServer(io: SyncIo, envelope: ServerEnvelope): void {
         hasBoard: Boolean(welcome.board),
         boardPieces: welcome.board?.pieces.length ?? 0,
       })
-      io.handlers.onWelcome(welcome, envelope.seq)
+      io.handlers.onWelcome(
+        welcome,
+        envelope.seq,
+        Number(envelope.serverTimeMs),
+      )
       break
     }
     case 'tick': {
@@ -254,6 +258,10 @@ export function dispatchServer(io: SyncIo, envelope: ServerEnvelope): void {
     }
     case 'untangleVote': {
       io.handlers.onUntangleVote(envelope.body.value, envelope.seq)
+      break
+    }
+    case 'releaseHoldVote': {
+      io.handlers.onReleaseHoldVote(envelope.body.value, envelope.seq)
       break
     }
     case 'heartbeatAck': {

@@ -1,11 +1,16 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PuzzleSetup } from '../../../play/session.ts'
+import { holdIsOverdue, type HoldView } from '../../../play/holds.ts'
+import type { ReleaseHoldVoteState } from '../../../play/releaseHold.ts'
 import type { UntangleVoteState } from '../../../play/untangle.ts'
 import { UntangleButton } from '../untangle/UntangleButton.tsx'
 import { UntangleVoteDialog } from '../untangle/UntangleVoteDialog.tsx'
 import { UntangleVoteOverlay } from '../untangle/UntangleVoteOverlay.tsx'
 import { UntangleVoteResult } from '../untangle/UntangleVoteResult.tsx'
 import { useUntangleVoteUi } from '../untangle/useUntangleVoteUi.ts'
+import { ReleaseHoldPrompt } from '../holds/ReleaseHoldPrompt.tsx'
+import { ReleaseHoldVoteDialog } from '../holds/ReleaseHoldVoteDialog.tsx'
+import { ReleaseHoldVoteResult } from '../holds/ReleaseHoldVoteResult.tsx'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import { nearIncludes, type Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
@@ -58,6 +63,13 @@ export function PuzzleTable({
   onUntangleVote,
   onUntangleVeto,
   onUntangleConfig,
+  holds,
+  won,
+  serverTimeMs,
+  releaseHoldVote,
+  onReleaseHold,
+  onReleaseHoldVote,
+  onReleaseHoldVeto,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -90,6 +102,13 @@ export function PuzzleTable({
   onUntangleVote: (approve: boolean) => void
   onUntangleVeto: (approve: boolean) => void
   onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
+  holds: readonly HoldView[]
+  won: boolean
+  serverTimeMs: number
+  releaseHoldVote: ReleaseHoldVoteState
+  onReleaseHold: (groupId: number, anchorPieceIndex: number) => void
+  onReleaseHoldVote: (approve: boolean) => void
+  onReleaseHoldVeto: (approve: boolean) => void
 }) {
   const { messages } = useI18n()
   const untangleUi = useUntangleVoteUi(untangleVote, selfId)
@@ -98,7 +117,7 @@ export function PuzzleTable({
   const sound = useSoundPref()
   const board = usePuzzleTableBoard(setup, sharedPlacements)
   useConnectSound(board.placements, active, sound.enabled)
-  useFinishSound(board.placements, active, sound.enabled, setup.seed)
+  useFinishSound(board.placements, active, sound.enabled, setup.seed, won)
   const interaction = usePuzzleTableInteraction(
     board,
     active,
@@ -120,7 +139,18 @@ export function PuzzleTable({
     onDragCancel,
     setup.rotationEnabled,
   )
-  usePuzzleTableWin(board, interaction, active)
+  usePuzzleTableWin(board, interaction, active, won)
+  const [releasePrompt, setReleasePrompt] = useState<HoldView | null>(null)
+  const promptHold =
+    releasePrompt &&
+    releaseHoldVote.phase !== 'open' &&
+    holds.some(
+      (hold) =>
+        hold.groupId === releasePrompt.groupId &&
+        hold.playerId === releasePrompt.playerId,
+    )
+      ? releasePrompt
+      : null
   usePuzzleTableGestures(board, interaction)
 
   const {
@@ -158,6 +188,30 @@ export function PuzzleTable({
     maybeTurnFromTap,
     onViewportContextMenu,
   } = interaction.tableActions
+
+  function onPiecePointerDown(
+    event: React.PointerEvent<HTMLCanvasElement>,
+    id: string,
+  ) {
+    const placement = board.placementsRef.current.find(
+      (piece) => piece.id === id,
+    )
+    const hold = placement
+      ? holds.find((item) => item.group === placement.group)
+      : undefined
+    if (
+      hold &&
+      hold.playerId !== selfId &&
+      holdIsOverdue(hold, serverTimeMs) &&
+      releaseHoldVote.phase !== 'open'
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      setReleasePrompt(hold)
+      return
+    }
+    onPointerDown(event, id)
+  }
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const drag = interaction.dragRef.current
@@ -265,7 +319,7 @@ export function PuzzleTable({
             dragGroup={interaction.dragGroup}
             padGroup={interaction.padGroup}
             padHoverGroup={interaction.padHoverGroup}
-            onPointerDown={onPointerDown}
+            onPointerDown={onPiecePointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             devMode={devMode}
@@ -275,6 +329,8 @@ export function PuzzleTable({
             cheatHoverId={interaction.cheatHoverId}
             cheatShapes={cheatShapes}
             cursors={cursors}
+            holds={holds}
+            players={players}
             fieldStyle={tableBackground.fieldStyle}
             adaptive={tableBackground.adaptive}
           />
@@ -352,13 +408,34 @@ export function PuzzleTable({
           onClose={untangleUi.canDismissModal ? untangleUi.dismiss : undefined}
         />
         <UntangleVoteResult vote={untangleUi.displayVote} />
+        {promptHold ? (
+          <ReleaseHoldPrompt
+            holderName={
+              players.find((player) => player.id === promptHold.playerId)
+                ?.name || promptHold.playerId
+            }
+            canVote={selfId !== promptHold.playerId}
+            onVote={() => {
+              onReleaseHold(promptHold.groupId, promptHold.anchorPieceIndex)
+              setReleasePrompt(null)
+            }}
+          />
+        ) : null}
+        <ReleaseHoldVoteDialog
+          vote={releaseHoldVote}
+          selfId={selfId}
+          players={players}
+          onVote={onReleaseHoldVote}
+          onVeto={onReleaseHoldVeto}
+        />
+        <ReleaseHoldVoteResult vote={releaseHoldVote} />
       </div>
     </div>
   )
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-vote-banner, .untangle-result, .table-background, .play-hidden-arrows'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-vote-banner, .untangle-result, .release-hold-prompt, .table-background, .play-hidden-arrows'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

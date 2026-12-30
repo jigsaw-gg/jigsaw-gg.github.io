@@ -61,6 +61,7 @@ pub(super) fn force_release_player(st: &mut RoomState, player_id: &str, reason: 
         }));
         broadcast_input(st, event);
         super::board_gap::note_board_gap(st, "force_release", Some(player_id));
+        super::release_hold_vote::tick_vote(st);
     }
 }
 
@@ -109,6 +110,7 @@ pub(super) fn tick_once(st: &mut RoomState) {
     }
 
     super::untangle_vote::tick_vote(st);
+    super::release_hold_vote::tick_vote(st);
 
     st.tick_id = st.tick_id.wrapping_add(1);
     let server_now = now_ms() as f64;
@@ -171,6 +173,7 @@ pub(super) fn tick_once(st: &mut RoomState) {
             holdings: st.holdings_proto(),
             resync,
             untangle_anim_remaining_ms: super::untangle_anim::remaining_ms(st),
+            won: st.won,
         };
         deliver_tick(st, &pid, tick);
     }
@@ -221,6 +224,7 @@ pub(super) fn broadcast_pose_tick(st: &mut RoomState) {
             holdings: st.holdings_proto(),
             resync: false,
             untangle_anim_remaining_ms: super::untangle_anim::remaining_ms(st),
+            won: st.won,
         };
         deliver_pose_tick(st, &pid, tick);
     }

@@ -130,6 +130,15 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         client_envelope::Body::SetUntangleVoteConfig(req) => {
             super::untangle_vote::handle_set_config(st, player_id, req);
         }
+        client_envelope::Body::RequestReleaseHold(req) => {
+            super::release_hold_vote::handle_request(st, player_id, req);
+        }
+        client_envelope::Body::CastReleaseHoldVote(vote) => {
+            super::release_hold_vote::handle_cast(st, player_id, vote);
+        }
+        client_envelope::Body::VetoReleaseHold(veto) => {
+            super::release_hold_vote::handle_veto(st, player_id, veto);
+        }
         client_envelope::Body::Telemetry(batch) => {
             otel::forward_client_otlp(player_id, &st.game_id, batch.otlp_protobuf);
         }

@@ -35,7 +35,7 @@ impl Default for UntangleVoteState {
 }
 
 pub fn handle_request(st: &mut RoomState, player_id: &str) {
-    if super::untangle_anim::animating(st) {
+    if st.won || super::untangle_anim::animating(st) {
         return;
     }
     if st.untangle_vote.phase == UntangleVotePhase::Open {

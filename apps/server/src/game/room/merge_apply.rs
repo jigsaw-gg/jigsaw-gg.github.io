@@ -1,6 +1,6 @@
 use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
 use super::merge_commit::{CommittedMerge, remember_commit};
-use super::{Hold, RoomState};
+use super::{Hold, RoomState, now_ms};
 use crate::game::sync_profile::SyncProfile;
 use crate::proto::game::v1::{MergeGroups, MergeResult, server_envelope};
 
@@ -38,6 +38,13 @@ pub(super) fn apply_accepted_merge(
         }
     }
     st.bump_board_rev();
+    let held_since_ms = [merge.moving_group_id, merge.target_group_id]
+        .into_iter()
+        .filter_map(|group_id| st.holdings.get(&group_id))
+        .filter(|hold| hold.player_id == player_id)
+        .map(|hold| hold.held_since_ms)
+        .min()
+        .unwrap_or_else(now_ms);
     st.holdings.remove(&merge.moving_group_id);
     st.holdings.remove(&merge.target_group_id);
     // Keep hold on resulting group for the requester.
@@ -48,6 +55,7 @@ pub(super) fn apply_accepted_merge(
             anchor_piece_index: anchor_index,
             group_id: resulting,
             members: all_members.clone(),
+            held_since_ms,
         },
     );
     remember_commit(

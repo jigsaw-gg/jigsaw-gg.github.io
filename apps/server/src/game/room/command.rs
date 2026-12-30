@@ -140,6 +140,8 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 creator_player_id: st.creator_player_id.clone(),
                 untangle_vote_config: Some(st.untangle_config),
                 untangle_vote: Some(super::untangle_vote::vote_update(st)),
+                won: st.won,
+                release_hold_vote: Some(super::release_hold_tally::vote_update(st)),
             }));
             let welcome = StreamFrame {
                 stream: StreamKind::World as i32,
@@ -203,6 +205,8 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 creator_player_id: st.creator_player_id.clone(),
                 untangle_vote_config: Some(st.untangle_config),
                 untangle_vote: Some(super::untangle_vote::vote_update(st)),
+                won: st.won,
+                release_hold_vote: Some(super::release_hold_tally::vote_update(st)),
             }));
             let welcome = StreamFrame {
                 stream: StreamKind::World as i32,
