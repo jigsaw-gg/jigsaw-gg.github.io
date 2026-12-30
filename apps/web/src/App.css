@@ -1204,6 +1204,50 @@ textarea.gamepad-focused,
   cursor: default;
 }
 
+.play-hidden-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.play-hidden-arrow {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 2.75rem;
+  height: 2.35rem;
+  padding: 0 0.45rem 0 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.28);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.play-hidden-arrow:hover,
+.play-hidden-arrow:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.play-hidden-arrow__glyph {
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.play-hidden-arrow__count {
+  min-width: 0.9rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 .win-celebration {
   position: absolute;
   inset: 0;

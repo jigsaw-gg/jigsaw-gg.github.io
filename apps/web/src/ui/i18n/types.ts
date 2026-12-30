@@ -157,6 +157,7 @@ export interface Messages {
     asking: string
     playArea: string
     imageError: string
+    hiddenPiecesReveal: (count: number) => string
     back: string
     rosterLabel: (count: number) => string
     connectionsCaption: string

@@ -17,8 +17,11 @@ import { useFinishSound } from '../sound/useFinishSound.ts'
 import { useSoundPref } from '../sound/useSoundPref.ts'
 import { TableSettings } from '../tableBackground/TableSettings.tsx'
 import { useTableBackground } from '../tableBackground/useTableBackground.ts'
+import { HiddenPieceArrows } from './HiddenPieceArrows.tsx'
 import { PuzzleTableChrome } from './PuzzleTableChrome.tsx'
 import { PuzzleTableWorld } from './PuzzleTableWorld.tsx'
+import { paintPlacements } from './puzzleTableTurnAnim.ts'
+import { useRevealHiddenPieces } from './useRevealHiddenPieces.ts'
 import { usePuzzleTableBoard } from './usePuzzleTableBoard.ts'
 import { usePuzzleTableGestures } from './usePuzzleTableGestures.ts'
 import { usePuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
@@ -133,6 +136,14 @@ export function PuzzleTable({
     layout.cellW,
     layout.cellH,
     yieldNonce,
+  )
+  const painted = paintPlacements(placements, turnVisuals)
+  const revealHiddenPieces = useRevealHiddenPieces(
+    board,
+    interaction,
+    painted,
+    layout,
+    area,
   )
   const {
     finishDrag,
@@ -265,6 +276,16 @@ export function PuzzleTable({
             adaptive={tableBackground.adaptive}
           />
         )}
+        <HiddenPieceArrows
+          viewportRef={viewportRef}
+          view={view}
+          placements={painted}
+          offsets={interaction.offsets}
+          cellW={layout.cellW}
+          cellH={layout.cellH}
+          enabled={active && !interaction.boardLocked && !failed}
+          onReveal={revealHiddenPieces}
+        />
         <PuzzleTableChrome
           padPointer={interaction.padPointer}
           padHoverGroup={interaction.padHoverGroup}
@@ -324,7 +345,7 @@ export function PuzzleTable({
 }
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-result, .table-background, .play-hidden-arrows'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 function cheatPointerOverBoard(clientX: number, clientY: number): boolean {

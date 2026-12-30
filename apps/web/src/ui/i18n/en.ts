@@ -169,6 +169,8 @@ export const en: Messages = {
     asking: 'Loading setup from the game server…',
     playArea: 'Play area',
     imageError: 'Could not load the puzzle image.',
+    hiddenPiecesReveal: (count) =>
+      count === 1 ? 'Show 1 hidden piece' : `Show ${count} hidden pieces`,
     back: 'Back',
     rosterLabel: (count) => (count === 1 ? '1 player' : `${count} players`),
     connectionsCaption: 'Connections',

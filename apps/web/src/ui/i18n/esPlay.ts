@@ -9,7 +9,8 @@ export const esPlay: Messages['play'] = {
     'Elige el nombre que verán los demás jugadores antes de entrar en esta sesión.',
   join: 'Unirse',
   shareTitle: 'Invitar jugadores',
-  shareLede: 'Comparte un enlace del navegador o una invitación de Telegram Mini App.',
+  shareLede:
+    'Comparte un enlace del navegador o una invitación de Telegram Mini App.',
   shareClose: 'Cerrar',
   sessionTitle: 'Sesión de puzle',
   sourcePeer:
@@ -48,6 +49,8 @@ export const esPlay: Messages['play'] = {
   asking: 'Cargando la configuración desde el servidor…',
   playArea: 'Área de juego',
   imageError: 'No se pudo cargar la imagen del puzle.',
+  hiddenPiecesReveal: (count) =>
+    count === 1 ? 'Mostrar 1 pieza oculta' : `Mostrar ${count} piezas ocultas`,
   back: 'Volver',
   rosterLabel: (count) => (count === 1 ? '1 jugador' : `${count} jugadores`),
   connectionsCaption: 'Conexiones',

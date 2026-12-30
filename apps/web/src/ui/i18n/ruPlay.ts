@@ -22,7 +22,8 @@ export const ruPlay: Messages['play'] = {
     'Выберите имя, которое увидят другие игроки, прежде чем войти в эту сессию.',
   join: 'Войти',
   shareTitle: 'Пригласить игроков',
-  shareLede: 'Поделитесь ссылкой для браузера или приглашением в Telegram Mini App.',
+  shareLede:
+    'Поделитесь ссылкой для браузера или приглашением в Telegram Mini App.',
   shareClose: 'Закрыть',
   sessionTitle: 'Сессия пазла',
   sourcePeer:
@@ -60,6 +61,8 @@ export const ruPlay: Messages['play'] = {
   asking: 'Загрузка настроек с игрового сервера…',
   playArea: 'Игровое поле',
   imageError: 'Не удалось загрузить изображение пазла.',
+  hiddenPiecesReveal: (count) =>
+    `Показать ${count} ${ruPlural(count, 'скрытую деталь', 'скрытые детали', 'скрытых деталей')}`,
   back: 'Назад',
   rosterLabel: (count) =>
     `${count} ${ruPlural(count, 'игрок', 'игрока', 'игроков')}`,
