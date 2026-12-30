@@ -64,6 +64,11 @@ export function createPuzzleTablePieceDrag(
     const point = a().playPoint(event)
     const placement = s().placementsRef.current.find((piece) => piece.id === id)
     if (!point || !placement) return
+    if (placement.group === s().fixedGroupRef.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     if (s().dragRef.current?.pointerId === GAMEPAD_POINTER) finishDrag(true)
     s().selectionRef.current = null
     s().padGroupRef.current = null

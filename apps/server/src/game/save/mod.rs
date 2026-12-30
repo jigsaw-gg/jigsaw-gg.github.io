@@ -29,6 +29,10 @@ struct SaveDocument {
     rows: u32,
     groups: Vec<SaveGroup>,
     pieces: Vec<SavePiece>,
+    #[serde(default)]
+    edge_fixed: bool,
+    #[serde(default)]
+    edge_group_id: u32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -147,6 +151,8 @@ pub fn document_from_board(
         rows,
         groups,
         pieces,
+        edge_fixed: board.edge_fixed,
+        edge_group_id: board.edge_group_id,
     };
     serde_json::to_string_pretty(&doc).map_err(|err| err.to_string())
 }

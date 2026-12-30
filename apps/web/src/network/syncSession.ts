@@ -27,6 +27,9 @@ import {
   sendRequestReleaseHold as writeRequestReleaseHold,
   sendCastReleaseHoldVote as writeCastReleaseHoldVote,
   sendVetoReleaseHold as writeVetoReleaseHold,
+  sendRequestFixEdge as writeRequestFixEdge,
+  sendCastFixEdgeVote as writeCastFixEdgeVote,
+  sendVetoFixEdge as writeVetoFixEdge,
 } from './syncSend.ts'
 import {
   cancelCoalescedTickFlush,
@@ -274,6 +277,18 @@ export class GameSyncSession {
 
   sendVetoReleaseHold(approve: boolean): void {
     writeVetoReleaseHold(this.io, approve)
+  }
+
+  sendRequestFixEdge(): void {
+    writeRequestFixEdge(this.io)
+  }
+
+  sendCastFixEdgeVote(approve: boolean): void {
+    writeCastFixEdgeVote(this.io, approve)
+  }
+
+  sendVetoFixEdge(approve: boolean): void {
+    writeVetoFixEdge(this.io, approve)
   }
 
   sendMissingUpdates(req: {

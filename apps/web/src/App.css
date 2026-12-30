@@ -1543,7 +1543,7 @@ textarea.gamepad-focused,
 .play-roster {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 13.75rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 16.35rem);
   z-index: 6;
 }
 
@@ -1639,6 +1639,42 @@ textarea.gamepad-focused,
   top: max(0.75rem, env(safe-area-inset-top));
   right: calc(max(0.75rem, env(safe-area-inset-right)) + 9.75rem);
   z-index: 6;
+}
+
+.play-fix-edge {
+  position: absolute;
+  top: max(0.9rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 13.15rem);
+  z-index: 6;
+}
+
+.play-fix-edge__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.play-fix-edge__button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.play-fix-edge__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.play-fix-edge__icon {
+  display: block;
 }
 
 .play-untangle__button {

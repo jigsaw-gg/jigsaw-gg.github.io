@@ -35,6 +35,7 @@ import { createMergeGate, type MergeGate } from './mergeGate.ts'
 import type { HoldView } from '../holds.ts'
 import type { ReleaseHoldVoteState } from '../releaseHold.ts'
 import type { UntangleVoteState } from '../untangle.ts'
+import type { FixEdgeVoteState } from '../fixEdge.ts'
 
 export type Cell<T> = { current: T }
 
@@ -86,6 +87,9 @@ export type WorldRunDeps = {
   setWon: (won: boolean) => void
   setServerTimeMs: (serverTimeMs: number) => void
   setReleaseHoldVote: (vote: ReleaseHoldVoteState) => void
+  setFixEdgeVote: (vote: FixEdgeVoteState) => void
+  setEdgeFixed: (fixed: boolean) => void
+  setEdgeGroup: (group: string | null) => void
   wireTraceBuffer: WireTraceBuffer
   restingRef: Cell<Placement[] | null>
   builtRef: Cell<BuiltGeometry | null>
@@ -133,6 +137,9 @@ export type WorldRun = WorldRunDeps & {
   lastResyncRequestAtMs: number
   lastVoteServerSeq: bigint
   lastReleaseVoteServerSeq: bigint
+  lastFixEdgeVoteServerSeq: bigint
+  edgeFixed: boolean
+  edgeGroup: string | null
   untangleAnimating: boolean
   untanglePaintFrom: Placement[] | null
   untanglePaintAtMs: number
@@ -195,6 +202,9 @@ export function createWorldRun(deps: WorldRunDeps): WorldRun {
     lastResyncRequestAtMs: 0,
     lastVoteServerSeq: -1n,
     lastReleaseVoteServerSeq: -1n,
+    lastFixEdgeVoteServerSeq: -1n,
+    edgeFixed: false,
+    edgeGroup: null,
     untangleAnimating: false,
     untanglePaintFrom: null,
     untanglePaintAtMs: 0,

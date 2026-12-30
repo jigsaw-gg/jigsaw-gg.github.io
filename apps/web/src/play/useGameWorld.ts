@@ -19,12 +19,14 @@ import {
   type WireTraceTrack,
 } from '../world/wireTraceBuffer.ts'
 import { runWorldSession } from './worldSession/run.ts'
-import { IDLE_UNTANGLE_VOTE, type UntangleVoteState } from './untangle.ts'
+import type { UntangleVoteState } from './untangle.ts'
+import type { FixEdgeVoteState } from './fixEdge.ts'
 import type { HoldView } from './holds.ts'
 import {
   IDLE_RELEASE_HOLD_VOTE,
   type ReleaseHoldVoteState,
 } from './releaseHold.ts'
+import { useGameWorldVotes } from './useGameWorldVotes.ts'
 
 export type { RemoteCursor }
 
@@ -76,6 +78,12 @@ export function useGameWorld(
   requestReleaseHold: (groupId: number, anchorPieceIndex: number) => void
   castReleaseHoldVote: (approve: boolean) => void
   vetoReleaseHold: (approve: boolean) => void
+  fixEdgeVote: FixEdgeVoteState
+  edgeFixed: boolean
+  edgeGroup: string | null
+  requestFixEdge: () => void
+  castFixEdgeVote: (approve: boolean) => void
+  vetoFixEdge: (approve: boolean) => void
 } {
   const built = useMemo(() => {
     if (!setup || cols === null || rows === null) return null
@@ -109,9 +117,6 @@ export function useGameWorld(
   const [linkStallSeconds, setLinkStallSeconds] = useState<number | null>(null)
   const wireTraceBuffer = useMemo(() => new WireTraceBuffer(), [])
   const [wireTracks, setWireTracks] = useState<readonly WireTraceTrack[]>([])
-  const [untangleVote, setUntangleVote] =
-    useState<UntangleVoteState>(IDLE_UNTANGLE_VOTE)
-  const [untangleAnimating, setUntangleAnimating] = useState(false)
   const [holds, setHolds] = useState<HoldView[]>([])
   const [won, setWon] = useState(false)
   const [serverTimeMs, setServerTimeMs] = useState(0)
@@ -146,6 +151,26 @@ export function useGameWorld(
   const claimCounter = useRef(1n)
   const mergeCounter = useRef(1n)
   const sessionRef = useRef<GameSyncSession | null>(null)
+  const votes = useGameWorldVotes(sessionRef)
+  const {
+    untangleVote,
+    setUntangleVote,
+    untangleAnimating,
+    setUntangleAnimating,
+    fixEdgeVote,
+    setFixEdgeVote,
+    edgeFixed,
+    setEdgeFixed,
+    edgeGroup,
+    setEdgeGroup,
+    requestUntangle,
+    castUntangleVote,
+    vetoUntangle,
+    setUntangleVoteConfig,
+    requestFixEdge,
+    castFixEdgeVote,
+    vetoFixEdge,
+  } = votes
 
   const api = useRef<SyncApi>({
     reportPointer: () => {},
@@ -186,6 +211,9 @@ export function useGameWorld(
       setWon,
       setServerTimeMs,
       setReleaseHoldVote,
+      setFixEdgeVote,
+      setEdgeFixed,
+      setEdgeGroup,
       wireTraceBuffer,
       restingRef,
       builtRef,
@@ -216,6 +244,11 @@ export function useGameWorld(
     joinGeneration,
     setTransport,
     wireTraceBuffer,
+    setUntangleVote,
+    setUntangleAnimating,
+    setFixEdgeVote,
+    setEdgeFixed,
+    setEdgeGroup,
   ])
 
   const reportPointer = useCallback((x: number, y: number) => {
@@ -239,21 +272,6 @@ export function useGameWorld(
   const reportDragCancel = useCallback(() => {
     api.current.reportDragCancel()
   }, [])
-  const requestUntangle = useCallback(() => {
-    sessionRef.current?.sendRequestUntangle()
-  }, [])
-  const castUntangleVote = useCallback((approve: boolean) => {
-    sessionRef.current?.sendCastUntangleVote(approve)
-  }, [])
-  const vetoUntangle = useCallback((approve: boolean) => {
-    sessionRef.current?.sendVetoUntangle(approve)
-  }, [])
-  const setUntangleVoteConfig = useCallback(
-    (approvalPercent: number, timeoutMs: number) => {
-      sessionRef.current?.sendUntangleVoteConfig(approvalPercent, timeoutMs)
-    },
-    [],
-  )
   const requestReleaseHold = useCallback(
     (groupId: number, anchorPieceIndex: number) => {
       sessionRef.current?.sendRequestReleaseHold(groupId, anchorPieceIndex)
@@ -295,5 +313,11 @@ export function useGameWorld(
     requestReleaseHold,
     castReleaseHoldVote,
     vetoReleaseHold,
+    fixEdgeVote,
+    edgeFixed,
+    edgeGroup,
+    requestFixEdge,
+    castFixEdgeVote,
+    vetoFixEdge,
   }
 }

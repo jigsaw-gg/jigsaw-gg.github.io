@@ -141,6 +141,16 @@ pub fn apply_untangle(st: &mut RoomState) {
         st.cell_w,
         st.cell_h,
     );
+    if packed.edge_fixed {
+        crate::game::fix_edge::seat_assembled_edge(
+            &mut packed,
+            &st.setup,
+            st.cols,
+            st.rows,
+            st.cell_w,
+            st.cell_h,
+        );
+    }
     let to: Vec<_> = packed
         .pieces
         .iter()
@@ -176,6 +186,7 @@ pub fn cancel_timeout(st: &mut RoomState) {
     st.untangle_vote.deadline_ms = 0;
     st.untangle_vote.resolution = UntangleVoteResolution::Timeout;
     broadcast_vote(st);
+    super::fix_edge_vote::start_pending_if_ready(st);
 }
 
 pub fn resolve(st: &mut RoomState, passed: bool, resolution: UntangleVoteResolution) {
@@ -190,6 +201,7 @@ pub fn resolve(st: &mut RoomState, passed: bool, resolution: UntangleVoteResolut
         apply_untangle(st);
     }
     broadcast_vote(st);
+    super::fix_edge_vote::start_pending_if_ready(st);
 }
 
 pub fn maybe_resolve_tally(st: &mut RoomState) {

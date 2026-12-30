@@ -186,7 +186,7 @@ fn repeated_merge_id_does_not_move_pieces_again() {
 }
 
 #[test]
-fn completed_puzzle_is_one_group_with_one_rotation() {
+fn merged_group_keeps_one_rotation() {
     let mut st = room(true);
     let mut rx = attach(&mut st, "a");
     let origin = (60_000, 60_000);
@@ -196,12 +196,27 @@ fn completed_puzzle_is_one_group_with_one_rotation() {
     }
     place(&mut st, 0, origin, 3, 0);
     claim(&mut st, "a", 0);
-    for target in 1..6 {
+    // Keep one piece free: a finished 3×2 board is also a finished border,
+    // and the solo fix-edge vote would rotate the group upright.
+    for target in 1..5 {
         let result = merge(&mut st, &mut rx, 0, target, origin);
         assert!(result.accepted, "{target}: {}", result.reject_reason);
     }
-    let groups: HashSet<u32> = st.board.pieces.iter().map(|p| p.group_id).collect();
-    let rotations: HashSet<u32> = st.board.pieces.iter().map(|p| p.rotation).collect();
-    assert_eq!(groups.len(), 1);
+    let joined: HashSet<u32> = st
+        .board
+        .pieces
+        .iter()
+        .filter(|piece| piece.piece_index != 5)
+        .map(|piece| piece.group_id)
+        .collect();
+    let rotations: HashSet<u32> = st
+        .board
+        .pieces
+        .iter()
+        .filter(|piece| piece.piece_index != 5)
+        .map(|piece| piece.rotation)
+        .collect();
+    assert_eq!(joined.len(), 1);
     assert_eq!(rotations, HashSet::from([3]));
+    assert!(!st.board.edge_fixed);
 }

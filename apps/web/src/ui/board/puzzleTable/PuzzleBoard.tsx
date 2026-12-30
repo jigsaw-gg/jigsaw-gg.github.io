@@ -3,6 +3,7 @@ import type { PuzzleSetup } from '../../../play/session.ts'
 import type { HoldView } from '../../../play/holds.ts'
 import type { ReleaseHoldVoteState } from '../../../play/releaseHold.ts'
 import type { UntangleVoteState } from '../../../play/untangle.ts'
+import type { FixEdgeVoteState } from '../../../play/fixEdge.ts'
 import type { RemoteCursor } from '../../../play/useGameWorld.ts'
 import type { Placement } from '../../../world/placement/index.ts'
 import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
@@ -42,6 +43,12 @@ export function PuzzleBoard({
   onReleaseHold,
   onReleaseHoldVote,
   onReleaseHoldVeto,
+  fixEdgeVote,
+  edgeFixed,
+  edgeGroup,
+  onFixEdge,
+  onFixEdgeVote,
+  onFixEdgeVeto,
 }: {
   setup: PuzzleSetup
   active: boolean
@@ -81,6 +88,12 @@ export function PuzzleBoard({
   onReleaseHold: (groupId: number, anchorPieceIndex: number) => void
   onReleaseHoldVote: (approve: boolean) => void
   onReleaseHoldVeto: (approve: boolean) => void
+  fixEdgeVote: FixEdgeVoteState
+  edgeFixed: boolean
+  edgeGroup: string | null
+  onFixEdge: () => void
+  onFixEdgeVote: (approve: boolean) => void
+  onFixEdgeVeto: (approve: boolean) => void
 }) {
   return (
     <PuzzleTable
@@ -118,6 +131,12 @@ export function PuzzleBoard({
       onReleaseHold={onReleaseHold}
       onReleaseHoldVote={onReleaseHoldVote}
       onReleaseHoldVeto={onReleaseHoldVeto}
+      fixEdgeVote={fixEdgeVote}
+      edgeFixed={edgeFixed}
+      edgeGroup={edgeGroup}
+      onFixEdge={onFixEdge}
+      onFixEdgeVote={onFixEdgeVote}
+      onFixEdgeVeto={onFixEdgeVeto}
     />
   )
 }

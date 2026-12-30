@@ -32,6 +32,9 @@ pub(super) fn maybe_pronounce_win(st: &mut RoomState) {
     if st.release_hold_vote.phase == crate::proto::game::v1::UntangleVotePhase::Open {
         super::release_hold_vote::cancel_idle(st);
     }
+    if st.fix_edge_vote.phase == crate::proto::game::v1::UntangleVotePhase::Open {
+        super::fix_edge_vote::cancel_idle(st);
+    }
     let event = st.server_envelope(server_envelope::Body::GameEvent(GameEvent {
         kind: game_event::Kind::GameWon as i32,
         message: "won".into(),

@@ -25,6 +25,10 @@ export interface PieceStateJson {
 export interface BoardSnapshotJson {
   boardRev: string | number
   pieces: PieceStateJson[]
+  /** True when the assembled border is locked in the table center. */
+  edgeFixed?: boolean
+  /** Group id of the locked border. Meaningful only when edgeFixed. */
+  edgeGroupId?: number
 }
 
 export interface PlayerInfoJson {

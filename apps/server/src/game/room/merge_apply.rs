@@ -69,6 +69,18 @@ pub(super) fn apply_accepted_merge(
             members: all_members.clone(),
         },
     );
+    let joined_fixed = st.board.edge_fixed
+        && (merge.moving_group_id == st.board.edge_group_id
+            || merge.target_group_id == st.board.edge_group_id);
+    if joined_fixed {
+        st.board.edge_group_id = resulting;
+        if let Some(hold) = st.holdings.get(&resulting) {
+            let holder = hold.player_id.clone();
+            super::tick::force_release_player(st, &holder, "fix-edge");
+        }
+    }
+    super::fix_edge_tally::after_board_change(st);
+    super::fix_edge_vote::maybe_autostart(st, player_id);
     if let Some(player) = st.players.get_mut(player_id) {
         player.connections = player.connections.saturating_add(1);
     }

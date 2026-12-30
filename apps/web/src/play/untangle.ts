@@ -84,7 +84,7 @@ function phaseName(phase: UntangleVotePhase): UntangleVotePhaseName {
 }
 
 export function voteFromProto(
-  update: UntangleVoteUpdate | undefined,
+  update: UntangleVoteUpdate | undefined | null,
   fallbackCreator = '',
 ): UntangleVoteState {
   if (!update) {

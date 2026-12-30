@@ -29,6 +29,8 @@ fn board(pieces: Vec<PieceState>) -> BoardSnapshot {
     BoardSnapshot {
         board_rev: 8,
         pieces,
+        edge_fixed: false,
+        edge_group_id: 0,
     }
 }
 

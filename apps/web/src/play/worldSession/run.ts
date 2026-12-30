@@ -10,6 +10,7 @@ import {
   boardJsonToPlacements,
   syncPieceRevsFromSnapshot,
 } from '../applyTick.ts'
+import { noteEdgeLock } from './edgeLock.ts'
 import {
   absorbAuthoritativeBoard,
   applyBoard,
@@ -32,6 +33,7 @@ import {
   onMergeResult,
   onPresence,
   onReleaseHoldVote,
+  onFixEdgeVote,
   onUntangleVote,
   onWelcome,
 } from './sessionEvents.ts'
@@ -68,6 +70,9 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
     if (Number.isFinite(br) && br >= 0) {
       run.lastAppliedBoardRev = BigInt(br)
     }
+    if (deps.board.edgeFixed !== undefined) {
+      noteEdgeLock(run, deps.board.edgeFixed, deps.board.edgeGroupId ?? 0)
+    }
   }
   queueMicrotask(() => {
     if (run.closed) return
@@ -90,6 +95,7 @@ export function runWorldSession(deps: WorldRunDeps): () => void {
       onGameEvent: (gameEvent) => onGameEvent(run, gameEvent),
       onUntangleVote: (vote, seq) => onUntangleVote(run, vote, seq),
       onReleaseHoldVote: (vote, seq) => onReleaseHoldVote(run, vote, seq),
+      onFixEdgeVote: (vote, seq) => onFixEdgeVote(run, vote, seq),
       onHeartbeatAck: (rtt) => run.setRttMs(rtt),
       onClose: () => {
         if (run.closed) return

@@ -69,6 +69,7 @@ export function createPuzzleTableRotate(
     if (s().dragRef.current || !canTurn()) return
     const placement = s().placementsRef.current.find((piece) => piece.id === id)
     if (!placement) return
+    if (placement.group === s().fixedGroupRef.current) return
     s().dragRef.current = {
       pointerId: ROTATE_POINTER,
       id,
@@ -147,7 +148,11 @@ export function createPuzzleTableRotate(
   }
 
   function wheelOverPiece(clientX: number, clientY: number): boolean {
-    return canTurn() && pieceAtClient(clientX, clientY) !== null
+    if (!canTurn()) return false
+    const id = pieceAtClient(clientX, clientY)
+    if (!id) return false
+    const placement = s().placementsRef.current.find((piece) => piece.id === id)
+    return Boolean(placement && placement.group !== s().fixedGroupRef.current)
   }
 
   /** Wheel over a piece turns it; empty table keeps the wheel for zoom. */

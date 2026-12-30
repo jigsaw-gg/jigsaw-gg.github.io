@@ -46,6 +46,9 @@ pub fn handle_request(st: &mut RoomState, player_id: &str) {
         }
         return;
     }
+    if st.fix_edge_vote.phase == UntangleVotePhase::Open {
+        return;
+    }
     let eligible = eligible_ids(st);
     if !eligible.iter().any(|id| id == player_id) {
         return;
@@ -101,7 +104,9 @@ pub fn handle_set_config(st: &mut RoomState, player_id: &str, req: SetUntangleVo
     };
     st.untangle_config = clamp_config(config);
     maybe_resolve_tally(st);
+    super::fix_edge_tally::maybe_resolve_tally(st);
     broadcast_vote(st);
+    super::fix_edge_tally::broadcast_vote(st);
 }
 
 pub fn tick_vote(st: &mut RoomState) {

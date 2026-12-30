@@ -1,31 +1,18 @@
-import { useState, type ReactNode } from 'react'
-import type { PuzzleSetup } from '../../../play/session.ts'
+import { useState } from 'react'
 import { holdIsOverdue, type HoldView } from '../../../play/holds.ts'
-import type { ReleaseHoldVoteState } from '../../../play/releaseHold.ts'
-import type { UntangleVoteState } from '../../../play/untangle.ts'
-import { UntangleButton } from '../untangle/UntangleButton.tsx'
-import { UntangleVoteDialog } from '../untangle/UntangleVoteDialog.tsx'
-import { UntangleVoteOverlay } from '../untangle/UntangleVoteOverlay.tsx'
-import { UntangleVoteResult } from '../untangle/UntangleVoteResult.tsx'
-import { useUntangleVoteUi } from '../untangle/useUntangleVoteUi.ts'
-import { ReleaseHoldPrompt } from '../holds/ReleaseHoldPrompt.tsx'
-import { ReleaseHoldVoteDialog } from '../holds/ReleaseHoldVoteDialog.tsx'
-import { ReleaseHoldVoteResult } from '../holds/ReleaseHoldVoteResult.tsx'
-import type { RemoteCursor } from '../../../play/useGameWorld.ts'
-import { nearIncludes, type Placement } from '../../../world/placement/index.ts'
-import type { WireTraceTrack } from '../../../world/wireTraceBuffer.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useDevModeEnabled } from '../../useDevMode.ts'
-import { pieceAtPoint } from './cheatNeighbors.ts'
-import { PlayerRoster } from '../playerRoster/PlayerRoster.tsx'
-import { SoundToggle } from '../sound/SoundToggle.tsx'
+import {
+  cheatHoverPieceId,
+  cheatPointerOverBoard,
+} from './puzzleTableCheatHover.ts'
 import { useConnectSound } from '../sound/useConnectSound.ts'
 import { useFinishSound } from '../sound/useFinishSound.ts'
 import { useSoundPref } from '../sound/useSoundPref.ts'
-import { TableSettings } from '../tableBackground/TableSettings.tsx'
 import { useTableBackground } from '../tableBackground/useTableBackground.ts'
 import { HiddenPieceArrows } from './HiddenPieceArrows.tsx'
 import { PuzzleTableChrome } from './PuzzleTableChrome.tsx'
+import { PuzzleTableOverlay } from './PuzzleTableOverlay.tsx'
 import { PuzzleTableWorld } from './PuzzleTableWorld.tsx'
 import { paintPlacements } from './puzzleTableTurnAnim.ts'
 import { useRevealHiddenPieces } from './useRevealHiddenPieces.ts'
@@ -35,6 +22,7 @@ import { usePuzzleTableInteraction } from './usePuzzleTableInteraction.ts'
 import { usePuzzleTableLifecycle } from './usePuzzleTableLifecycle.ts'
 import { usePuzzleTableTurnAnim } from './usePuzzleTableTurnAnim.ts'
 import { usePuzzleTableWin } from './usePuzzleTableWin.ts'
+import type { PuzzleTableProps } from './puzzleTableProps.ts'
 
 export function PuzzleTable({
   setup,
@@ -70,48 +58,14 @@ export function PuzzleTable({
   onReleaseHold,
   onReleaseHoldVote,
   onReleaseHoldVeto,
-}: {
-  setup: PuzzleSetup
-  active: boolean
-  placements: Placement[]
-  cursors: readonly RemoteCursor[]
-  raisedGroups: readonly string[]
-  yieldNonce: number
-  onLeave: () => void
-  onPointer: (x: number, y: number) => void
-  onPointerGone: () => void
-  onDrag: (placements: Placement[], anchorId: string) => void
-  onRotate: (anchorId: string, quarterTurns: number) => void
-  onDragEnd: (placements: Placement[]) => void
-  onDragCancel: () => void
-  showWireTracks?: boolean
-  wireTracks?: readonly WireTraceTrack[]
-  onWireTracksPrefChange?: (enabled: boolean) => void
-  devSave?: ReactNode
-  players: readonly {
-    id: string
-    name: string
-    self: boolean
-    connections: number
-  }[]
-  selfId: string
-  creatorPlayerId: string
-  untangleVote: UntangleVoteState
-  untangleAnimating: boolean
-  onUntangle: () => void
-  onUntangleVote: (approve: boolean) => void
-  onUntangleVeto: (approve: boolean) => void
-  onUntangleConfig: (approvalPercent: number, timeoutMs: number) => void
-  holds: readonly HoldView[]
-  won: boolean
-  serverTimeMs: number
-  releaseHoldVote: ReleaseHoldVoteState
-  onReleaseHold: (groupId: number, anchorPieceIndex: number) => void
-  onReleaseHoldVote: (approve: boolean) => void
-  onReleaseHoldVeto: (approve: boolean) => void
-}) {
+  fixEdgeVote,
+  edgeFixed,
+  edgeGroup,
+  onFixEdge,
+  onFixEdgeVote,
+  onFixEdgeVeto,
+}: PuzzleTableProps) {
   const { messages } = useI18n()
-  const untangleUi = useUntangleVoteUi(untangleVote, selfId)
   const devMode = useDevModeEnabled()
   const tableBackground = useTableBackground(setup)
   const sound = useSoundPref()
@@ -128,6 +82,7 @@ export function PuzzleTable({
     onDragCancel,
     setup.rotationEnabled,
     untangleAnimating,
+    edgeFixed ? edgeGroup : null,
   )
   usePuzzleTableLifecycle(
     board,
@@ -234,38 +189,24 @@ export function PuzzleTable({
       interaction.setCheatHoverId(null)
       return
     }
-    const rect = viewport.getBoundingClientRect()
-    const worldX = (event.clientX - rect.left - camera.x) / camera.zoom
-    const worldY = (event.clientY - rect.top - camera.y) / camera.zoom
-    const dragging = interaction.dragRef.current?.group
-    const next = pieceAtPoint(
-      worldX,
-      worldY,
-      board.placementsRef.current,
-      interaction.offsetsRef.current,
-      board.cheatShapes,
-      layout.cellW,
-      layout.cellH,
-      (id) => {
-        const placement = board.placementsRef.current.find(
-          (piece) => piece.id === id,
-        )
-        if (!placement) return 0
-        if (
-          placement.group === dragging ||
-          placement.group === interaction.frontGroup ||
-          raisedGroups.includes(placement.group)
-        ) {
-          return 3
-        }
-        if (nearIncludes(interaction.near, placement.id)) {
-          return 2
-        }
-        return 1
-      },
-      board.cheatPaintOrder,
+    interaction.setCheatHoverId(
+      cheatHoverPieceId({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        viewport,
+        camera,
+        placements: board.placementsRef.current,
+        offsets: interaction.offsetsRef.current,
+        cheatShapes: board.cheatShapes,
+        cellW: layout.cellW,
+        cellH: layout.cellH,
+        dragging: interaction.dragRef.current?.group,
+        frontGroup: interaction.frontGroup,
+        raisedGroups,
+        near: interaction.near,
+        cheatPaintOrder: board.cheatPaintOrder,
+      }),
     )
-    interaction.setCheatHoverId(next)
   }
 
   const viewportClass = [
@@ -317,6 +258,7 @@ export function PuzzleTable({
             frontGroup={interaction.frontGroup}
             raisedGroups={raisedGroups}
             dragGroup={interaction.dragGroup}
+            fixedGroup={edgeFixed ? edgeGroup : null}
             padGroup={interaction.padGroup}
             padHoverGroup={interaction.padHoverGroup}
             onPointerDown={onPiecePointerDown}
@@ -367,83 +309,40 @@ export function PuzzleTable({
           cruiseStick={interaction.cruiseStick}
           handover={interaction.handover}
         />
-        <PlayerRoster players={players} />
-        <div
-          className="play-untangle"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <UntangleButton
-            disabled={untangleVote.phase === 'open' || untangleAnimating}
-            onClick={onUntangle}
-          />
-        </div>
-        <SoundToggle enabled={sound.enabled} onToggle={sound.toggle} />
-        <TableSettings
-          pref={tableBackground.pref}
-          onChange={tableBackground.setPref}
+        <PuzzleTableOverlay
+          active={active}
+          placements={placements}
+          cols={model.cols}
+          rows={model.rows}
+          players={players}
+          selfId={selfId}
+          creatorPlayerId={creatorPlayerId}
+          untangleVote={untangleVote}
+          untangleAnimating={untangleAnimating}
+          onUntangle={onUntangle}
+          onUntangleVote={onUntangleVote}
+          onUntangleVeto={onUntangleVeto}
+          onUntangleConfig={onUntangleConfig}
+          promptHold={promptHold}
+          releaseHoldVote={releaseHoldVote}
+          onReleaseHold={onReleaseHold}
+          onReleaseHoldVote={onReleaseHoldVote}
+          onReleaseHoldVeto={onReleaseHoldVeto}
+          onReleasePromptClear={() => setReleasePrompt(null)}
+          fixEdgeVote={fixEdgeVote}
+          edgeFixed={edgeFixed}
+          onFixEdge={onFixEdge}
+          onFixEdgeVote={onFixEdgeVote}
+          onFixEdgeVeto={onFixEdgeVeto}
+          soundEnabled={sound.enabled}
+          onSoundToggle={sound.toggle}
+          tablePref={tableBackground.pref}
+          onTablePref={tableBackground.setPref}
           contrast={tableBackground.contrast}
           extras={tableBackground.extras}
           adaptive={tableBackground.adaptive}
-          untangleConfig={untangleVote.config}
-          canEditUntangle={
-            selfId === (untangleVote.creatorPlayerId || creatorPlayerId)
-          }
-          onUntangleConfig={onUntangleConfig}
         />
-        {untangleUi.showOverlay ? (
-          <UntangleVoteOverlay
-            interactive={untangleUi.voteLive}
-            onOpen={untangleUi.openModal}
-            onDismiss={untangleUi.dismiss}
-          />
-        ) : null}
-        <UntangleVoteDialog
-          vote={untangleUi.displayVote}
-          open={untangleUi.showModal}
-          live={untangleUi.voteLive}
-          selfId={selfId}
-          players={players}
-          onVote={onUntangleVote}
-          onVeto={onUntangleVeto}
-          onClose={untangleUi.canDismissModal ? untangleUi.dismiss : undefined}
-        />
-        <UntangleVoteResult vote={untangleUi.displayVote} />
-        {promptHold ? (
-          <ReleaseHoldPrompt
-            holderName={
-              players.find((player) => player.id === promptHold.playerId)
-                ?.name || promptHold.playerId
-            }
-            canVote={selfId !== promptHold.playerId}
-            onVote={() => {
-              onReleaseHold(promptHold.groupId, promptHold.anchorPieceIndex)
-              setReleasePrompt(null)
-            }}
-          />
-        ) : null}
-        <ReleaseHoldVoteDialog
-          vote={releaseHoldVote}
-          selfId={selfId}
-          players={players}
-          onVote={onReleaseHoldVote}
-          onVeto={onReleaseHoldVeto}
-        />
-        <ReleaseHoldVoteResult vote={releaseHoldVote} />
       </div>
     </div>
   )
-}
-
-const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .untangle-vote, .untangle-vote-banner, .untangle-result, .release-hold-prompt, .table-background, .play-hidden-arrows'
-
-/** True when the pointer is over the board, including through a piece canvas. */
-function cheatPointerOverBoard(clientX: number, clientY: number): boolean {
-  const stack = document.elementsFromPoint(clientX, clientY)
-  for (const el of stack) {
-    if (!(el instanceof Element)) continue
-    if (el.closest(CHEAT_CHROME)) return false
-    if (el.closest('.play-world')) return true
-  }
-  return false
 }

@@ -20,6 +20,7 @@ export function PieceCanvas({
   offsetY,
   raised,
   dragging,
+  behind,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -34,6 +35,7 @@ export function PieceCanvas({
   offsetY: number
   raised: boolean
   dragging: boolean
+  behind?: boolean
   onPointerDown: (
     event: React.PointerEvent<HTMLCanvasElement>,
     id: string,
@@ -73,7 +75,7 @@ export function PieceCanvas({
     top: placement.y + cellH / 2 - height / 2,
     width,
     height,
-    zIndex: raised ? 3 : near || glow > 0.04 ? 2 : 1,
+    zIndex: behind ? 0 : raised ? 3 : near || glow > 0.04 ? 2 : 1,
     transform: shift,
     '--piece-glow': glow,
     '--piece-glow-tight': `${halo.tight}px`,

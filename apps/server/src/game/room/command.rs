@@ -4,11 +4,8 @@ use super::fanout::{broadcast_world, build_presence_frame};
 use super::input::apply_client_input;
 use super::tick::force_release_player;
 use super::{AttachResult, PlayerRuntime, RoomCommand, RoomState};
-use crate::game::constants::{HEARTBEAT_TIMEOUT_MS, RELAY_TICK_HZ, TICK_HZ};
 use crate::game::motion::Trajectory;
 use crate::game::pose_delta::RecipientSync;
-use crate::game::sync_profile::SyncProfile;
-use crate::proto::game::v1::{StreamFrame, StreamKind, Welcome, server_envelope};
 
 fn known_display_name(st: &RoomState, player_id: &str, display_name: String) -> String {
     if !display_name.is_empty() {
@@ -118,39 +115,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
             entry.sync = RecipientSync::default();
             st.observers.remove(&player_id);
 
-            let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
-                player_id: player_id.clone(),
-                board: Some(st.welcome_board()),
-                players: st.snapshot_players(),
-                holdings: st.holdings_proto(),
-                tick_hz: if st.sync_profile == SyncProfile::Relay {
-                    RELAY_TICK_HZ
-                } else {
-                    TICK_HZ
-                },
-                heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
-                dual_bidi_streams: dual,
-                transport: transport as i32,
-                presentation_delay_ms: if st.sync_profile == SyncProfile::Relay {
-                    0
-                } else {
-                    st.presentation_delay_ms
-                },
-                sync_profile: st.sync_profile.to_proto() as i32,
-                creator_player_id: st.creator_player_id.clone(),
-                untangle_vote_config: Some(st.untangle_config),
-                untangle_vote: Some(super::untangle_vote::vote_update(st)),
-                won: st.won,
-                release_hold_vote: Some(super::release_hold_tally::vote_update(st)),
-            }));
-            let welcome = StreamFrame {
-                stream: StreamKind::World as i32,
-                seq: welcome_body.seq,
-                time_ms: welcome_body.server_time_ms,
-                body: Some(crate::proto::game::v1::stream_frame::Body::Server(
-                    welcome_body,
-                )),
-            };
+            let welcome = super::welcome::welcome_frame(st, &player_id, dual, transport);
 
             let presence = build_presence_frame(st, Vec::new());
             broadcast_world(st, presence);
@@ -183,39 +148,7 @@ pub(super) fn handle_command(st: &mut RoomState, cmd: RoomCommand) {
                 },
             );
 
-            let welcome_body = st.server_envelope(server_envelope::Body::Welcome(Welcome {
-                player_id: observer_id.clone(),
-                board: Some(st.welcome_board()),
-                players: st.snapshot_players(),
-                holdings: st.holdings_proto(),
-                tick_hz: if st.sync_profile == SyncProfile::Relay {
-                    RELAY_TICK_HZ
-                } else {
-                    TICK_HZ
-                },
-                heartbeat_timeout_ms: HEARTBEAT_TIMEOUT_MS,
-                dual_bidi_streams: dual,
-                transport: transport as i32,
-                presentation_delay_ms: if st.sync_profile == SyncProfile::Relay {
-                    0
-                } else {
-                    st.presentation_delay_ms
-                },
-                sync_profile: st.sync_profile.to_proto() as i32,
-                creator_player_id: st.creator_player_id.clone(),
-                untangle_vote_config: Some(st.untangle_config),
-                untangle_vote: Some(super::untangle_vote::vote_update(st)),
-                won: st.won,
-                release_hold_vote: Some(super::release_hold_tally::vote_update(st)),
-            }));
-            let welcome = StreamFrame {
-                stream: StreamKind::World as i32,
-                seq: welcome_body.seq,
-                time_ms: welcome_body.server_time_ms,
-                body: Some(crate::proto::game::v1::stream_frame::Body::Server(
-                    welcome_body,
-                )),
-            };
+            let welcome = super::welcome::welcome_frame(st, &observer_id, dual, transport);
 
             let _ = reply.send(AttachResult {
                 welcome,

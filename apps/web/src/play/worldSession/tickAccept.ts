@@ -7,6 +7,7 @@ import { idFromIndex } from '../../world/groups/index.ts'
 import type { BuiltGeometry } from '../../world/models.ts'
 import type { Placement } from '../../world/placement/index.ts'
 import { applyTickBoard } from '../applyTick.ts'
+import { noteEdgeLock } from './edgeLock.ts'
 import { noteDiagBoardMove } from '../releasePoseDiag.ts'
 import {
   clearReleaseFloorIfCaughtUp,
@@ -51,6 +52,7 @@ export function acceptWorldTick(
   run.lastWorldFreshAtMs = tickNow
   noteLiveWorld(run, tickNow)
   noteUntangleAnim(run, tick.untangleAnimRemainingMs)
+  noteEdgeLock(run, tick.edgeFixed, tick.edgeGroupId)
 
   const boardRev = tick.boardRev
   // Relay drops the whole tick until the release rev arrives. Repaired keeps

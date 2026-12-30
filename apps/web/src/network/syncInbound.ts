@@ -264,6 +264,10 @@ export function dispatchServer(io: SyncIo, envelope: ServerEnvelope): void {
       io.handlers.onReleaseHoldVote(envelope.body.value, envelope.seq)
       break
     }
+    case 'fixEdgeVote': {
+      io.handlers.onFixEdgeVote(envelope.body.value, envelope.seq)
+      break
+    }
     case 'heartbeatAck': {
       const ack = envelope.body.value
       if (io.pendingHeartbeat && io.pendingHeartbeat.nonce === ack.nonce) {

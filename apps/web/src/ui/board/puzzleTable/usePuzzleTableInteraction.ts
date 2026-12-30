@@ -22,6 +22,7 @@ export function usePuzzleTableInteraction(
   onDragCancel: () => void,
   rotationEnabled: boolean,
   untangleAnimating = false,
+  fixedGroup: string | null = null,
 ) {
   const [near, setNear] = useState<NearPair | null>(null)
   const [pulses, setPulses] = useState<ReadonlyMap<string, number>>(
@@ -60,9 +61,12 @@ export function usePuzzleTableInteraction(
   const [celebrating, setCelebrating] = useState(false)
   const boardLockedRef = useRef(false)
   const untangleLockedRef = useRef(false)
+  const fixedGroupRef = useRef<string | null>(null)
   // Pointer handlers read the ref; keep it in sync on the same render as the flag.
   // eslint-disable-next-line react-hooks/refs -- lock must apply before the next pointer event
   untangleLockedRef.current = untangleAnimating
+  // eslint-disable-next-line react-hooks/refs -- lock must apply before the next pointer event
+  fixedGroupRef.current = fixedGroup
   const winHandledRef = useRef(false)
   const winCameraFrameRef = useRef(0)
   const winHideTimerRef = useRef(0)
@@ -169,6 +173,7 @@ export function usePuzzleTableInteraction(
       interestRef,
       boardLockedRef,
       untangleLockedRef,
+      fixedGroupRef,
       pinchActiveRef,
       panRef,
       userAdjustedRef,

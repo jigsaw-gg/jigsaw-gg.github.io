@@ -35,6 +35,7 @@ export function PuzzleTableWorld({
   frontGroup,
   raisedGroups,
   dragGroup,
+  fixedGroup,
   padGroup,
   padHoverGroup,
   onPointerDown,
@@ -65,6 +66,7 @@ export function PuzzleTableWorld({
   frontGroup: string | null
   raisedGroups: readonly string[]
   dragGroup: string | null
+  fixedGroup: string | null
   padGroup: string | null
   padHoverGroup: string | null
   onPointerDown: (
@@ -140,10 +142,12 @@ export function PuzzleTableWorld({
             offsetX={slide?.x ?? 0}
             offsetY={slide?.y ?? 0}
             raised={
-              placement.group === frontGroup ||
-              raisedGroups.includes(placement.group)
+              placement.group !== fixedGroup &&
+              (placement.group === frontGroup ||
+                raisedGroups.includes(placement.group))
             }
             dragging={placement.group === dragGroup}
+            behind={placement.group === fixedGroup}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}

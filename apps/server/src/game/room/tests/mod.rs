@@ -1,4 +1,5 @@
 mod attach;
+mod fix_edge;
 mod helpers;
 mod merge;
 mod release;

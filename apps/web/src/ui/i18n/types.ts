@@ -223,6 +223,17 @@ export interface Messages {
     releaseHoldResultTimeout: string
     releaseHoldResultVetoYes: string
     releaseHoldResultVetoNo: string
+    fixEdge: string
+    fixEdgeVoteTitle: string
+    fixEdgeVoteLede: (name: string, percent: number) => string
+    fixEdgeResultApproved: string
+    fixEdgeResultDeclined: string
+    fixEdgeResultTimeout: string
+    fixEdgeResultVetoYes: string
+    fixEdgeResultVetoNo: string
+    fixEdgeVetoHint: string
+    fixEdgeVetoYes: string
+    fixEdgeVetoNo: string
     piece: (row: number, col: number) => string
     pointer: (name: string) => string
     handoverRight: string

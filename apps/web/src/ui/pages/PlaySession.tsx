@@ -169,9 +169,7 @@ export function PlaySession({
     setJoining(false)
     setJoinedName(null)
     setJoinError(
-      channelError
-        ? localizeError(channelError, messages.errors)
-        : text.failed,
+      channelError ? localizeError(channelError, messages.errors) : text.failed,
     )
   }
 
@@ -243,6 +241,12 @@ export function PlaySession({
           onReleaseHold={world.requestReleaseHold}
           onReleaseHoldVote={world.castReleaseHoldVote}
           onReleaseHoldVeto={world.vetoReleaseHold}
+          fixEdgeVote={world.fixEdgeVote}
+          edgeFixed={world.edgeFixed}
+          edgeGroup={world.edgeGroup}
+          onFixEdge={world.requestFixEdge}
+          onFixEdgeVote={world.castFixEdgeVote}
+          onFixEdgeVeto={world.vetoFixEdge}
         />
       )}
       {!setup && phase !== 'error' && phase !== 'expired' && (

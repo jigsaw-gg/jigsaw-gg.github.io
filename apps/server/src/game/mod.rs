@@ -4,6 +4,7 @@
 //! in-memory [`store::GameStore`] so independently connected clients see the
 //! same definition and live room state.
 
+mod fix_edge;
 pub mod framing;
 mod grid;
 mod motion;

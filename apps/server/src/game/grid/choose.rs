@@ -83,11 +83,7 @@ fn squarer_axis(ideal: f64, stretch_at: impl Fn(i32) -> f64) -> i32 {
 
 fn piece_stretch(cols: i32, rows: i32, image_width: f64, image_height: f64) -> f64 {
     let ratio = (image_width / cols as f64) / (image_height / rows as f64);
-    if ratio >= 1.0 {
-        ratio
-    } else {
-        1.0 / ratio
-    }
+    if ratio >= 1.0 { ratio } else { 1.0 / ratio }
 }
 
 fn grid_key(

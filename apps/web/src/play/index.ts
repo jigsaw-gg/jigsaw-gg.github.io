@@ -39,3 +39,8 @@ export {
   type UntangleVoteConfigState,
   type UntangleVoteState,
 } from './untangle.ts'
+export {
+  IDLE_FIX_EDGE_VOTE,
+  assembledEdgeGroup,
+  type FixEdgeVoteState,
+} from './fixEdge.ts'

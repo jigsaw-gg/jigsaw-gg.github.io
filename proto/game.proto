@@ -333,8 +333,8 @@ message JoinGameRequest {
   // Watch the live board without joining as a player. The observer is omitted
   // from players, presence, and pose fanout. PlayEndpoints include observer=1.
   // Heartbeat, telemetry, resync, missing-updates, and pace are accepted;
-  // cursor, claim, hold, merge, rotate, rename, untangle, and release-hold
-  // input is ignored.
+  // cursor, claim, hold, merge, rotate, rename, untangle, release-hold, and
+  // fix-edge input is ignored.
   // Call JoinGame again with observer unset and a display_name to become a
   // player, then open the new PlayEndpoints (without observer=1).
   bool observer = 5;
@@ -468,6 +468,12 @@ message PieceState {
 message BoardSnapshot {
   uint64 board_rev = 1;
   repeated PieceState pieces = 2;
+  // True after a passed fix-edge vote. The completed border group stays
+  // locked at the table center, behind every other piece, and other resting
+  // groups are kept from overlapping it.
+  bool edge_fixed = 3;
+  // Group id of the locked border assembly. Meaningful only when edge_fixed.
+  uint32 edge_group_id = 4;
 }
 
 message HeldGroup {
@@ -558,6 +564,9 @@ message ClientEnvelope {
     RequestReleaseHold request_release_hold = 26;
     CastReleaseHoldVote cast_release_hold_vote = 27;
     VetoReleaseHold veto_release_hold = 28;
+    RequestFixEdge request_fix_edge = 29;
+    CastFixEdgeVote cast_fix_edge_vote = 30;
+    VetoFixEdge veto_fix_edge = 31;
   }
 }
 
@@ -600,8 +609,28 @@ message VetoReleaseHold {
 // when the sender is not an online player. The initiator is counted as a yes
 // vote. When the room has one eligible voter, the vote resolves at once.
 // Eligible voters are online human players (scripted scenario bots do not
-// vote).
+// vote). Ignored while a fix-edge vote is open.
 message RequestUntangle {}
+
+// Ask the room to start a vote to lock the assembled puzzle edge at the
+// table center. Same eligibility, initiator-yes, and solo rules as
+// RequestUntangle. Ignored when the edge is not fully assembled, already
+// fixed, or another vote is open. While a fix-edge vote is already open this
+// resends the current FixEdgeVoteUpdate.
+message RequestFixEdge {}
+
+// Yes or no on the open fix-edge vote. A later cast from the same player
+// replaces the earlier one. Ignored when no fix-edge vote is open.
+message CastFixEdgeVote {
+  bool approve = 1;
+}
+
+// Creator-only. Ends the open fix-edge vote immediately: approve=true seats
+// and locks the edge, approve=false rejects it, regardless of the tally.
+message VetoFixEdge {
+  bool approve = 1;
+}
+
 
 // Yes or no on the open untangle vote. A later cast from the same player
 // replaces the earlier one. Ignored when no vote is open.
@@ -778,6 +807,8 @@ message ServerEnvelope {
     // Current vote to release an overdue hold, including the idle snapshot
     // after a vote ends.
     ReleaseHoldVoteUpdate release_hold_vote = 22;
+    // Current fix-edge vote, including the idle snapshot after a vote ends.
+    FixEdgeVoteUpdate fix_edge_vote = 23;
   }
 }
 
@@ -889,7 +920,25 @@ message Welcome {
   // and every piece is upright (rotation 0). Frozen until the room is gone.
   bool won = 14;
   ReleaseHoldVoteUpdate release_hold_vote = 15;
+  FixEdgeVoteUpdate fix_edge_vote = 16;
 }
+
+// Snapshot of the room's fix-edge vote. Same phases, tally, timeout, and
+// creator veto as UntangleVoteUpdate. Uses the room's UntangleVoteConfig.
+message FixEdgeVoteUpdate {
+  UntangleVotePhase phase = 1;
+  string request_id = 2;
+  string initiator_player_id = 3;
+  repeated UntangleVoteBallot ballots = 4;
+  uint32 eligible_count = 5;
+  uint32 yes_needed = 6;
+  UntangleVoteConfig config = 7;
+  string creator_player_id = 8;
+  int64 deadline_ms = 9;
+  UntangleVoteResolution resolution = 10;
+  repeated UntangleVoter voters = 11;
+}
+
 
 // Fixed-rate board tick (~10 Hz repaired, ~20 Hz relay) after conflict
 // resolution and server-side motion repair.
@@ -917,6 +966,10 @@ message Tick {
   // Same meaning as Welcome.won. Set on every tick after the win is pronounced
   // so a client that missed the GameEvent still freezes.
   bool won = 8;
+  // True while the assembled puzzle edge is locked at the table center.
+  bool edge_fixed = 9;
+  // Group id of the locked edge assembly. Meaningful only when edge_fixed.
+  uint32 edge_group_id = 10;
 }
 
 message PlayerPose {
@@ -983,6 +1036,9 @@ message GameEvent {
     // the winning layout. Claim, rotate, merge, and held motion are ignored
     // after this event.
     KIND_GAME_WON = 6;
+    // Fix-edge vote passed. `board` is the resting board after the edge is
+    // seated at the table center. Holds on the edge are released first.
+    KIND_FIX_EDGE = 7;
   }
   Kind kind = 1;
   string message = 2;

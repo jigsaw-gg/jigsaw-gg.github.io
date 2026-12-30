@@ -2,10 +2,11 @@ use std::time::Instant;
 
 use tracing::debug;
 
-use super::claim::{handle_claim, handle_move_held, handle_release, handle_rotate};
+use super::claim::handle_claim;
 use super::fanout::{broadcast_world, build_presence_frame, send_input_to};
 use super::merge::handle_merge;
 use super::pose::{reply_missing_updates, send_pose_snapshot_to};
+use super::release::{handle_move_held, handle_release, handle_rotate};
 use super::tick::maybe_push_pose_tick;
 use super::{RoomState, now_ms};
 use crate::game::sync_profile::SyncProfile;
@@ -138,6 +139,15 @@ pub(super) fn apply_client_input(st: &mut RoomState, player_id: &str, envelope: 
         }
         client_envelope::Body::VetoReleaseHold(veto) => {
             super::release_hold_vote::handle_veto(st, player_id, veto);
+        }
+        client_envelope::Body::RequestFixEdge(_) => {
+            super::fix_edge_vote::handle_request(st, player_id);
+        }
+        client_envelope::Body::CastFixEdgeVote(vote) => {
+            super::fix_edge_vote::handle_cast(st, player_id, vote);
+        }
+        client_envelope::Body::VetoFixEdge(veto) => {
+            super::fix_edge_vote::handle_veto(st, player_id, veto);
         }
         client_envelope::Body::Telemetry(batch) => {
             otel::forward_client_otlp(player_id, &st.game_id, batch.otlp_protobuf);

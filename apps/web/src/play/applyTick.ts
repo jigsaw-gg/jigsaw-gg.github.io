@@ -1,4 +1,4 @@
-import type { PieceState, Tick } from '../network/gen/game_pb.ts'
+import type { BoardSnapshot, PieceState, Tick } from '../network/gen/game_pb.ts'
 import { dequantize } from '../world/motion/index.ts'
 import { normalizeTurns, type Placement } from '../world/placement/index.ts'
 import { idFromIndex } from '../world/groups/index.ts'
@@ -68,6 +68,15 @@ export function pieceStateToJson(piece: PieceState): PieceStateJson {
     rev: piece.rev,
     rotation: normalizeTurns(piece.rotation),
     connectedByPlayerId: piece.connectedByPlayerId,
+  }
+}
+
+export function protoBoardToJson(board: BoardSnapshot): BoardSnapshotJson {
+  return {
+    boardRev: Number(board.boardRev),
+    pieces: board.pieces.map(pieceStateToJson),
+    edgeFixed: board.edgeFixed,
+    edgeGroupId: board.edgeGroupId,
   }
 }
 

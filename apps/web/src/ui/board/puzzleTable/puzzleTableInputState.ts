@@ -44,6 +44,7 @@ export type PuzzleTableInputState = {
   interestRef: MutableRefObject<{ x: number; y: number }>
   boardLockedRef: MutableRefObject<boolean>
   untangleLockedRef: MutableRefObject<boolean>
+  fixedGroupRef: MutableRefObject<string | null>
   pinchActiveRef: MutableRefObject<boolean>
   panRef: MutableRefObject<Pan | null>
   userAdjustedRef: MutableRefObject<boolean>

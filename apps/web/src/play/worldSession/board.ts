@@ -1,6 +1,7 @@
 import type { BoardSnapshotJson } from '../../network/gameClient.ts'
 import type { Placement } from '../../world/placement/index.ts'
 import { idFromIndex } from '../../world/groups/index.ts'
+import { noteEdgeLock } from './edgeLock.ts'
 import {
   boardJsonToPlacements,
   syncPieceRevsFromSnapshot,
@@ -48,6 +49,9 @@ export function absorbAuthoritativeBoard(
   source: 'welcome' | 'merge' | 'event' = 'merge',
 ): void {
   applyBoard(run, boardJsonToPlacements(snapshot, cols, template))
+  if (snapshot.edgeFixed !== undefined) {
+    noteEdgeLock(run, snapshot.edgeFixed, snapshot.edgeGroupId ?? 0)
+  }
   syncPieceRevsFromSnapshot(run.pieceRevByIndex, snapshot.pieces)
   const br = Number(snapshot.boardRev)
   if (Number.isFinite(br) && br >= 0) {

@@ -129,6 +129,8 @@ pub fn parse_document(json: &str) -> Result<ParsedSave, String> {
         board: BoardSnapshot {
             board_rev: 1,
             pieces,
+            edge_fixed: doc.edge_fixed,
+            edge_group_id: doc.edge_group_id,
         },
     })
 }

@@ -9,6 +9,7 @@ import type {
   Tick,
   ReleaseHoldVoteUpdate,
   UntangleVoteUpdate,
+  FixEdgeVoteUpdate,
   Welcome,
 } from './gen/game_pb.ts'
 import type { PlayTransport } from './playTransport.ts'
@@ -49,6 +50,7 @@ export type SyncHandlers = {
   onGameEvent: (event: GameEvent) => void
   onUntangleVote: (vote: UntangleVoteUpdate, seq: bigint) => void
   onReleaseHoldVote: (vote: ReleaseHoldVoteUpdate, seq: bigint) => void
+  onFixEdgeVote: (vote: FixEdgeVoteUpdate, seq: bigint) => void
   onHeartbeatAck: (rttMs: number) => void
   onClose: (reason: string) => void
 }

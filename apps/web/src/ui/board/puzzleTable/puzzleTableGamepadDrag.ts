@@ -28,6 +28,7 @@ export function createPuzzleTableGamepadDrag(
     if (s().untangleLockedRef.current) return false
     const placement = s().placementsRef.current.find((piece) => piece.id === id)
     if (!placement) return false
+    if (placement.group === s().fixedGroupRef.current) return false
     const existing = s().dragRef.current
     if (existing?.pointerId === GAMEPAD_POINTER) {
       if (existing.id === id) return true

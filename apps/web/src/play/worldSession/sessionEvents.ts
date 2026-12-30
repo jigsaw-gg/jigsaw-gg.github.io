@@ -7,6 +7,7 @@ import {
   type PresenceUpdate,
   type ReleaseHoldVoteUpdate,
   type UntangleVoteUpdate,
+  type FixEdgeVoteUpdate,
   type Welcome,
 } from '../../network/gen/game_pb.ts'
 import { event, SESSION_ID_ATTR } from '../../otel/index.ts'
@@ -16,7 +17,7 @@ import {
   createRemoteSyncDriver,
 } from '../../world/remoteSync/driver.ts'
 import { profilesMatch } from '../../world/syncProfile.ts'
-import { pieceStateToJson } from '../applyTick.ts'
+import { protoBoardToJson } from '../applyTick.ts'
 import { resetRelayBoardGuard } from '../relayBoardGuard.ts'
 import { holdsFromProto } from '../holds.ts'
 import {
@@ -24,6 +25,7 @@ import {
   releaseHoldVoteFromWelcome,
 } from '../releaseHold.ts'
 import { voteFromProto, voteFromWelcome } from '../untangle.ts'
+import { fixEdgeVoteFromProto, fixEdgeVoteFromWelcome } from '../fixEdge.ts'
 import { noteLiveWorld } from './linkStall.ts'
 import { settleMerge } from './mergeGate.ts'
 import type { WorldRun } from './runtime.ts'
@@ -80,6 +82,10 @@ export function onWelcome(
     run.lastVoteServerSeq = seq
     run.setUntangleVote(voteFromWelcome(welcome))
   }
+  if (seq >= run.lastFixEdgeVoteServerSeq) {
+    run.lastFixEdgeVoteServerSeq = seq
+    run.setFixEdgeVote(fixEdgeVoteFromWelcome(welcome))
+  }
   run.holdingsRef.current = [...welcome.holdings]
   publishHolds(run)
   if (serverTimeMs > 0) run.setServerTimeMs(serverTimeMs)
@@ -90,10 +96,7 @@ export function onWelcome(
   }
   if (welcome.board && run.builtRef.current) {
     run.absorbAuthoritativeBoard(
-      {
-        boardRev: Number(welcome.board.boardRev),
-        pieces: welcome.board.pieces.map(pieceStateToJson),
-      },
+      protoBoardToJson(welcome.board),
       run.builtRef.current.cols,
       run.builtRef.current.template,
       'welcome',
@@ -163,10 +166,7 @@ export function onMergeResult(run: WorldRun, result: MergeResult): void {
   // before the server's next grouped delta arrives.
   if (result.board && run.builtRef.current) {
     run.absorbAuthoritativeBoard(
-      {
-        boardRev: Number(result.board.boardRev),
-        pieces: result.board.pieces.map(pieceStateToJson),
-      },
+      protoBoardToJson(result.board),
       run.builtRef.current.cols,
       run.builtRef.current.template,
       'merge',
@@ -206,10 +206,21 @@ export function onReleaseHoldVote(
   run.setReleaseHoldVote(releaseHoldVoteFromProto(vote))
 }
 
+export function onFixEdgeVote(
+  run: WorldRun,
+  vote: FixEdgeVoteUpdate,
+  seq: bigint,
+): void {
+  if (seq < run.lastFixEdgeVoteServerSeq) return
+  run.lastFixEdgeVoteServerSeq = seq
+  run.setFixEdgeVote(fixEdgeVoteFromProto(vote))
+}
+
 export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
   if (
     gameEvent.kind === GameEvent_Kind.FORCE_RELEASE ||
-    gameEvent.kind === GameEvent_Kind.UNTANGLE
+    gameEvent.kind === GameEvent_Kind.UNTANGLE ||
+    gameEvent.kind === GameEvent_Kind.FIX_EDGE
   ) {
     event('piece-logic', 'game_force_release', {
       [SESSION_ID_ATTR]: run.sessionId,
@@ -221,7 +232,10 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
   if (gameEvent.kind === GameEvent_Kind.GAME_WON) {
     run.setWon(true)
   }
-  if (gameEvent.kind === GameEvent_Kind.UNTANGLE) {
+  if (
+    gameEvent.kind === GameEvent_Kind.UNTANGLE ||
+    gameEvent.kind === GameEvent_Kind.FIX_EDGE
+  ) {
     run.untangleAnimating = true
     run.untanglePaintFrom = run.restingRef.current
       ? run.restingRef.current.map((piece) => ({ ...piece }))
@@ -231,10 +245,7 @@ export function onGameEvent(run: WorldRun, gameEvent: GameEvent): void {
   }
   if (gameEvent.board && run.builtRef.current) {
     run.absorbAuthoritativeBoard(
-      {
-        boardRev: Number(gameEvent.board.boardRev),
-        pieces: gameEvent.board.pieces.map(pieceStateToJson),
-      },
+      protoBoardToJson(gameEvent.board),
       run.builtRef.current.cols,
       run.builtRef.current.template,
       'event',
