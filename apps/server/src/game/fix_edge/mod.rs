@@ -1,16 +1,10 @@
-//! Detect a fully assembled puzzle border, seat it at the table center by
-//! center of mass, and keep other resting groups from overlapping it.
-
-mod overlap;
+//! Detect a fully assembled puzzle border and seat it at the table center by
+//! center of mass. Other pieces stay where they are and may overlap the frame.
 
 use crate::game::constants::MOTION_Q;
 use crate::game::grid::scatter_reserve;
 use crate::game::rotation::rotate_members;
 use crate::proto::game::v1::{BoardSnapshot, PieceState, PuzzleSetup};
-
-#[cfg(test)]
-pub use overlap::any_overlap_with_fixed;
-pub use overlap::{separate_from_fixed, separate_from_fixed_except};
 
 pub(super) fn dequant(q: i32) -> f32 {
     q as f32 / MOTION_Q as f32
@@ -108,7 +102,7 @@ pub(super) fn translate_members(board: &mut BoardSnapshot, members: &[u32], dx: 
 }
 
 /// Rotate the assembled edge upright, put its center of mass on the table
-/// center, lock it, and push every other group clear.
+/// center, and lock it. Other pieces keep their poses.
 pub fn seat_assembled_edge(
     board: &mut BoardSnapshot,
     setup: &PuzzleSetup,
@@ -138,7 +132,6 @@ pub fn seat_assembled_edge(
     translate_members(board, &members, ox - cx, oy - cy);
     board.edge_fixed = true;
     board.edge_group_id = group_id;
-    separate_from_fixed(board, group_id, cell_w, cell_h);
     Some(group_id)
 }
 

@@ -932,8 +932,8 @@ export type BoardSnapshot = Message<'game.v1.BoardSnapshot'> & {
 
   /**
    * True after a passed fix-edge vote. The completed border group stays
-   * locked at the table center, behind every other piece, and other resting
-   * groups are kept from overlapping it.
+   * locked at the table center and drawn behind every other piece. Other
+   * pieces may overlap it and stay movable.
    *
    * @generated from field: bool edge_fixed = 3;
    */

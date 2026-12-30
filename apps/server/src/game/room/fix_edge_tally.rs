@@ -2,9 +2,7 @@ use super::RoomState;
 use super::fanout::broadcast_world;
 use super::tick::force_release_player;
 use super::untangle_tally::{eligible_ids as shared_eligible, yes_needed};
-use crate::game::fix_edge::{
-    assembled_edge_group, refresh_fixed_group, seat_assembled_edge, separate_from_fixed_except,
-};
+use crate::game::fix_edge::{assembled_edge_group, refresh_fixed_group, seat_assembled_edge};
 use crate::proto::game::v1::{
     FixEdgeVoteUpdate, GameEvent, UntangleVoteBallot, UntangleVoteChoice, UntangleVotePhase,
     UntangleVoteResolution, UntangleVoter, game_event, server_envelope,
@@ -125,9 +123,6 @@ pub fn apply_fix_edge(st: &mut RoomState) {
 pub fn after_board_change(st: &mut RoomState) {
     if st.board.edge_fixed {
         refresh_fixed_group(&mut st.board, st.cols, st.rows);
-        let group_id = st.board.edge_group_id;
-        let held: std::collections::HashSet<u32> = st.holdings.keys().copied().collect();
-        separate_from_fixed_except(&mut st.board, group_id, st.cell_w, st.cell_h, &held);
         return;
     }
     if assembled_edge_group(&st.board, st.cols, st.rows).is_none() {

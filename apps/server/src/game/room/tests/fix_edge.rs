@@ -30,9 +30,6 @@ fn solo_yes_seats_and_locks_the_assembled_edge() {
     super::super::untangle_anim::expire_for_test(&mut st);
     super::super::untangle_anim::sample(&mut st);
     assert!(st.board.edge_fixed);
-    assert!(!crate::game::fix_edge::any_overlap_with_fixed(
-        &st.board, st.cell_w, st.cell_h
-    ));
 }
 
 #[test]

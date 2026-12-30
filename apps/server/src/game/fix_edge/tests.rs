@@ -66,11 +66,43 @@ fn seating_puts_center_of_mass_on_the_table_center() {
             .filter(|piece| piece.group_id == group)
             .all(|piece| piece.rotation == 0)
     );
-    assert!(!any_overlap_with_fixed(&board, cell_w, cell_h));
 }
 
 #[test]
-fn overlapping_loose_piece_is_pushed_clear() {
+fn seating_leaves_other_pieces_where_they_are() {
+    let setup = setup();
+    let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
+    let cell_w = setup.image_width as f32 / cols as f32;
+    let cell_h = setup.image_height as f32 / rows as f32;
+    let mut board = initial_board(&setup, cols, rows);
+    assemble_border(&mut board, cols, rows, 0);
+    let (ox, oy) = table_center(&setup, cols, rows);
+    let loose = board
+        .pieces
+        .iter_mut()
+        .find(|piece| !is_border_piece(piece.piece_index, cols, rows))
+        .unwrap();
+    loose.x_q = ((ox - cell_w / 2.0) * crate::game::constants::MOTION_Q as f32).round() as i32;
+    loose.y_q = ((oy - cell_h / 2.0) * crate::game::constants::MOTION_Q as f32).round() as i32;
+    let before: Vec<(u32, i32, i32)> = board
+        .pieces
+        .iter()
+        .filter(|piece| !is_border_piece(piece.piece_index, cols, rows))
+        .map(|piece| (piece.piece_index, piece.x_q, piece.y_q))
+        .collect();
+    seat_assembled_edge(&mut board, &setup, cols, rows, cell_w, cell_h).unwrap();
+    let after: Vec<(u32, i32, i32)> = board
+        .pieces
+        .iter()
+        .filter(|piece| !is_border_piece(piece.piece_index, cols, rows))
+        .map(|piece| (piece.piece_index, piece.x_q, piece.y_q))
+        .collect();
+    assert_eq!(after, before);
+    assert!(board.edge_fixed);
+}
+
+#[test]
+fn a_loose_piece_can_stay_on_the_fixed_edge() {
     let setup = setup();
     let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
     let cell_w = setup.image_width as f32 / cols as f32;
@@ -91,37 +123,13 @@ fn overlapping_loose_piece_is_pushed_clear() {
         .unwrap();
     loose.x_q = edge.x_q;
     loose.y_q = edge.y_q;
-    assert!(any_overlap_with_fixed(&board, cell_w, cell_h));
-    separate_from_fixed(&mut board, 0, cell_w, cell_h);
-    assert!(!any_overlap_with_fixed(&board, cell_w, cell_h));
-}
-
-#[test]
-fn tab_clearance_counts_as_overlap_with_the_fixed_edge() {
-    let setup = setup();
-    let (cols, rows) = choose_grid(setup.piece_count, setup.image_width, setup.image_height);
-    let cell_w = setup.image_width as f32 / cols as f32;
-    let cell_h = setup.image_height as f32 / rows as f32;
-    let mut board = initial_board(&setup, cols, rows);
-    assemble_border(&mut board, cols, rows, 0);
-    seat_assembled_edge(&mut board, &setup, cols, rows, cell_w, cell_h).unwrap();
-    let edge = board
+    let parked = (loose.piece_index, loose.x_q, loose.y_q);
+    refresh_fixed_group(&mut board, cols, rows);
+    let kept = board
         .pieces
         .iter()
-        .find(|piece| piece.group_id == 0)
-        .unwrap()
-        .clone();
-    let loose = board
-        .pieces
-        .iter_mut()
-        .find(|piece| piece.group_id != 0)
+        .find(|piece| piece.piece_index == parked.0)
         .unwrap();
-    // Cells miss each other, but the tabs still reach across the gap.
-    let gap = cell_h * 0.2;
-    loose.x_q = edge.x_q;
-    loose.y_q =
-        edge.y_q - ((cell_h + gap) * crate::game::constants::MOTION_Q as f32).round() as i32;
-    assert!(any_overlap_with_fixed(&board, cell_w, cell_h));
-    separate_from_fixed(&mut board, 0, cell_w, cell_h);
-    assert!(!any_overlap_with_fixed(&board, cell_w, cell_h));
+    assert_eq!((kept.x_q, kept.y_q), (parked.1, parked.2));
+    assert!(board.edge_fixed);
 }
