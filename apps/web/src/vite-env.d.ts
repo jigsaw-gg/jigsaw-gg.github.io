@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_GAME_WEBTRANSPORT_URL?: string
   /** Play WebSocket origin (scheme+host+port); Join paths + relay WS resolve here. */
   readonly VITE_GAME_WEBSOCKET_URL?: string
+  /** When `1`, dev client replaces game URL hosts with the page hostname. */
+  readonly VITE_DEV_REUSE_HOST_FOR_TRANSPORT?: string
   /** First 6 characters of the commit planted by the Pages build. */
   readonly VITE_BUILD_COMMIT: string
   /** `git log -1` text planted beside the short commit. */

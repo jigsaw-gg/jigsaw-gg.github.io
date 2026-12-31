@@ -11,6 +11,21 @@ function readEnv(name: keyof ImportMetaEnv): string {
   return value
 }
 
+/** Worktree dev: dial the same host the browser used to open the page. */
+function withPageHost(url: string): string {
+  if (readEnv('VITE_DEV_REUSE_HOST_FOR_TRANSPORT') !== '1') return url
+  if (typeof window === 'undefined') return url
+  const host = window.location.hostname
+  if (!host) return url
+  try {
+    const parsed = new URL(url)
+    parsed.hostname = host
+    return `${parsed.protocol}//${parsed.host}`
+  } catch {
+    return url
+  }
+}
+
 /** Origin only (`scheme://host:port`), path stripped. */
 function originOf(url: string): string | null {
   try {
@@ -36,16 +51,23 @@ function httpOriginFromWebSocket(url: string): string | null {
  * those paths are resolved against these origins (see proto PlayEndpoints).
  */
 export const GAME_WEBTRANSPORT_BASE =
-  originOf(readEnv('VITE_GAME_WEBTRANSPORT_URL')) ||
-  DEFAULT_GAME_WEBTRANSPORT_URL
+  originOf(
+    withPageHost(
+      readEnv('VITE_GAME_WEBTRANSPORT_URL') || DEFAULT_GAME_WEBTRANSPORT_URL,
+    ),
+  ) || DEFAULT_GAME_WEBTRANSPORT_URL
 
 export const GAME_WEBSOCKET_BASE =
-  originOf(readEnv('VITE_GAME_WEBSOCKET_URL')) || DEFAULT_GAME_WEBSOCKET_URL
+  originOf(
+    withPageHost(
+      readEnv('VITE_GAME_WEBSOCKET_URL') || DEFAULT_GAME_WEBSOCKET_URL,
+    ),
+  ) || DEFAULT_GAME_WEBSOCKET_URL
 
 export const GAME_HTTP_BASE =
-  readEnv('VITE_GAME_HTTP_URL') ||
+  withPageHost(readEnv('VITE_GAME_HTTP_URL')) ||
   httpOriginFromWebSocket(GAME_WEBSOCKET_BASE) ||
-  DEFAULT_GAME_HTTP_URL
+  withPageHost(DEFAULT_GAME_HTTP_URL)
 
 export const WT_CONNECT_TIMEOUT_MS = 4000
 export const HEARTBEAT_INTERVAL_MS = 2500

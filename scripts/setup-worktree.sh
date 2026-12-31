@@ -312,6 +312,7 @@ wanted = {
     "VITE_GAME_HTTP_URL": f"http://127.0.0.1:{http}",
     "VITE_GAME_WEBSOCKET_URL": f"ws://127.0.0.1:{http}",
     "VITE_GAME_WEBTRANSPORT_URL": f"https://127.0.0.1:{wt}",
+    "VITE_DEV_REUSE_HOST_FOR_TRANSPORT": "1",
 }
 seen = set()
 out = []
