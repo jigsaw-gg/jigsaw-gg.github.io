@@ -45,6 +45,39 @@ fn assemble_edge(st: &mut crate::game::room::RoomState) {
     assert_eq!(assembled_edge_group(&st.board, cols, rows), Some(0));
 }
 
+/// Join the 3x3 border and leave the center piece loose, so the room is not won.
+fn complete_border_by_merge(
+    st: &mut RoomState,
+    rx: &mut tokio::sync::mpsc::UnboundedReceiver<crate::proto::game::v1::StreamFrame>,
+) {
+    let origin = (60_000, 60_000);
+    let cell = 200 * MOTION_Q;
+    for index in 0..9 {
+        let col = (index % 3) as i32;
+        let row = (index / 3) as i32;
+        let joined = (origin.0 + col * cell, origin.1 + row * cell);
+        if is_border_piece(index, 3, 3) {
+            place(
+                st,
+                index,
+                (joined.0 + 80 * index as i32, joined.1 - 40),
+                0,
+                index,
+            );
+        } else {
+            place(st, index, (joined.0, joined.1 + 8 * cell), 0, index);
+        }
+    }
+    place(st, 0, origin, 0, 0);
+    claim(st, "a", 0);
+    for target in [1_u32, 2, 3, 5, 6, 7, 8] {
+        let result = merge(st, rx, 0, target, origin);
+        assert!(result.accepted, "{target}: {}", result.reject_reason);
+    }
+    assert_eq!(assembled_edge_group(&st.board, st.cols, st.rows), Some(0));
+    assert!(!st.won);
+}
+
 #[test]
 fn solo_yes_seats_and_locks_the_assembled_edge() {
     let mut st = room(false);
@@ -139,24 +172,18 @@ fn locked_edge_cannot_be_claimed() {
 
 #[test]
 fn completing_the_border_autostarts_the_solo_vote() {
-    let mut st = room(true);
+    let mut st = room_3x3();
     let mut rx = attach(&mut st, "a");
-    let origin = (60_000, 60_000);
-    for i in 0..6 {
-        let (x, y) = super::joined(origin, i, 0);
-        super::place(&mut st, i, (x + 80 * i as i32, y - 40), 0, i);
-    }
-    super::place(&mut st, 0, origin, 0, 0);
-    super::claim(&mut st, "a", 0);
-    for target in 1..6 {
-        let result = super::merge(&mut st, &mut rx, 0, target, origin);
-        assert!(result.accepted, "{target}: {}", result.reject_reason);
-    }
+    complete_border_by_merge(&mut st, &mut rx);
     super::super::untangle_anim::expire_for_test(&mut st);
     super::super::untangle_anim::sample(&mut st);
     assert!(st.board.edge_fixed);
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Passed);
+    assert!(!st.won);
 }
+
+#[path = "fix_edge_autostart.rs"]
+mod autostart;
 
 #[test]
 fn joining_the_fixed_edge_does_not_move_it() {

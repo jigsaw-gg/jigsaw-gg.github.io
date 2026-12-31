@@ -1425,7 +1425,9 @@ export const RequestUntangleSchema: GenMessage<RequestUntangle> =
  * table center. Same eligibility, initiator-yes, and solo rules as
  * RequestUntangle. Ignored when the edge is not fully assembled, already
  * fixed, or another vote is open. While a fix-edge vote is already open this
- * resends the current FixEdgeVoteUpdate.
+ * resends the current FixEdgeVoteUpdate. Completing the assembled edge starts
+ * this vote automatically at most once per room. After that first vote, later
+ * votes start only from this request.
  *
  * @generated from message game.v1.RequestFixEdge
  */

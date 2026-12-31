@@ -121,6 +121,8 @@ pub struct RoomState {
     pub(in crate::game::room) fix_edge_seq: u64,
     /// Completing player waiting for the other vote to finish.
     pub(in crate::game::room) pending_fix_edge_initiator: String,
+    /// Automatic fix-edge voting may start only once per room.
+    pub(in crate::game::room) fix_edge_autostart_used: bool,
     pub release_hold_vote: super::release_hold_vote::ReleaseHoldVoteState,
     pub(in crate::game::room) release_hold_seq: u64,
     /// Set once the assembled board is upright. Piece mutations are ignored.
@@ -181,6 +183,7 @@ impl RoomState {
             fix_edge_vote: super::fix_edge_vote::FixEdgeVoteState::default(),
             fix_edge_seq: 0,
             pending_fix_edge_initiator: String::new(),
+            fix_edge_autostart_used: false,
             release_hold_vote: super::release_hold_vote::ReleaseHoldVoteState::default(),
             release_hold_seq: 0,
             won: false,

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::fix_edge_tally::{broadcast_vote, eligible_ids, maybe_resolve_tally, vote_update};
-use super::{RoomState, now_ms};
+use super::{now_ms, RoomState};
 use crate::game::fix_edge::assembled_edge_group;
 use crate::proto::game::v1::{
     CastFixEdgeVote, UntangleVotePhase, UntangleVoteResolution, VetoFixEdge,
@@ -60,7 +60,7 @@ pub fn handle_request(st: &mut RoomState, player_id: &str) {
 }
 
 pub fn maybe_autostart(st: &mut RoomState, player_id: &str) {
-    if st.won {
+    if st.won || st.fix_edge_autostart_used {
         st.pending_fix_edge_initiator.clear();
         return;
     }
@@ -78,6 +78,10 @@ pub fn maybe_autostart(st: &mut RoomState, player_id: &str) {
 }
 
 pub fn start_pending_if_ready(st: &mut RoomState) {
+    if st.fix_edge_autostart_used {
+        st.pending_fix_edge_initiator.clear();
+        return;
+    }
     if st.pending_fix_edge_initiator.is_empty() {
         return;
     }
@@ -101,6 +105,8 @@ fn start_vote(st: &mut RoomState, player_id: &str) {
     } else {
         return;
     };
+    st.fix_edge_autostart_used = true;
+    st.pending_fix_edge_initiator.clear();
     st.fix_edge_seq = st.fix_edge_seq.wrapping_add(1);
     st.fix_edge_vote = FixEdgeVoteState {
         phase: UntangleVotePhase::Open,
