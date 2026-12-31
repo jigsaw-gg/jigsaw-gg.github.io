@@ -102,13 +102,14 @@ export const esPlay: Messages['play'] = {
   untangleSaveSettings: 'Guardar reglas',
   heldBy: (name) => `${name} sujeta`,
   voteToRelease: 'Votar para soltar la pieza',
-  releaseHoldHeldBy: (name) => `${name} lleva 30 segundos sujetando esta pieza.`,
+  releaseHoldHeldBy: (name) =>
+    `${name} lleva 30 segundos sujetando esta pieza.`,
   releaseHoldSelf: 'Quien sujeta la pieza no puede votar para soltarla.',
+  releaseHoldVoteBanner: 'Vota para soltar la pieza',
   releaseHoldVoteTitle: '¿Soltar esta pieza?',
   releaseHoldVoteLede: (initiator, holder, percent) =>
     `${initiator} pide soltar la pieza que sujeta ${holder}. Hace falta un ${percent}% de votos a favor.`,
-  releaseHoldVetoHint:
-    'Como creador de la sesión puedes anular esta votación.',
+  releaseHoldVetoHint: 'Como creador de la sesión puedes anular esta votación.',
   releaseHoldVetoYes: 'Veto: soltar',
   releaseHoldVetoNo: 'Veto: seguir sujetando',
   releaseHoldResultApproved: 'Pieza soltada',
@@ -117,6 +118,7 @@ export const esPlay: Messages['play'] = {
   releaseHoldResultVetoYes: 'El creador soltó la pieza',
   releaseHoldResultVetoNo: 'El creador mantuvo la sujeción',
   fixEdge: 'Fijar borde',
+  fixEdgeVoteBanner: 'Vota para fijar el borde',
   fixEdgeVoteTitle: '¿Fijar el borde del puzzle?',
   fixEdgeVoteLede: (name, percent) =>
     `${name} pide fijar el borde armado en el centro de la mesa. Hace falta un ${percent}% de votos a favor.`,

@@ -1,5 +1,5 @@
 use super::{attach, room_3x3, send};
-use crate::proto::game::v1::{client_envelope, CastFixEdgeVote, UntangleVotePhase};
+use crate::proto::game::v1::{CastFixEdgeVote, UntangleVotePhase, client_envelope};
 
 #[test]
 fn declined_autostart_does_not_open_the_vote_again() {
@@ -8,6 +8,7 @@ fn declined_autostart_does_not_open_the_vote_again() {
     let _b = attach(&mut st, "b");
     super::complete_border_by_merge(&mut st, &mut rx);
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
+    assert!(st.fix_edge_vote.autostarted);
     assert!(!st.board.edge_fixed);
     send(
         &mut st,
@@ -28,5 +29,6 @@ fn declined_autostart_does_not_open_the_vote_again() {
         client_envelope::Body::RequestFixEdge(Default::default()),
     );
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
+    assert!(!st.fix_edge_vote.autostarted);
     assert!(!st.board.edge_fixed);
 }

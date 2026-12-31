@@ -11,6 +11,8 @@ import { UntangleVoteDialog } from '../untangle/UntangleVoteDialog.tsx'
 import { UntangleVoteOverlay } from '../untangle/UntangleVoteOverlay.tsx'
 import { UntangleVoteResult } from '../untangle/UntangleVoteResult.tsx'
 import { useUntangleVoteUi } from '../untangle/useUntangleVoteUi.ts'
+import { VoteBanner } from '../untangle/VoteBanner.tsx'
+import { useI18n } from '../../i18n/useI18n.ts'
 import { ReleaseHoldPrompt } from '../holds/ReleaseHoldPrompt.tsx'
 import { ReleaseHoldVoteDialog } from '../holds/ReleaseHoldVoteDialog.tsx'
 import { ReleaseHoldVoteResult } from '../holds/ReleaseHoldVoteResult.tsx'
@@ -96,7 +98,15 @@ export function PuzzleTableOverlay({
   extras: readonly string[]
   adaptive: AdaptiveBackgroundState
 }) {
+  const { messages } = useI18n()
+  const text = messages.play
   const untangleUi = useUntangleVoteUi(untangleVote, selfId)
+  const fixEdgeUi = useUntangleVoteUi(
+    fixEdgeVote,
+    selfId,
+    fixEdgeVote.autostarted,
+  )
+  const releaseHoldUi = useUntangleVoteUi(releaseHoldVote, selfId)
   return (
     <>
       <PlayerRoster players={players} />
@@ -172,22 +182,48 @@ export function PuzzleTableOverlay({
           }}
         />
       ) : null}
+      {releaseHoldUi.showOverlay ? (
+        <VoteBanner
+          label={text.releaseHoldVoteBanner}
+          closeLabel={text.untangleVoteClose}
+          interactive={releaseHoldUi.voteLive}
+          onOpen={releaseHoldUi.openModal}
+          onDismiss={releaseHoldUi.dismiss}
+        />
+      ) : null}
       <ReleaseHoldVoteDialog
-        vote={releaseHoldVote}
+        vote={releaseHoldUi.displayVote}
+        open={releaseHoldUi.showModal}
+        live={releaseHoldUi.voteLive}
         selfId={selfId}
         players={players}
         onVote={onReleaseHoldVote}
         onVeto={onReleaseHoldVeto}
+        onClose={
+          releaseHoldUi.canDismissModal ? releaseHoldUi.dismiss : undefined
+        }
       />
-      <ReleaseHoldVoteResult vote={releaseHoldVote} />
+      <ReleaseHoldVoteResult vote={releaseHoldUi.displayVote} />
+      {fixEdgeUi.showOverlay ? (
+        <VoteBanner
+          label={text.fixEdgeVoteBanner}
+          closeLabel={text.untangleVoteClose}
+          interactive={fixEdgeUi.voteLive}
+          onOpen={fixEdgeUi.openModal}
+          onDismiss={fixEdgeUi.dismiss}
+        />
+      ) : null}
       <FixEdgeVoteDialog
-        vote={fixEdgeVote}
+        vote={fixEdgeUi.displayVote}
+        open={fixEdgeUi.showModal}
+        live={fixEdgeUi.voteLive}
         selfId={selfId}
         players={players}
         onVote={onFixEdgeVote}
         onVeto={onFixEdgeVeto}
+        onClose={fixEdgeUi.canDismissModal ? fixEdgeUi.dismiss : undefined}
       />
-      <FixEdgeVoteResult vote={fixEdgeVote} />
+      <FixEdgeVoteResult vote={fixEdgeUi.displayVote} />
     </>
   )
 }

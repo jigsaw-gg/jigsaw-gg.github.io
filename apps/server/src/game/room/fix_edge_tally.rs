@@ -69,6 +69,7 @@ pub fn vote_update(st: &RoomState) -> FixEdgeVoteUpdate {
         creator_player_id: st.creator_player_id.clone(),
         deadline_ms: st.fix_edge_vote.deadline_ms,
         resolution: st.fix_edge_vote.resolution as i32,
+        autostarted: st.fix_edge_vote.autostarted,
     }
 }
 

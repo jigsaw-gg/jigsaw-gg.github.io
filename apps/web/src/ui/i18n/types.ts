@@ -209,6 +209,7 @@ export interface Messages {
     voteToRelease: string
     releaseHoldHeldBy: (name: string) => string
     releaseHoldSelf: string
+    releaseHoldVoteBanner: string
     releaseHoldVoteTitle: string
     releaseHoldVoteLede: (
       initiator: string,
@@ -224,6 +225,7 @@ export interface Messages {
     releaseHoldResultVetoYes: string
     releaseHoldResultVetoNo: string
     fixEdge: string
+    fixEdgeVoteBanner: string
     fixEdgeVoteTitle: string
     fixEdgeVoteLede: (name: string, percent: number) => string
     fixEdgeResultApproved: string

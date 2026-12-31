@@ -6,18 +6,26 @@ import {
 } from './untangle.ts'
 import type { Placement } from '../world/placement/index.ts'
 
-export type FixEdgeVoteState = UntangleVoteState
+export type FixEdgeVoteState = UntangleVoteState & {
+  autostarted: boolean
+}
 
-export const IDLE_FIX_EDGE_VOTE: FixEdgeVoteState = IDLE_UNTANGLE_VOTE
+export const IDLE_FIX_EDGE_VOTE: FixEdgeVoteState = {
+  ...IDLE_UNTANGLE_VOTE,
+  autostarted: false,
+}
 
 export function fixEdgeVoteFromProto(
   update: FixEdgeVoteUpdate | undefined,
   fallbackCreator = '',
 ): FixEdgeVoteState {
-  return voteFromProto(
-    update as Parameters<typeof voteFromProto>[0],
-    fallbackCreator,
-  )
+  return {
+    ...voteFromProto(
+      update as Parameters<typeof voteFromProto>[0],
+      fallbackCreator,
+    ),
+    autostarted: Boolean(update?.autostarted),
+  }
 }
 
 export function fixEdgeVoteFromWelcome(welcome: Welcome): FixEdgeVoteState {

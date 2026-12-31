@@ -107,6 +107,7 @@ fn two_players_need_both_yes_votes_at_eighty_percent() {
         client_envelope::Body::RequestFixEdge(Default::default()),
     );
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
+    assert!(!st.fix_edge_vote.autostarted);
     send(
         &mut st,
         "p1",

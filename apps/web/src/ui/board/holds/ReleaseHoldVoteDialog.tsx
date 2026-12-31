@@ -23,21 +23,27 @@ function useVoteCountdown(deadlineMs: number, open: boolean): number {
 
 export function ReleaseHoldVoteDialog({
   vote,
+  open,
+  live,
   selfId,
   players,
   onVote,
   onVeto,
+  onClose,
 }: {
   vote: ReleaseHoldVoteState
+  open: boolean
+  live: boolean
   selfId: string
   players: readonly { id: string; name: string }[]
   onVote: (approve: boolean) => void
   onVeto: (approve: boolean) => void
+  onClose?: () => void
 }) {
   const { messages } = useI18n()
   const text = messages.play
-  const secondsLeft = useVoteCountdown(vote.deadlineMs, vote.phase === 'open')
-  if (vote.phase !== 'open') return null
+  const secondsLeft = useVoteCountdown(vote.deadlineMs, open && live)
+  if (!open) return null
   const names = new Map(players.map((player) => [player.id, player.name]))
   const rows =
     vote.voters.length > 0
@@ -69,9 +75,21 @@ export function ReleaseHoldVoteDialog({
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="untangle-vote__panel">
-        <h2 id="release-hold-vote-title" className="untangle-vote__title">
-          {text.releaseHoldVoteTitle}
-        </h2>
+        <div className="untangle-vote__head">
+          <h2 id="release-hold-vote-title" className="untangle-vote__title">
+            {text.releaseHoldVoteTitle}
+          </h2>
+          {onClose ? (
+            <button
+              type="button"
+              className="untangle-vote__close"
+              aria-label={text.untangleVoteClose}
+              onClick={onClose}
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
         <p className="untangle-vote__lede">
           {text.releaseHoldVoteLede(
             initiator,
@@ -113,6 +131,7 @@ export function ReleaseHoldVoteDialog({
               type="button"
               className="button"
               aria-pressed={mine?.choice === 'yes'}
+              disabled={!live}
               onClick={() => onVote(true)}
             >
               {text.untangleYes}
@@ -121,6 +140,7 @@ export function ReleaseHoldVoteDialog({
               type="button"
               className="button"
               aria-pressed={mine?.choice === 'no'}
+              disabled={!live}
               onClick={() => onVote(false)}
             >
               {text.untangleNo}
@@ -136,6 +156,7 @@ export function ReleaseHoldVoteDialog({
               <button
                 type="button"
                 className="button"
+                disabled={!live}
                 onClick={() => onVeto(true)}
               >
                 {text.releaseHoldVetoYes}
@@ -143,6 +164,7 @@ export function ReleaseHoldVoteDialog({
               <button
                 type="button"
                 className="button"
+                disabled={!live}
                 onClick={() => onVeto(false)}
               >
                 {text.releaseHoldVetoNo}

@@ -1,33 +1,46 @@
 import { useEffect, useState } from 'react'
-import type { UntangleVoteState } from '../../../play/untangle.ts'
 
 export const UNTANGLE_VOTE_MIN_VISIBLE_MS = 1000
 
 type Surface = 'overlay' | 'modal'
 
-interface VisibleVoteUi {
-  surface: Surface
-  vote: UntangleVoteState
+export interface VoteBannerVote {
+  phase: string
+  requestId: string
+  initiatorPlayerId: string
+  autostarted?: boolean
 }
 
-export function useUntangleVoteUi(vote: UntangleVoteState, selfId: string) {
+interface VisibleVoteUi<T extends VoteBannerVote> {
+  surface: Surface
+  vote: T
+}
+
+export function useUntangleVoteUi<T extends VoteBannerVote>(
+  vote: T,
+  selfId: string,
+  bannerForEveryone = false,
+) {
   const requestId = vote.requestId
   const liveOpen = vote.phase === 'open' && requestId !== ''
 
   const [openedId, setOpenedId] = useState('')
   const [dismissedId, setDismissedId] = useState('')
-  const [visible, setVisible] = useState<VisibleVoteUi | null>(null)
+  const [visible, setVisible] = useState<VisibleVoteUi<T> | null>(null)
   const [minElapsed, setMinElapsed] = useState(true)
 
   if (requestId && openedId && openedId !== requestId) setOpenedId('')
   if (requestId && dismissedId && dismissedId !== requestId) setDismissedId('')
 
   const activeId = requestId || visible?.vote.requestId || ''
-  const initiatorId = liveOpen
-    ? vote.initiatorPlayerId
-    : (visible?.vote.initiatorPlayerId ?? '')
+  const surfaceVote = liveOpen ? vote : (visible?.vote ?? vote)
+  const initiatorId = surfaceVote.initiatorPlayerId
+  const everyoneBanner = bannerForEveryone || Boolean(surfaceVote.autostarted)
   const isInitiator =
-    selfId !== '' && initiatorId !== '' && initiatorId === selfId
+    !everyoneBanner &&
+    selfId !== '' &&
+    initiatorId !== '' &&
+    initiatorId === selfId
   const dismissed = dismissedId !== '' && dismissedId === activeId
   const modalRequested =
     isInitiator || (openedId !== '' && openedId === activeId)

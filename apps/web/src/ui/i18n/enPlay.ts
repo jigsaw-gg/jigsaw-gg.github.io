@@ -101,6 +101,7 @@ export const enPlay: Messages['play'] = {
   voteToRelease: 'Vote to release the piece',
   releaseHoldHeldBy: (name) => `${name} has held this piece for 30 seconds.`,
   releaseHoldSelf: 'The holder cannot vote to release this piece.',
+  releaseHoldVoteBanner: 'Vote to release the piece',
   releaseHoldVoteTitle: 'Release this piece?',
   releaseHoldVoteLede: (initiator, holder, percent) =>
     `${initiator} asked to release the piece held by ${holder}. ${percent}% yes votes are needed.`,
@@ -114,6 +115,7 @@ export const enPlay: Messages['play'] = {
   releaseHoldResultVetoYes: 'Creator released the piece',
   releaseHoldResultVetoNo: 'Creator kept the hold',
   fixEdge: 'Fix edge',
+  fixEdgeVoteBanner: 'Vote to fix the edge',
   fixEdgeVoteTitle: 'Fix the puzzle edge?',
   fixEdgeVoteLede: (name, percent) =>
     `${name} asked to fix the assembled edge in the center of the table. ${percent}% yes votes are needed.`,

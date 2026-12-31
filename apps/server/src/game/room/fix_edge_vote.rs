@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::fix_edge_tally::{broadcast_vote, eligible_ids, maybe_resolve_tally, vote_update};
-use super::{now_ms, RoomState};
+use super::{RoomState, now_ms};
 use crate::game::fix_edge::assembled_edge_group;
 use crate::proto::game::v1::{
     CastFixEdgeVote, UntangleVotePhase, UntangleVoteResolution, VetoFixEdge,
@@ -15,6 +15,7 @@ pub struct FixEdgeVoteState {
     pub ballots: HashMap<String, bool>,
     pub deadline_ms: i64,
     pub resolution: UntangleVoteResolution,
+    pub autostarted: bool,
 }
 
 impl Default for FixEdgeVoteState {
@@ -26,6 +27,7 @@ impl Default for FixEdgeVoteState {
             ballots: HashMap::new(),
             deadline_ms: 0,
             resolution: UntangleVoteResolution::Unspecified,
+            autostarted: false,
         }
     }
 }
@@ -56,7 +58,7 @@ pub fn handle_request(st: &mut RoomState, player_id: &str) {
     if !edge_ready(st) {
         return;
     }
-    start_vote(st, player_id);
+    start_vote(st, player_id, false);
 }
 
 pub fn maybe_autostart(st: &mut RoomState, player_id: &str) {
@@ -74,7 +76,7 @@ pub fn maybe_autostart(st: &mut RoomState, player_id: &str) {
         }
         return;
     }
-    start_vote(st, player_id);
+    start_vote(st, player_id, true);
 }
 
 pub fn start_pending_if_ready(st: &mut RoomState) {
@@ -93,10 +95,10 @@ pub fn start_pending_if_ready(st: &mut RoomState) {
     }
     let initiator = st.pending_fix_edge_initiator.clone();
     st.pending_fix_edge_initiator.clear();
-    start_vote(st, &initiator);
+    start_vote(st, &initiator, true);
 }
 
-fn start_vote(st: &mut RoomState, player_id: &str) {
+fn start_vote(st: &mut RoomState, player_id: &str, autostarted: bool) {
     let eligible = eligible_ids(st);
     let initiator = if eligible.iter().any(|id| id == player_id) {
         player_id.to_string()
@@ -115,6 +117,7 @@ fn start_vote(st: &mut RoomState, player_id: &str) {
         ballots: HashMap::from([(initiator, true)]),
         deadline_ms: now_ms() + i64::from(st.untangle_config.timeout_ms),
         resolution: UntangleVoteResolution::Unspecified,
+        autostarted,
     };
     maybe_resolve_tally(st);
     if st.fix_edge_vote.phase == UntangleVotePhase::Open {
@@ -177,6 +180,7 @@ pub fn cancel_idle(st: &mut RoomState) {
     st.fix_edge_vote.ballots.clear();
     st.fix_edge_vote.deadline_ms = 0;
     st.fix_edge_vote.resolution = UntangleVoteResolution::Unspecified;
+    st.fix_edge_vote.autostarted = false;
     st.pending_fix_edge_initiator.clear();
     broadcast_vote(st);
 }
