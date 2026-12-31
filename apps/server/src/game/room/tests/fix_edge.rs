@@ -108,6 +108,7 @@ fn two_players_need_both_yes_votes_at_eighty_percent() {
     );
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
     assert!(!st.fix_edge_vote.autostarted);
+    assert_eq!(st.fix_edge_vote.ballots.get("p2"), Some(&true));
     send(
         &mut st,
         "p1",
@@ -176,6 +177,15 @@ fn completing_the_border_autostarts_the_solo_vote() {
     let mut st = room_3x3();
     let mut rx = attach(&mut st, "a");
     complete_border_by_merge(&mut st, &mut rx);
+    assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
+    assert!(st.fix_edge_vote.autostarted);
+    assert!(st.fix_edge_vote.ballots.is_empty());
+    assert!(!st.board.edge_fixed);
+    send(
+        &mut st,
+        "a",
+        client_envelope::Body::CastFixEdgeVote(CastFixEdgeVote { approve: true }),
+    );
     super::super::untangle_anim::expire_for_test(&mut st);
     super::super::untangle_anim::sample(&mut st);
     assert!(st.board.edge_fixed);

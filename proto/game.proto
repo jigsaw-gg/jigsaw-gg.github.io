@@ -619,11 +619,13 @@ message VetoReleaseHold {
 message RequestUntangle {}
 
 // Ask the room to start a vote to lock the assembled puzzle edge at the
-// table center. Same eligibility, initiator-yes, and solo rules as
-// RequestUntangle. Ignored when the edge is not fully assembled, already
-// fixed, or another vote is open. While a fix-edge vote is already open this
-// resends the current FixEdgeVoteUpdate. Completing the assembled edge starts
-// this vote automatically at most once per room. After that first vote, later
+// table center. Same eligibility as RequestUntangle. A vote started by this
+// request counts the initiator as a yes vote, and a room with one eligible
+// voter resolves at once. Ignored when the edge is not fully assembled,
+// already fixed, or another vote is open. While a fix-edge vote is already
+// open this resends the current FixEdgeVoteUpdate. Completing the assembled
+// edge starts this vote automatically at most once per room, with no default
+// yes for the player who completed the edge. After that first vote, later
 // votes start only from this request. An automatic start sets
 // FixEdgeVoteUpdate.autostarted so every client can show the vote banner
 // first, including the player recorded as initiator.
@@ -948,9 +950,10 @@ message FixEdgeVoteUpdate {
   UntangleVoteResolution resolution = 10;
   repeated UntangleVoter voters = 11;
   // True when completing the assembled edge started this vote. The initiator
-  // is still the player who completed the edge and is counted as a yes vote.
-  // Clients show the vote banner first to every player, including that
-  // initiator. False when a player started the vote with RequestFixEdge.
+  // is still the player who completed the edge, and that player is not given
+  // a default yes vote. Clients show the vote banner first to every player,
+  // including that initiator. False when a player started the vote with
+  // RequestFixEdge.
   bool autostarted = 12;
 }
 

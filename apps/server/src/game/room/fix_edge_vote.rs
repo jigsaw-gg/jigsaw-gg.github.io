@@ -114,7 +114,11 @@ fn start_vote(st: &mut RoomState, player_id: &str, autostarted: bool) {
         phase: UntangleVotePhase::Open,
         request_id: format!("{}-edge-{}", st.game_id, st.fix_edge_seq),
         initiator_player_id: initiator.clone(),
-        ballots: HashMap::from([(initiator, true)]),
+        ballots: if autostarted {
+            HashMap::new()
+        } else {
+            HashMap::from([(initiator, true)])
+        },
         deadline_ms: now_ms() + i64::from(st.untangle_config.timeout_ms),
         resolution: UntangleVoteResolution::Unspecified,
         autostarted,

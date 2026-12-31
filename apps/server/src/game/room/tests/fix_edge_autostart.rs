@@ -9,6 +9,7 @@ fn declined_autostart_does_not_open_the_vote_again() {
     super::complete_border_by_merge(&mut st, &mut rx);
     assert_eq!(st.fix_edge_vote.phase, UntangleVotePhase::Open);
     assert!(st.fix_edge_vote.autostarted);
+    assert!(st.fix_edge_vote.ballots.is_empty());
     assert!(!st.board.edge_fixed);
     send(
         &mut st,
