@@ -1643,7 +1643,7 @@ textarea.gamepad-focused,
 
 .play-fix-edge {
   position: absolute;
-  top: max(0.9rem, env(safe-area-inset-top));
+  top: max(0.75rem, env(safe-area-inset-top));
   right: calc(max(0.75rem, env(safe-area-inset-right)) + 13.15rem);
   z-index: 6;
 }
@@ -1652,8 +1652,8 @@ textarea.gamepad-focused,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
