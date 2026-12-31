@@ -172,6 +172,7 @@ export function pullToNeighbors(
   cellH: number,
   highlight: number,
   snap: number,
+  fixedGroup: string | null = null,
 ): {
   placements: Placement[]
   near: NearPair | null
@@ -188,6 +189,16 @@ export function pullToNeighbors(
   // reportDrag sees groupChanged and sends the merge RPC.
   let activeGroup = group
   for (let guard = 0; guard < current.length; guard += 1) {
+    // The locked edge does not move to meet a neighbor. Once the dragged
+    // piece has joined it, further pulls would slide the whole frame.
+    if (fixedGroup !== null && activeGroup === fixedGroup) {
+      return {
+        placements: current,
+        near: null,
+        snapped,
+        joinedIds,
+      }
+    }
     const pending = approaches(current, activeGroup, cellW, cellH)
     const best = pending.find(
       (item) => item.distance < snap && (!moved || item.distance < ALIGNED),

@@ -104,6 +104,7 @@ export function createPuzzleTableSnap(
       Math.min(s().layout.cellW, s().layout.cellH),
       scale,
     )
+    const fixedGroup = s().fixedGroupRef.current
     const result = pullToNeighbors(
       moved,
       drag.group,
@@ -111,24 +112,28 @@ export function createPuzzleTableSnap(
       s().layout.cellH,
       limits.highlight,
       limits.snap,
+      fixedGroup,
     )
     const parked = result.placements.find((piece) => piece.id === drag.id)
     // Snap adopts the neighbor group id; clamp/move must use that id.
     const liveGroup = parked?.group ?? drag.group
     if (result.snapped) drag.group = liveGroup
-    const held = parked
-      ? clampGroup(
-          result.placements,
-          liveGroup,
-          drag.id,
-          parked.x,
-          parked.y,
-          s().layout.cellW,
-          s().layout.cellH,
-          s().layout.pad,
-          s().area,
-        )
-      : null
+    // Clamping the joined group would move the locked edge with the piece
+    // that just attached to it.
+    const held =
+      parked && liveGroup !== fixedGroup
+        ? clampGroup(
+            result.placements,
+            liveGroup,
+            drag.id,
+            parked.x,
+            parked.y,
+            s().layout.cellW,
+            s().layout.cellH,
+            s().layout.pad,
+            s().area,
+          )
+        : null
     const placements = held
       ? moveGroup(result.placements, liveGroup, drag.id, held.x, held.y)
       : result.placements

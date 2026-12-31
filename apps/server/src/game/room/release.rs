@@ -72,8 +72,11 @@ pub(super) fn handle_release(
         if st.holder_of_piece(pose.piece_index) != Some(player_id) {
             continue;
         }
+        let locked = st
+            .piece(pose.piece_index)
+            .is_some_and(|piece| crate::game::fix_edge::group_is_fixed(&st.board, piece.group_id));
         if let Some(piece) = st.piece_mut(pose.piece_index) {
-            if poses_kept {
+            if poses_kept && !locked {
                 piece.x_q = pose.x_q;
                 piece.y_q = pose.y_q;
             }

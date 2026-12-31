@@ -32,6 +32,12 @@ pub(super) fn force_release_player(st: &mut RoomState, player_id: &str, reason: 
     for g in groups {
         if let Some(h) = st.holdings.remove(&g) {
             released.extend(h.members.iter().copied());
+            // A locked edge stays where it was seated. The last drag sample
+            // belongs to the piece that just joined, and applying that delta
+            // would slide the whole fixed group.
+            if crate::game::fix_edge::group_is_fixed(&st.board, g) {
+                continue;
+            }
             if let Some(traj) = &held_sample
                 && traj.has_sample
             {
