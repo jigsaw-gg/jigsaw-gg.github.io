@@ -41,7 +41,7 @@ fn packet_loss_drops_only_the_first_rest_sample() {
 
     let mut driver = ScenarioDriver::from_code(kind as i32).unwrap();
     let t0 = Instant::now();
-    driver.begin(t0, geom, 600.0, &[]);
+    driver.begin(t0, geom, 600.0, &[], 100.0, 80.0);
     let first = driver.sample(t0).unwrap();
     assert!(!first.suppress_outbound);
     let at_rest = driver

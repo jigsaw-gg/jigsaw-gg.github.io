@@ -295,6 +295,12 @@ enum VisualScenario {
   // reconnect Welcome during silence carries the board frozen at silence
   // start. After silence the client asks for a fresh snapshot.
   VISUAL_SCENARIO_SILENCE_HAUL = 8;
+  // After the first human piece claim, a fake remote joins, claims the
+  // unheld piece whose resting origin is furthest top-left, drags it right
+  // by half the cell width, and keeps holding it. The hold is left in place
+  // so the 30 s release-hold deadline can elapse; the vote itself still
+  // starts only when a human clicks that held piece.
+  VISUAL_SCENARIO_RELEASE_HOLD = 9;
 }
 
 message CreateGameResponse {

@@ -17,7 +17,7 @@ fn reconnect_storm_follows_sez3s_attach_gaps() {
     let geom = layout();
     let mut driver = ScenarioDriver::from_code(VisualScenario::ReconnectStorm as i32).unwrap();
     let t0 = Instant::now();
-    driver.begin(t0, geom, 600.0, &[]);
+    driver.begin(t0, geom, 600.0, &[], 100.0, 80.0);
     let mut elapsed = 0.0;
 
     let first = driver.sample(t0).unwrap();

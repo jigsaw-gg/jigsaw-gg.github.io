@@ -67,6 +67,7 @@ pub(crate) fn script(kind: VisualScenario, geom: &BoardGeom, elapsed_ms: f32) ->
         | VisualScenario::SabotageWebtransport
         | VisualScenario::ServerSilence
         | VisualScenario::SilenceHaul
+        | VisualScenario::ReleaseHold
         | VisualScenario::Unspecified => still(origin),
     }
 }

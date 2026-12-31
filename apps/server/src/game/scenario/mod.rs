@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::proto::game::v1::VisualScenario;
 use haul::HaulPlay;
+use hold::HoldPlay;
 use script::{BoardGeom, script};
 use storm::StormPlay;
 
@@ -12,6 +13,7 @@ pub(crate) use script::GrabScript;
 pub(crate) use storm::StormLink;
 
 mod haul;
+mod hold;
 mod script;
 mod storm;
 
@@ -35,7 +37,8 @@ pub(crate) fn known_code(code: i32) -> i32 {
         | VisualScenario::ReconnectStorm
         | VisualScenario::SabotageWebtransport
         | VisualScenario::ServerSilence
-        | VisualScenario::SilenceHaul => code,
+        | VisualScenario::SilenceHaul
+        | VisualScenario::ReleaseHold => code,
         _ => 0,
     }
 }
@@ -59,6 +62,7 @@ enum Phase {
         released: bool,
         storm: Option<StormPlay>,
         haul: Option<HaulPlay>,
+        hold: Option<HoldPlay>,
     },
 }
 
@@ -93,7 +97,9 @@ impl ScenarioDriver {
         };
         let phase = if matches!(
             kind,
-            VisualScenario::ServerSilence | VisualScenario::SilenceHaul
+            VisualScenario::ServerSilence
+                | VisualScenario::SilenceHaul
+                | VisualScenario::ReleaseHold
         ) {
             Phase::AwaitPiece
         } else {
@@ -116,7 +122,9 @@ impl ScenarioDriver {
     pub(crate) fn arms_on_pointer(&self) -> bool {
         !matches!(
             self.kind,
-            VisualScenario::ServerSilence | VisualScenario::SilenceHaul
+            VisualScenario::ServerSilence
+                | VisualScenario::SilenceHaul
+                | VisualScenario::ReleaseHold
         )
     }
 
@@ -158,10 +166,15 @@ impl ScenarioDriver {
         geom: BoardGeom,
         image_width: f32,
         pieces: &[(u32, f32, f32)],
+        cell_w: f32,
+        cell_h: f32,
     ) {
         let storm = (self.kind == VisualScenario::ReconnectStorm).then(StormPlay::new);
         let haul =
             (self.kind == VisualScenario::SilenceHaul).then(|| HaulPlay::new(pieces, image_width));
+        let hold = (self.kind == VisualScenario::ReleaseHold)
+            .then(|| HoldPlay::new(pieces, cell_w * 0.5, cell_w, cell_h))
+            .flatten();
         self.phase = Phase::Live {
             started: now,
             geom,
@@ -170,6 +183,7 @@ impl ScenarioDriver {
             released: false,
             storm,
             haul,
+            hold,
         };
     }
 
@@ -201,6 +215,7 @@ impl ScenarioDriver {
             released,
             storm,
             haul,
+            hold,
         } = &mut self.phase
         else {
             return None;
@@ -214,6 +229,21 @@ impl ScenarioDriver {
         }
         if let Some(haul) = haul {
             let step = haul.step(elapsed_ms)?;
+            return Some(ScenarioSample {
+                x: step.pose.x,
+                y: step.pose.y,
+                vx: step.pose.vx,
+                vy: step.pose.vy,
+                client_time_ms: elapsed_ms.round().max(0.0) as u32,
+                suppress_outbound: false,
+                grab: step.grab,
+                send_cursor: true,
+                link: StormLink::Stay,
+                stale_held: false,
+            });
+        }
+        if let Some(hold) = hold {
+            let step = hold.step(elapsed_ms);
             return Some(ScenarioSample {
                 x: step.pose.x,
                 y: step.pose.y,

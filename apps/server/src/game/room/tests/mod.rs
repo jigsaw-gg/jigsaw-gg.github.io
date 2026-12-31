@@ -275,3 +275,73 @@ fn reconnect_storm_hides_the_bot_on_drop_and_restores_it_on_attach() {
         .expect("reattached bot pose");
     assert!(!pose.cursor.as_ref().unwrap().hide);
 }
+
+#[test]
+fn release_hold_bot_drags_the_top_left_piece_right_and_keeps_holding() {
+    use std::time::Duration;
+
+    use super::tick::tick_once;
+    use crate::game::constants::MOTION_Q;
+    use crate::game::scenario::{SCENARIO_BOT_ID, ScenarioDriver};
+    use crate::proto::game::v1::VisualScenario;
+
+    let mut st = room(false);
+    st.scenario = ScenarioDriver::from_code(VisualScenario::ReleaseHold as i32);
+    let mut world = attach_world(&mut st, "human");
+    let _ = world_ticks(&mut world);
+
+    let target = st
+        .board
+        .pieces
+        .iter()
+        .min_by(|a, b| {
+            a.y_q
+                .cmp(&b.y_q)
+                .then(a.x_q.cmp(&b.x_q))
+                .then(a.piece_index.cmp(&b.piece_index))
+        })
+        .cloned()
+        .expect("piece");
+    let mover = st
+        .board
+        .pieces
+        .iter()
+        .find(|piece| piece.piece_index != target.piece_index)
+        .map(|piece| piece.piece_index)
+        .expect("second piece");
+    claim(&mut st, "human", mover);
+    tick_once(&mut st);
+    st.scenario
+        .as_mut()
+        .unwrap()
+        .rewind_live_for_test(Duration::from_secs(2));
+    tick_once(&mut st);
+
+    let hold = st
+        .holdings
+        .values()
+        .find(|hold| hold.player_id == SCENARIO_BOT_ID)
+        .expect("bot hold");
+    assert_eq!(hold.anchor_piece_index, target.piece_index);
+
+    let ticks = world_ticks(&mut world);
+    let tick = ticks.last().expect("tick after the drag");
+    let pose = tick
+        .players
+        .iter()
+        .find(|p| p.player_id == SCENARIO_BOT_ID)
+        .expect("bot pose");
+    let held = pose.held.as_ref().expect("held");
+    assert!(!held.hide);
+    let held_x = held.x_q as f32 / MOTION_Q as f32;
+    let held_y = held.y_q as f32 / MOTION_Q as f32;
+    let origin_x = target.x_q as f32 / MOTION_Q as f32;
+    let origin_y = target.y_q as f32 / MOTION_Q as f32;
+    assert!((held_x - (origin_x + st.cell_w * 0.5)).abs() < 0.05);
+    assert!((held_y - origin_y).abs() < 0.05);
+    let cursor = pose.cursor.as_ref().expect("cursor");
+    let cursor_x = cursor.x_q as f32 / MOTION_Q as f32;
+    let cursor_y = cursor.y_q as f32 / MOTION_Q as f32;
+    assert!((cursor_x - (held_x + st.cell_w * 0.5)).abs() < 0.05);
+    assert!((cursor_y - (held_y + st.cell_h * 0.5)).abs() < 0.05);
+}

@@ -13,6 +13,7 @@ export const VISUAL_SCENARIOS = [
   { id: 6, label: 'Sabotage WebTransport (fall back to WebSocket)' },
   { id: 7, label: 'Server silence after first piece move' },
   { id: 8, label: 'Silence, remote haul, then fresh snapshot' },
+  { id: 9, label: 'Remote hold past the release deadline' },
 ] as const
 
 export type VisualScenarioId = (typeof VISUAL_SCENARIOS)[number]['id']
@@ -26,7 +27,8 @@ function knownId(value: number): VisualScenarioId {
     value === 5 ||
     value === 6 ||
     value === 7 ||
-    value === 8
+    value === 8 ||
+    value === 9
   )
     return value
   return 0

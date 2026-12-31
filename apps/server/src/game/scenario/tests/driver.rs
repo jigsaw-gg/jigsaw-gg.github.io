@@ -20,6 +20,8 @@ fn unknown_codes_are_not_scenarios() {
     assert_eq!(known_code(VisualScenario::ServerSilence as i32), 7);
     assert_eq!(known_code(VisualScenario::SilenceHaul as i32), 8);
     assert!(ScenarioDriver::from_code(8).is_some());
+    assert_eq!(known_code(VisualScenario::ReleaseHold as i32), 9);
+    assert!(ScenarioDriver::from_code(9).is_some());
 }
 
 #[test]

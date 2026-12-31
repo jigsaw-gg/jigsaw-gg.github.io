@@ -115,10 +115,17 @@ impl RoomState {
         if due {
             let geom = scenario::board_geom(&self.board.pieces, self.cell_w, self.cell_h);
             let code = self.scenario.as_ref().map(|driver| driver.code());
-            let pieces = scenario_piece_centers(self);
+            let pieces = if code == Some(crate::proto::game::v1::VisualScenario::ReleaseHold as i32)
+            {
+                scenario_unheld_origins(self)
+            } else {
+                scenario_piece_centers(self)
+            };
             let image_width = self.setup.image_width as f32;
+            let cell_w = self.cell_w;
+            let cell_h = self.cell_h;
             if let Some(driver) = self.scenario.as_mut() {
-                driver.begin(now, geom, image_width, &pieces);
+                driver.begin(now, geom, image_width, &pieces, cell_w, cell_h);
             }
             let spawn_bot = self
                 .scenario
@@ -188,12 +195,34 @@ fn scenario_piece_centers(st: &RoomState) -> Vec<(u32, f32, f32)> {
     st.board
         .pieces
         .iter()
+        .map(|piece| piece_center(st, piece))
+        .collect()
+}
+
+fn scenario_unheld_origins(st: &RoomState) -> Vec<(u32, f32, f32)> {
+    let held: std::collections::HashSet<u32> = st
+        .holdings
+        .values()
+        .flat_map(|hold| hold.members.iter().copied())
+        .collect();
+    st.board
+        .pieces
+        .iter()
+        .filter(|piece| !held.contains(&piece.piece_index))
         .map(|piece| {
             (
                 piece.piece_index,
-                piece.x_q as f32 / crate::game::constants::MOTION_Q as f32 + st.cell_w * 0.5,
-                piece.y_q as f32 / crate::game::constants::MOTION_Q as f32 + st.cell_h * 0.5,
+                piece.x_q as f32 / crate::game::constants::MOTION_Q as f32,
+                piece.y_q as f32 / crate::game::constants::MOTION_Q as f32,
             )
         })
         .collect()
+}
+
+fn piece_center(st: &RoomState, piece: &crate::proto::game::v1::PieceState) -> (u32, f32, f32) {
+    (
+        piece.piece_index,
+        piece.x_q as f32 / crate::game::constants::MOTION_Q as f32 + st.cell_w * 0.5,
+        piece.y_q as f32 / crate::game::constants::MOTION_Q as f32 + st.cell_h * 0.5,
+    )
 }
