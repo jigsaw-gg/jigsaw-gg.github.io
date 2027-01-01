@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { useI18n } from '../i18n/useI18n.ts'
+import { animalEmojiFor } from '../../playerAnimal.ts'
 import { MAX_PLAYER_NAME_LENGTH, suggestPlayerName } from '../../playerName.ts'
 import { telegramSuggestedPlayerName } from '../../telegram/webApp.ts'
 
@@ -16,18 +17,25 @@ export function PlayerNameField({
   const inputId = useId()
   const hintId = useId()
   const telegramName = telegramSuggestedPlayerName()
+  const animal = animalEmojiFor(value)
+  const controlClass = [
+    'field__control',
+    telegramName ? 'field__control--with-telegram' : '',
+    animal ? 'field__control--with-animal' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <div className="field">
       <label htmlFor={inputId}>
         <span>{messages.player.name}</span>
       </label>
-      <span
-        className={
-          telegramName
-            ? 'field__control field__control--with-telegram'
-            : 'field__control'
-        }
-      >
+      <span className={controlClass}>
+        {animal ? (
+          <span className="field__animal" aria-hidden="true">
+            {animal}
+          </span>
+        ) : null}
         <input
           id={inputId}
           value={value}

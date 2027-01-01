@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { playerNameWithAnimal } from '../../../playerAnimal.ts'
 import type { UntangleVoteState } from '../../../play/untangle.ts'
 
 function remainingSeconds(deadlineMs: number, nowMs: number): number {
@@ -58,10 +59,12 @@ export function UntangleVoteDialog({
   const mine = rows.find((row) => row.playerId === selfId)
   const yes = rows.filter((row) => row.choice === 'yes').length
   const no = rows.filter((row) => row.choice === 'no').length
-  const initiator = nameFor(
-    vote.initiatorPlayerId,
-    rows.find((row) => row.playerId === vote.initiatorPlayerId)?.displayName ??
-      '',
+  const initiator = playerNameWithAnimal(
+    nameFor(
+      vote.initiatorPlayerId,
+      rows.find((row) => row.playerId === vote.initiatorPlayerId)
+        ?.displayName ?? '',
+    ),
   )
   const isCreator = selfId === vote.creatorPlayerId
   return (
@@ -108,8 +111,8 @@ export function UntangleVoteDialog({
               }
             >
               {row.playerId === selfId
-                ? `${nameFor(row.playerId, row.displayName)} (${messages.player.you})`
-                : nameFor(row.playerId, row.displayName)}
+                ? `${playerNameWithAnimal(nameFor(row.playerId, row.displayName))} (${messages.player.you})`
+                : playerNameWithAnimal(nameFor(row.playerId, row.displayName))}
               {': '}
               {row.choice === 'yes'
                 ? text.untangleYes

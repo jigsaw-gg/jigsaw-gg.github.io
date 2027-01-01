@@ -1,4 +1,5 @@
 import type { HoldView } from '../../../play/holds.ts'
+import { playerNameWithAnimal } from '../../../playerAnimal.ts'
 import { cursorColor, idFromIndex } from '../../../world/groups/index.ts'
 import type { Placement } from '../../../world/placement/index.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -39,7 +40,7 @@ export function HoldBadges({
               transform: `scale(${scale})`,
             }}
           >
-            <span>{messages.play.heldBy(name)}</span>
+            <span>{messages.play.heldBy(playerNameWithAnimal(name))}</span>
           </div>
         )
       })}

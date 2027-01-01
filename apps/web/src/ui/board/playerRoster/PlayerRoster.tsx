@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { PlayerAnimalMark } from '../../components/PlayerAnimalMark.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 
 export function PlayerRoster({
@@ -88,7 +89,10 @@ export function PlayerRoster({
               : name
             return (
               <li key={player.id} className="play-roster__row">
-                <span className="play-roster__name">{label}</span>
+                <span className="play-roster__name">
+                  <PlayerAnimalMark name={name} />
+                  <span className="play-roster__label">{label}</span>
+                </span>
                 <span
                   className="play-roster__pieces"
                   aria-label={text.connections(count)}

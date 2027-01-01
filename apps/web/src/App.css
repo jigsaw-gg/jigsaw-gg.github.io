@@ -905,6 +905,24 @@ html:has(.embedded-safari) .play-mode {
   padding-right: 12.5rem;
 }
 
+.field__control--with-animal input {
+  padding-left: 2.35rem;
+}
+
+.field__animal {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  transform: translateY(-50%);
+  font-size: 1.15rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.player-animal {
+  flex: 0 0 auto;
+}
+
 .field__control--with-next input {
   padding-right: 8.6rem;
 }
@@ -1640,6 +1658,13 @@ textarea.gamepad-focused,
 }
 
 .play-roster__name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.play-roster__label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

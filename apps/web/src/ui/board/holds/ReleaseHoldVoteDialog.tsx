@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReleaseHoldVoteState } from '../../../play/releaseHold.ts'
+import { playerNameWithAnimal } from '../../../playerAnimal.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
 function remainingSeconds(deadlineMs: number, nowMs: number): number {
@@ -58,12 +59,14 @@ export function ReleaseHoldVoteDialog({
   const mine = rows.find((row) => row.playerId === selfId)
   const yes = rows.filter((row) => row.choice === 'yes').length
   const no = rows.filter((row) => row.choice === 'no').length
-  const initiator = nameFor(
-    vote.initiatorPlayerId,
-    rows.find((row) => row.playerId === vote.initiatorPlayerId)?.displayName ??
-      '',
+  const initiator = playerNameWithAnimal(
+    nameFor(
+      vote.initiatorPlayerId,
+      rows.find((row) => row.playerId === vote.initiatorPlayerId)
+        ?.displayName ?? '',
+    ),
   )
-  const holder = nameFor(vote.holderPlayerId, '')
+  const holder = playerNameWithAnimal(nameFor(vote.holderPlayerId, ''))
   const isCreator = selfId === vote.creatorPlayerId
   const canCast = selfId !== vote.holderPlayerId
   return (
@@ -114,8 +117,8 @@ export function ReleaseHoldVoteDialog({
               }
             >
               {row.playerId === selfId
-                ? `${nameFor(row.playerId, row.displayName)} (${messages.player.you})`
-                : nameFor(row.playerId, row.displayName)}
+                ? `${playerNameWithAnimal(nameFor(row.playerId, row.displayName))} (${messages.player.you})`
+                : playerNameWithAnimal(nameFor(row.playerId, row.displayName))}
               {': '}
               {row.choice === 'yes'
                 ? text.untangleYes
