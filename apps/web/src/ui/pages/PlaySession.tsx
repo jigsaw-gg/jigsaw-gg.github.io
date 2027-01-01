@@ -41,6 +41,7 @@ import {
   visualScenarioSilencesServer,
 } from '../../debug/visualScenario.ts'
 import { usePlaySessionChrome } from './playSessionChrome.ts'
+import { copyText } from '../copyText.ts'
 import { PlayJoinModal, PlayShareModal } from './PlayEntryModal.tsx'
 
 export function PlaySession({
@@ -178,15 +179,14 @@ export function PlaySession({
 
   async function copyInvite(kind: 'web' | 'telegram') {
     const value = kind === 'telegram' ? telegramInviteUrl : inviteUrl
-    try {
-      await navigator.clipboard.writeText(value)
+    if (await copyText(value)) {
       setCopied(kind)
       hapticNotification('success')
       window.setTimeout(() => setCopied(null), 2000)
-    } catch {
-      setCopied(null)
-      hapticNotification('error')
+      return
     }
+    setCopied(null)
+    hapticNotification('error')
   }
 
   return (
