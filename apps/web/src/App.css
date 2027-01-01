@@ -57,7 +57,8 @@
     order: 3;
   }
 
-  .topbar .fullscreen-button {
+  .topbar .fullscreen-button,
+  .topbar .mini-tooltip:has(.fullscreen-button) {
     order: 3;
   }
 
@@ -1211,8 +1212,13 @@ textarea.gamepad-focused,
   pointer-events: none;
 }
 
-.play-hidden-arrow {
+.play-hidden-arrow-tip {
   position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.play-hidden-arrow {
   display: flex;
   align-items: center;
   gap: 0.2rem;
@@ -1224,8 +1230,6 @@ textarea.gamepad-focused,
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--text);
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.28);
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
   cursor: pointer;
 }
 
@@ -1540,6 +1544,11 @@ textarea.gamepad-focused,
   height: 2.75rem;
 }
 
+.play-mode__fullscreen .fullscreen-button {
+  width: 100%;
+  height: 100%;
+}
+
 .play-roster {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
@@ -1704,6 +1713,96 @@ textarea.gamepad-focused,
 
 .play-untangle__icon {
   display: block;
+}
+
+.mini-tooltip {
+  position: relative;
+  display: inline-flex;
+  vertical-align: top;
+}
+
+.play-mode__fullscreen.mini-tooltip,
+.play-hidden-arrow-tip.mini-tooltip {
+  position: absolute;
+}
+
+.mini-tooltip button:disabled {
+  pointer-events: none;
+}
+
+.mini-tooltip__bubble {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  left: 50%;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.28);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.12s ease,
+    visibility 0.12s ease;
+}
+
+.mini-tooltip--above .mini-tooltip__bubble {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+
+.mini-tooltip--start .mini-tooltip__bubble,
+.mini-tooltip--end .mini-tooltip__bubble {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.mini-tooltip--start .mini-tooltip__bubble {
+  left: auto;
+  right: calc(100% + 0.4rem);
+}
+
+.mini-tooltip--end .mini-tooltip__bubble {
+  left: calc(100% + 0.4rem);
+}
+
+.mini-tooltip--below.mini-tooltip--align-end .mini-tooltip__bubble,
+.mini-tooltip--above.mini-tooltip--align-end .mini-tooltip__bubble {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.mini-tooltip:has(:focus-visible) .mini-tooltip__bubble {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mini-tooltip[data-suppressed='true'] .mini-tooltip__bubble {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mini-tooltip:hover .mini-tooltip__bubble {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0.12s;
+  }
+
+  .mini-tooltip[data-suppressed='true']:hover .mini-tooltip__bubble {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s;
+  }
 }
 
 .untangle-vote-banner {

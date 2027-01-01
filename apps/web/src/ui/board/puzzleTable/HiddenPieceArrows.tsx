@@ -1,9 +1,11 @@
 import { useEffect, useState, type RefObject } from 'react'
 import type { Camera, Placement } from '../../../world/placement/index.ts'
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import {
   hiddenPieceArrows,
   type HiddenPieceArrow,
+  type HiddenPieceEdge,
 } from './hiddenPieceArrows.ts'
 import type { SlideOffset } from './puzzleTableShared.ts'
 
@@ -64,32 +66,45 @@ function HiddenPieceArrowButton({
 }) {
   const angle = (Math.atan2(arrow.dirY, arrow.dirX) * 180) / Math.PI
   return (
-    <button
-      type="button"
-      className="play-hidden-arrow"
+    <MiniButtonTooltip
+      label={label}
+      side={hiddenArrowTooltipSide(arrow.key)}
+      className="play-hidden-arrow-tip"
       style={{ left: arrow.x, top: arrow.y }}
-      aria-label={label}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation()
-        onReveal(arrow.pieceIds)
-      }}
     >
-      <svg
-        className="play-hidden-arrow__glyph"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        style={{ transform: `rotate(${angle}deg)` }}
+      <button
+        type="button"
+        className="play-hidden-arrow"
+        aria-label={label}
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation()
+          onReveal(arrow.pieceIds)
+        }}
       >
-        <path
-          fill="currentColor"
-          d="M4 11h10.2L10.6 7.4 12 6l6 6-6 6-1.4-1.4L14.2 13H4z"
-        />
-      </svg>
-      <span className="play-hidden-arrow__count">{arrow.count}</span>
-    </button>
+        <svg
+          className="play-hidden-arrow__glyph"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          style={{ transform: `rotate(${angle}deg)` }}
+        >
+          <path
+            fill="currentColor"
+            d="M4 11h10.2L10.6 7.4 12 6l6 6-6 6-1.4-1.4L14.2 13H4z"
+          />
+        </svg>
+        <span className="play-hidden-arrow__count">{arrow.count}</span>
+      </button>
+    </MiniButtonTooltip>
   )
+}
+
+function hiddenArrowTooltipSide(edge: HiddenPieceEdge) {
+  if (edge === 'left') return 'end'
+  if (edge === 'right') return 'start'
+  if (edge === 'bottom') return 'above'
+  return 'below'
 }
 
 function useViewportSize(viewportRef: RefObject<HTMLDivElement | null>): {

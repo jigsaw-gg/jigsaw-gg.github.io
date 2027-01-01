@@ -1,3 +1,4 @@
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 
 export function UntangleButton({
@@ -10,17 +11,18 @@ export function UntangleButton({
   const { messages } = useI18n()
   const label = messages.play.untangle
   return (
-    <button
-      type="button"
-      className="play-untangle__button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={onClick}
-    >
-      <UntangleIcon />
-    </button>
+    <MiniButtonTooltip label={label} align="end">
+      <button
+        type="button"
+        className="play-untangle__button"
+        aria-label={label}
+        disabled={disabled}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={onClick}
+      >
+        <UntangleIcon />
+      </button>
+    </MiniButtonTooltip>
   )
 }
 

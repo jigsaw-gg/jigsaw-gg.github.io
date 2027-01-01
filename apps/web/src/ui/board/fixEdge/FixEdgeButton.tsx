@@ -1,3 +1,4 @@
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 
 export function FixEdgeButton({
@@ -10,17 +11,18 @@ export function FixEdgeButton({
   const { messages } = useI18n()
   const label = messages.play.fixEdge
   return (
-    <button
-      type="button"
-      className="play-fix-edge__button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={onClick}
-    >
-      <FixEdgeIcon />
-    </button>
+    <MiniButtonTooltip label={label} align="end">
+      <button
+        type="button"
+        className="play-fix-edge__button"
+        aria-label={label}
+        disabled={disabled}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={onClick}
+      >
+        <FixEdgeIcon />
+      </button>
+    </MiniButtonTooltip>
   )
 }
 

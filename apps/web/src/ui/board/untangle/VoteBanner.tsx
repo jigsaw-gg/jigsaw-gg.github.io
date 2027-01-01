@@ -1,3 +1,5 @@
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
+
 export function VoteBanner({
   label,
   closeLabel,
@@ -24,14 +26,16 @@ export function VoteBanner({
       >
         {label}
       </button>
-      <button
-        type="button"
-        className="untangle-vote-banner__close"
-        aria-label={closeLabel}
-        onClick={onDismiss}
-      >
-        ×
-      </button>
+      <MiniButtonTooltip label={closeLabel}>
+        <button
+          type="button"
+          className="untangle-vote-banner__close"
+          aria-label={closeLabel}
+          onClick={onDismiss}
+        >
+          ×
+        </button>
+      </MiniButtonTooltip>
     </div>
   )
 }

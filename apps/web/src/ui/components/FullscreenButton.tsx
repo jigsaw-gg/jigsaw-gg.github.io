@@ -6,6 +6,7 @@ import {
   subscribeExpanded,
   toggleExpanded,
 } from '../../fullscreen.ts'
+import { MiniButtonTooltip } from './MiniButtonTooltip.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
 
 export function FullscreenButton({ className }: { className?: string }) {
@@ -30,17 +31,18 @@ export function FullscreenButton({ className }: { className?: string }) {
   const label = expanded ? messages.fullscreen.exit : messages.fullscreen.enter
 
   return (
-    <button
-      type="button"
-      className={['fullscreen-button', className].filter(Boolean).join(' ')}
-      aria-pressed={expanded}
-      aria-label={label}
-      title={label}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={() => void toggleExpanded()}
-    >
-      {expanded ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />}
-    </button>
+    <MiniButtonTooltip label={label} align="end" className={className}>
+      <button
+        type="button"
+        className="fullscreen-button"
+        aria-pressed={expanded}
+        aria-label={label}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => void toggleExpanded()}
+      >
+        {expanded ? <ExitFullscreenIcon /> : <EnterFullscreenIcon />}
+      </button>
+    </MiniButtonTooltip>
   )
 }
 

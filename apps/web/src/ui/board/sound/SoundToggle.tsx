@@ -1,3 +1,4 @@
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { unlockConnectSound } from './connectSound.ts'
 import { unlockAllFinishSounds } from './finishSound.ts'
@@ -17,20 +18,21 @@ export function SoundToggle({
       className="play-sound"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <button
-        type="button"
-        className="play-sound__button"
-        aria-label={label}
-        aria-pressed={enabled}
-        title={label}
-        onClick={() => {
-          unlockConnectSound()
-          unlockAllFinishSounds()
-          onToggle()
-        }}
-      >
-        {enabled ? <SoundOnIcon /> : <SoundOffIcon />}
-      </button>
+      <MiniButtonTooltip label={label} align="end">
+        <button
+          type="button"
+          className="play-sound__button"
+          aria-label={label}
+          aria-pressed={enabled}
+          onClick={() => {
+            unlockConnectSound()
+            unlockAllFinishSounds()
+            onToggle()
+          }}
+        >
+          {enabled ? <SoundOnIcon /> : <SoundOffIcon />}
+        </button>
+      </MiniButtonTooltip>
     </div>
   )
 }

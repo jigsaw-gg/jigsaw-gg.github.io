@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { MiniButtonTooltip } from '../../components/MiniButtonTooltip.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { TelemetryOptIn } from '../../components/TelemetryOptIn.tsx'
 import { UntangleVoteSettings } from '../untangle/UntangleVoteSettings.tsx'
@@ -146,17 +147,22 @@ export function TableSettings({
       className="play-settings"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <button
-        type="button"
-        className="play-settings__button"
-        aria-label={text.settings}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        title={text.settings}
-        onClick={() => setMenuOpen((open) => !open)}
+      <MiniButtonTooltip
+        label={text.settings}
+        align="end"
+        suppressed={menuOpen}
       >
-        <GearIcon />
-      </button>
+        <button
+          type="button"
+          className="play-settings__button"
+          aria-label={text.settings}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <GearIcon />
+        </button>
+      </MiniButtonTooltip>
       {menuOpen ? (
         <div className="play-settings__menu" role="menu">
           <button
