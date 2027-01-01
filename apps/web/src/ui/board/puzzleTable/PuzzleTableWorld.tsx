@@ -83,7 +83,7 @@ export function PuzzleTableWorld({
   cheatShapes: ReadonlyMap<string, PieceShape>
   cursors: readonly RemoteCursor[]
   holds: readonly HoldView[]
-  players: readonly { id: string; name: string }[]
+  players: readonly { id: string; name: string; self: boolean }[]
   fieldStyle?: TableFieldStyle
   adaptive: AdaptiveBackgroundState
 }) {
