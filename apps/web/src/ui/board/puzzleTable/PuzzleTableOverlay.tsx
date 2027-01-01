@@ -109,48 +109,53 @@ export function PuzzleTableOverlay({
   const releaseHoldUi = useUntangleVoteUi(releaseHoldVote, selfId)
   return (
     <>
-      <PlayerRoster players={players} />
       <div
-        className="play-untangle"
+        className="play-mini-buttons"
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <UntangleButton
-          disabled={
-            untangleVote.phase === 'open' ||
-            fixEdgeVote.phase === 'open' ||
-            untangleAnimating
-          }
-          onClick={onUntangle}
-        />
-      </div>
-      {assembledEdgeGroup(placements, cols, rows) &&
-      !edgeFixed &&
-      fixEdgeVote.phase !== 'open' ? (
+        <PlayerRoster players={players} />
+        {assembledEdgeGroup(placements, cols, rows) &&
+        !edgeFixed &&
+        fixEdgeVote.phase !== 'open' ? (
+          <div
+            className="play-fix-edge"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <FixEdgeButton
+              disabled={
+                untangleVote.phase === 'open' || untangleAnimating || !active
+              }
+              onClick={onFixEdge}
+            />
+          </div>
+        ) : null}
         <div
-          className="play-fix-edge"
+          className="play-untangle"
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <FixEdgeButton
+          <UntangleButton
             disabled={
-              untangleVote.phase === 'open' || untangleAnimating || !active
+              untangleVote.phase === 'open' ||
+              fixEdgeVote.phase === 'open' ||
+              untangleAnimating
             }
-            onClick={onFixEdge}
+            onClick={onUntangle}
           />
         </div>
-      ) : null}
-      <SoundToggle enabled={soundEnabled} onToggle={onSoundToggle} />
-      <TableSettings
-        pref={tablePref}
-        onChange={onTablePref}
-        contrast={contrast}
-        extras={extras}
-        adaptive={adaptive}
-        untangleConfig={untangleVote.config}
-        canEditUntangle={
-          selfId === (untangleVote.creatorPlayerId || creatorPlayerId)
-        }
-        onUntangleConfig={onUntangleConfig}
-      />
+        <SoundToggle enabled={soundEnabled} onToggle={onSoundToggle} />
+        <TableSettings
+          pref={tablePref}
+          onChange={onTablePref}
+          contrast={contrast}
+          extras={extras}
+          adaptive={adaptive}
+          untangleConfig={untangleVote.config}
+          canEditUntangle={
+            selfId === (untangleVote.creatorPlayerId || creatorPlayerId)
+          }
+          onUntangleConfig={onUntangleConfig}
+        />
+      </div>
       {untangleUi.showOverlay ? (
         <UntangleVoteOverlay
           interactive={untangleUi.voteLive}

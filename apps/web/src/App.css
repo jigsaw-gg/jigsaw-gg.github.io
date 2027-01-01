@@ -1549,11 +1549,18 @@ textarea.gamepad-focused,
   height: 100%;
 }
 
-.play-roster {
+.play-mini-buttons {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 16.35rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 3.25rem);
   z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.play-roster {
+  position: relative;
 }
 
 .play-roster__button {
@@ -1644,17 +1651,11 @@ textarea.gamepad-focused,
 }
 
 .play-untangle {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 9.75rem);
-  z-index: 6;
+  position: relative;
 }
 
 .play-fix-edge {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 13.15rem);
-  z-index: 6;
+  position: relative;
 }
 
 .play-fix-edge__button {
@@ -2048,10 +2049,7 @@ textarea.gamepad-focused,
 }
 
 .play-sound {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 6.5rem);
-  z-index: 6;
+  position: relative;
 }
 
 .play-sound__button {
@@ -2079,10 +2077,7 @@ textarea.gamepad-focused,
 }
 
 .play-settings {
-  position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 3.25rem);
-  z-index: 6;
+  position: relative;
 }
 
 .play-settings__button {

@@ -6,7 +6,7 @@ import {
 import { pieceAtPoint, type PieceShape } from './cheatNeighbors.ts'
 
 const CHEAT_CHROME =
-  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-settings, .play-sound, .play-roster, .play-untangle, .play-fix-edge, .untangle-vote, .untangle-vote-banner, .untangle-result, .release-hold-prompt, .table-background, .play-hidden-arrows'
+  '.play-dev-toggles, .play-mode__leave, .play-mode__save, .play-mode__fullscreen, .gamepad-help, .play-mini-buttons, .play-settings, .play-sound, .play-roster, .play-untangle, .play-fix-edge, .untangle-vote, .untangle-vote-banner, .untangle-result, .release-hold-prompt, .table-background, .play-hidden-arrows'
 
 /** True when the pointer is over the board, including through a piece canvas. */
 export function cheatPointerOverBoard(
